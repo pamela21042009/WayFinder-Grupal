@@ -124,9 +124,9 @@ export class CaseworkPage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   readonly view$ = this.route.data;
-  readonly caseId = this.route.snapshot.paramMap.get('caseId') ?? 'WF-EJEMPLO-01';
+  readonly caseId = this.route.snapshot.paramMap.get('caseId') ?? '';
   get reportId(): string {
-    return this.route.snapshot.paramMap.get('reportId') ?? 'REP-EJEMPLO-01';
+    return this.route.snapshot.paramMap.get('reportId') ?? '';
   }
 
   fullName = '';
@@ -142,8 +142,8 @@ export class CaseworkPage {
   eventTitle = '';
   eventDescription = '';
   eventDate = '';
-  caseStatus = 'En seguimiento';
-  publicUpdates = true;
+  caseStatus = '';
+  publicUpdates = false;
   caseSettingsSaved = false;
   actionSaved = false;
   complaintReason = '';
@@ -155,7 +155,7 @@ export class CaseworkPage {
   moderationSaved = false;
   moderationFilter: 'all' | 'pending' | 'reviewing' | 'resolved' = 'all';
   moderationSearch = '';
-  caseName = 'Valeria Rodríguez · caso de ejemplo';
+  caseName = '';
   internalNote = '';
   contentType = 'Publicación de un caso';
   complaintReference = '';
@@ -166,10 +166,10 @@ export class CaseworkPage {
   safetyFeedback = '';
   settingsFeedback = '';
   get complaintId(): string {
-    return this.route.snapshot.paramMap.get('complaintId') ?? 'DEN-EJEMPLO-01';
+    return this.route.snapshot.paramMap.get('complaintId') ?? '';
   }
-  readonly invitationId = this.route.snapshot.paramMap.get('invitationId') ?? 'INV-EJEMPLO-01';
-  readonly commentId = this.route.snapshot.paramMap.get('commentId') ?? 'COM-EJEMPLO-01';
+  readonly invitationId = this.route.snapshot.paramMap.get('invitationId') ?? '';
+  readonly commentId = this.route.snapshot.paramMap.get('commentId') ?? '';
   withdrawalReference = '';
   withdrawalDetails = '';
   withdrawalEmail = '';
@@ -196,71 +196,28 @@ export class CaseworkPage {
   historySearch = '';
   preparedInvites: string[] = [];
 
-  readonly suggestions: DemoSuggestion[] = [
-    {
-      id: 'SUG-EJEMPLO-01', kind: 'POSIBLE SIMILITUD', label: 'Coincidencia sugerida', score: '74%',
-      title: 'Reporte REP-EJEMPLO-01',
-      description: 'Algunos detalles generales del reporte se parecen a otros datos del expediente de ejemplo.',
-      reasonTitle: 'Factores señalados', reason: 'Descripción general · Fecha aproximada',
-      reportId: 'REP-EJEMPLO-01', status: 'Pendiente de revisión',
-    },
-    {
-      id: 'SUG-EJEMPLO-02', kind: 'INFORMACIÓN INCOMPLETA', label: 'Dato por aclarar',
-      title: 'Reporte REP-EJEMPLO-02',
-      description: 'El reporte de ejemplo podría necesitar más contexto para que el equipo lo revise.',
-      reasonTitle: 'Dato por aclarar', reason: 'Referencia temporal aproximada',
-      reportId: 'REP-EJEMPLO-02', status: 'Pendiente de revisión',
-    },
-  ];
+  readonly suggestions: DemoSuggestion[] = [];
 
-  readonly timelineEvents: DemoTimelineEvent[] = [
-    { id: 'EVT-01', date: '17 nov. 2026', time: '10:42 a. m.', type: 'Reporte', title: 'Se recibió un aporte', description: 'El aporte está pendiente de revisión por el equipo.', actor: 'Sistema' },
-    { id: 'EVT-02', date: '17 nov. 2026', time: '10:43 a. m.', type: 'Análisis', title: 'Sugerencias de muestra disponibles', description: 'Se generaron sugerencias para revisión humana; no confirman información.', actor: 'Sistema' },
-    { id: 'EVT-03', date: '16 nov. 2026', time: '4:15 p. m.', type: 'Expediente', title: 'Se abrió el espacio de trabajo', description: 'Inicio de la cronología privada del expediente de ejemplo.', actor: 'Responsable (ejemplo)' },
-  ];
+  readonly timelineEvents: DemoTimelineEvent[] = [];
 
-  readonly collaborators: DemoCollaborator[] = [
-    { name: 'Responsable (ejemplo)', email: 'responsable@ejemplo.test', initials: 'PR', role: 'Responsable' },
-    { name: 'Editor de muestra', email: 'editor@ejemplo.test', initials: 'ED', role: 'Editor' },
-  ];
+  readonly collaborators: DemoCollaborator[] = [];
 
-  readonly historyEntries: DemoHistoryEntry[] = [
-    { date: '17 nov. · 10:43 a. m.', type: 'Análisis', actor: 'Sistema', detail: 'Sugerencias de ejemplo generadas' },
-    { date: '17 nov. · 10:42 a. m.', type: 'Reporte', actor: 'Colaborador/a (ejemplo)', detail: 'Aporte de muestra recibido' },
-    { date: '16 nov. · 4:15 p. m.', type: 'Expediente', actor: 'Responsable (ejemplo)', detail: 'Expediente de ejemplo creado' },
-  ];
+  readonly historyEntries: DemoHistoryEntry[] = [];
 
-  readonly moderationItems: DemoModerationItem[] = [
-    { id: 'DEN-EJEMPLO-01', title: 'Posible exposición de datos personales', category: 'Publicación de caso', received: 'Hoy · 9:18 a. m.', status: 'Pendiente', priority: 'Alta' },
-    { id: 'DEN-EJEMPLO-02', title: 'Solicitud de protección de imagen', category: 'Imagen', received: 'Hoy · 8:05 a. m.', status: 'Pendiente', priority: 'Normal' },
-    { id: 'DEN-EJEMPLO-03', title: 'Denuncia de comentario', category: 'Comentario', received: 'Ayer · 4:20 p. m.', status: 'En revisión', priority: 'Normal' },
-    { id: 'DEN-EJEMPLO-04', title: 'Solicitud sobre información de perfil', category: 'Perfil', received: 'Ayer · 11:30 a. m.', status: 'Resuelta', priority: 'Normal' },
-    { id: 'DEN-EJEMPLO-05', title: 'Reporte de contenido repetido', category: 'Publicación de caso', received: '16 nov. · 2:10 p. m.', status: 'Resuelta', priority: 'Normal' },
-  ];
+  readonly moderationItems: DemoModerationItem[] = [];
 
-  readonly demoReports: DemoReport[] = [
-    {
-      id: 'REP-EJEMPLO-01', date: '17 nov. 2026 · 10:42 a. m.',
-      author: 'Persona colaboradora (ejemplo)', type: 'Posible avistamiento',
-      status: 'Pendiente de revisión',
-      details: 'Contenido de ejemplo para mostrar cómo se verá un aporte privado al equipo del caso.', notes: [],
-    },
-    {
-      id: 'REP-EJEMPLO-02', date: '16 nov. 2026 · 3:20 p. m.',
-      author: 'Colaborador/a (ejemplo)', type: 'Información adicional',
-      status: 'Revisado',
-      details: 'Segundo aporte ficticio para explorar la bandeja y el estado de revisión.', notes: [],
-    },
-  ];
+  readonly reports: DemoReport[] = [];
 
   get selectedReport(): DemoReport {
-    return this.demoReports.find((item) => item.id === this.reportId) ?? this.demoReports[0];
+    return this.reports.find((item) => item.id === this.reportId) ?? {
+      id: '', date: '', author: '', type: '', status: 'Pendiente de revisión', details: '', notes: [],
+    };
   }
 
   get reportClassification(): DemoReport['status'] {
     if (this.classificationForReportId !== this.reportId) {
       this.classificationForReportId = this.reportId;
-      this.classificationValue = this.selectedReport.status;
+      this.classificationValue = this.selectedReport?.status ?? 'Pendiente de revisión';
     }
     return this.classificationValue;
   }
@@ -272,7 +229,7 @@ export class CaseworkPage {
 
   get filteredReports(): DemoReport[] {
     const query = this.reportSearchTerm.trim().toLocaleLowerCase();
-    return this.demoReports.filter((item) => {
+    return this.reports.filter((item) => {
       const matchesStatus = this.reportStatusFilter === 'all'
         || (this.reportStatusFilter === 'pending' && item.status === 'Pendiente de revisión')
         || (this.reportStatusFilter === 'reviewed' && item.status === 'Revisado');
@@ -282,13 +239,7 @@ export class CaseworkPage {
   }
 
   get filteredCases(): CaseListItem[] {
-    const cases: CaseListItem[] = [
-      ...this.localCases.map((item) => ({ ...item, status: 'En preparación', isLocal: true })),
-      {
-        id: 'WF-EJEMPLO-01', title: 'Valeria Rodríguez', location: 'Santo Domingo',
-        description: 'Última actividad: hoy · Datos ficticios de interfaz', status: 'En seguimiento', isLocal: false,
-      },
-    ];
+    const cases: CaseListItem[] = this.localCases.map((item) => ({ ...item, status: 'En preparación', isLocal: true }));
     const query = this.caseSearchTerm.trim().toLocaleLowerCase();
     return cases.filter((item) => {
       const matchesStatus = this.caseStatusFilter === 'all'
@@ -300,20 +251,20 @@ export class CaseworkPage {
   }
 
   get pendingReportCount(): number {
-    return this.demoReports.filter((item) => item.status === 'Pendiente de revisión').length;
+    return this.reports.filter((item) => item.status === 'Pendiente de revisión').length;
   }
 
   get totalCaseCount(): number {
-    return this.localCases.length + 1;
+    return this.localCases.length;
   }
 
   get adjacentReport(): DemoReport {
-    const currentIndex = this.demoReports.findIndex((item) => item.id === this.selectedReport.id);
-    return this.demoReports[(currentIndex + 1) % this.demoReports.length];
+    const currentIndex = this.reports.findIndex((item) => item.id === this.selectedReport?.id);
+    return this.reports[(currentIndex + 1) % Math.max(this.reports.length, 1)];
   }
 
   get adjacentReportLabel(): string {
-    return this.selectedReport.id === this.demoReports[0].id ? 'Siguiente aporte' : 'Aporte anterior';
+    return this.selectedReport?.id === this.reports[0]?.id ? 'Siguiente aporte' : 'Aporte anterior';
   }
 
   get pendingSuggestionCount(): number {
@@ -362,7 +313,9 @@ export class CaseworkPage {
   }
 
   get selectedModerationItem(): DemoModerationItem {
-    return this.moderationItems.find((item) => item.id === this.complaintId) ?? this.moderationItems[0];
+    return this.moderationItems.find((item) => item.id === this.complaintId) ?? {
+      id: '', title: '', category: '', received: '', status: 'Pendiente', priority: 'Normal',
+    };
   }
 
   get pendingModerationCount(): number {
@@ -398,16 +351,17 @@ export class CaseworkPage {
   }
 
   saveReportReview(): void {
+    if (!this.selectedReport.id) return;
     this.selectedReport.status = this.reportClassification;
-    this.reportFeedback = 'Estado actualizado en esta vista de ejemplo. No se ha guardado en un servidor.';
+    this.reportFeedback = 'La revisión quedará disponible al conectar el servicio de datos.';
   }
 
   addReportNote(): void {
     const note = this.reportNote.trim();
-    if (!note) return;
+    if (!note || !this.selectedReport.id) return;
     this.selectedReport.notes.unshift(note);
     this.reportNote = '';
-    this.reportFeedback = 'Nota añadida a esta vista de ejemplo; no se ha guardado en un servidor.';
+    this.reportFeedback = 'Las notas quedarán disponibles al conectar el servicio de datos.';
   }
 
   submitReport(): void {
@@ -421,7 +375,7 @@ export class CaseworkPage {
 
   saveSettings(): void {
     this.caseSettingsSaved = true;
-    this.settingsFeedback = 'Cambios aplicados solo a esta vista de ejemplo; no se guardaron en un servidor.';
+    this.settingsFeedback = 'Los cambios quedarán disponibles al conectar el servicio de datos.';
   }
 
   submitSafetyRequest(): void {
@@ -443,6 +397,7 @@ export class CaseworkPage {
   }
 
   convertComment(): void {
+    if (!this.commentId) return;
     this.conversionSaved = true;
   }
 
