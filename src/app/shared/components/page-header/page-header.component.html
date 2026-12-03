@@ -1,0 +1,5 @@
+<header [class]="'shared-page-header ' + headerClass">
+  <app-back-button variant="large" [routerLink]="backLink" [queryParams]="backQueryParams" [ariaLabel]="backLabel"></app-back-button>
+  <app-brand-mark brandClass="shared-page-header-brand" [destination]="brandDestination" [imageSize]="imageSize"></app-brand-mark>
+  <span class="shared-page-header-spacer" aria-hidden="true"></span>
+</header>

@@ -40,6 +40,36 @@
   font-size: 22px;
 }
 
+.bottom-nav-icon {
+  position: relative;
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+}
+
+.bottom-nav-icon > ion-icon {
+  font-size: 22px;
+}
+
+.bottom-nav-badge {
+  position: absolute;
+  top: -5px;
+  right: -9px;
+  display: grid;
+  min-width: 17px;
+  height: 17px;
+  place-items: center;
+  padding: 0 4px;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  background: #d9443f;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 750;
+  line-height: 1;
+}
+
 .bottom-nav-item.selected {
   color: #2f7047;
   font-weight: 700;

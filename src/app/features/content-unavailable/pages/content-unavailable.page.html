@@ -1,0 +1,30 @@
+<ion-content class="unavailable-content" [fullscreen]="true">
+  <main class="unavailable-page">
+    <header class="unavailable-header">
+      <app-back-button ariaLabel="Volver al inicio" routerLink="/home" variant="large"></app-back-button>
+      <app-brand-mark brandClass="unavailable-brand" destination="/home" [imageSize]="43"></app-brand-mark>
+      <span aria-hidden="true"></span>
+    </header>
+
+    <section class="unavailable-hero" aria-labelledby="unavailable-title">
+      <div class="unavailable-illustration" aria-hidden="true">
+        <span class="illustration-glow"></span>
+        <div class="illustration-card"><ion-icon name="image-outline"></ion-icon><span></span><span></span></div>
+        <span class="unavailable-symbol"><ion-icon name="ban-outline"></ion-icon></span>
+        <i class="spark spark-one"></i><i class="spark spark-two"></i><i class="spark spark-three"></i>
+      </div>
+      <h1 id="unavailable-title">Contenido no disponible</h1>
+      <p>Esta publicación o caso ya no se puede ver. Puede que se haya eliminado, que el enlace no sea correcto o que el contenido haya dejado de estar disponible.</p>
+    </section>
+
+    <aside class="unavailable-guidance">
+      <ion-icon name="bulb-outline" aria-hidden="true"></ion-icon>
+      <div><h2>¿Qué puedes hacer?</h2><p>Vuelve al inicio o explora otros casos disponibles en WAYFINDER.</p></div>
+    </aside>
+
+    <nav class="unavailable-actions" aria-label="Opciones para continuar">
+      <a class="unavailable-home-button" routerLink="/home"><ion-icon name="home-outline" aria-hidden="true"></ion-icon>Volver al inicio</a>
+      <a class="unavailable-explore-button" routerLink="/explore"><ion-icon name="search-outline" aria-hidden="true"></ion-icon>Explorar otros casos</a>
+    </nav>
+  </main>
+</ion-content>

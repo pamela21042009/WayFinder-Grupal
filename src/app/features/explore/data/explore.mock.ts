@@ -6,16 +6,19 @@ export interface ExploreCase {
   image: string;
   city: string;
   country: string;
+  /** Approximate city-center coordinates; never use for private clue locations. */
+  latitude: number;
+  longitude: number;
   reported: string;
   description: string;
   publishedDaysAgo: number;
   status: 'En difusión' | 'Actualizado';
-  nearby: boolean;
 }
 
 export interface ExploreUpdate {
   id: string;
   author: string;
+  authorUsername: string;
   initials: string;
   published: string;
   caseName: string;
@@ -45,7 +48,8 @@ export const exploreCases: ExploreCase[] = [
     description: 'Vista por última vez en una zona pública de la ciudad. Cualquier información puede ayudar.',
     publishedDaysAgo: 2,
     status: 'En difusión',
-    nearby: true,
+    latitude: 18.49,
+    longitude: -69.93,
   },
   {
     id: 'case-002',
@@ -57,7 +61,8 @@ export const exploreCases: ExploreCase[] = [
     description: 'La publicación reúne información general compartida por la comunidad.',
     publishedDaysAgo: 5,
     status: 'Actualizado',
-    nearby: false,
+    latitude: 19.45,
+    longitude: -70.70,
   },
 ];
 
@@ -65,6 +70,7 @@ export const exploreUpdates: ExploreUpdate[] = [
   {
     id: 'update-001',
     author: 'María López',
+    authorUsername: 'maria-lopez',
     initials: 'ML',
     published: 'Hace 2 h',
     caseName: 'Valeria Rodríguez',

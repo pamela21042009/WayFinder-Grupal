@@ -1,0 +1,62 @@
+<ion-content class="edit-profile-content" [fullscreen]="true">
+  <main class="edit-profile-page">
+    <header class="edit-profile-header">
+      <app-back-button ariaLabel="Volver a mi perfil" routerLink="/account" variant="large"></app-back-button>
+      <app-brand-mark brandClass="edit-profile-brand" destination="/home" [imageSize]="43"></app-brand-mark>
+      <span aria-hidden="true"></span>
+    </header>
+
+    <section class="edit-profile-intro" aria-labelledby="edit-profile-title">
+      <span class="edit-profile-kicker">TU CUENTA</span>
+      <h1 id="edit-profile-title">Editar perfil</h1>
+      <p>Actualiza la información que compartes con la comunidad.</p>
+    </section>
+
+    @if (saved) {
+      <div class="edit-profile-success" role="status"><ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon><span>Vista previa actualizada. Los cambios aún no se guardan en el servidor.</span></div>
+    }
+
+    <form class="edit-profile-form" #profileForm="ngForm" (ngSubmit)="saveProfile(profileForm)" novalidate>
+      <section class="avatar-editor" aria-label="Foto del perfil">
+        <div class="avatar-preview-wrap">
+          @if (avatarPreview) { <img class="avatar-preview" [src]="avatarPreview" alt="Vista previa de tu foto de perfil" /> }
+          @else { <span class="avatar-preview avatar-initials" aria-label="Iniciales del perfil">{{ initialsPreview }}</span> }
+          <label class="avatar-upload-button" for="profile-avatar-file" aria-label="Elegir foto de perfil"><ion-icon name="camera-outline" aria-hidden="true"></ion-icon></label>
+        </div>
+        <div class="avatar-editor-copy">
+          <strong>Foto de perfil</strong>
+          <span>Elige una imagen clara que quieras mostrar públicamente.</span>
+          <label class="choose-avatar-button" for="profile-avatar-file">Cambiar foto</label>
+          <input id="profile-avatar-file" class="visually-hidden-avatar-input" type="file" accept="image/jpeg,image/png,image/webp" (change)="selectAvatar($event)" />
+          @if (avatarError) { <small class="profile-field-error" role="alert">{{ avatarError }}</small> }
+        </div>
+      </section>
+
+      <label class="profile-field" for="profile-display-name">
+        <span>Nombre para mostrar</span>
+        <span class="profile-input-wrap"><ion-icon name="person-outline" aria-hidden="true"></ion-icon><input id="profile-display-name" name="displayName" [(ngModel)]="displayName" #displayNameControl="ngModel" required minlength="2" maxlength="60" autocomplete="name" placeholder="Tu nombre" /></span>
+        @if (displayNameControl.invalid && (displayNameControl.touched || submitted)) { <small class="profile-field-error">Escribe un nombre de 2 a 60 caracteres.</small> }
+      </label>
+
+      <label class="profile-field" for="profile-username">
+        <span>Nombre de usuario</span>
+        <span class="profile-input-wrap username-input"><span class="username-prefix">@</span><input id="profile-username" name="username" [(ngModel)]="username" #usernameControl="ngModel" required minlength="3" maxlength="24" pattern="^[a-zA-Z0-9._]{3,24}$" autocomplete="username" autocapitalize="none" placeholder="tu_usuario" (ngModelChange)="usernameTaken = false" /></span>
+        <small class="profile-field-hint">Usa de 3 a 24 letras, números, puntos o guiones bajos.</small>
+        @if (usernameControl.invalid && (usernameControl.touched || submitted)) { <small class="profile-field-error">Revisa el formato del nombre de usuario.</small> }
+        @if (usernameTaken) { <small class="profile-field-error">Ese nombre de usuario ya está ocupado en estos datos de ejemplo.</small> }
+      </label>
+
+      <label class="profile-field" for="profile-bio">
+        <span>Biografía <small>Opcional</small></span>
+        <textarea id="profile-bio" name="bio" [(ngModel)]="bio" maxlength="160" rows="4" placeholder="Cuéntale algo a la comunidad sobre ti." ></textarea>
+        <span class="bio-counter">{{ bio.length }} / 160</span>
+      </label>
+
+      <aside class="profile-privacy-note"><ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon><p>Estos datos aparecen en tu perfil público. No incluyas teléfono, dirección ni otra información privada.</p></aside>
+
+      <button class="save-profile-button" type="submit">Guardar cambios</button>
+      <a class="cancel-profile-button" routerLink="/account">Cancelar</a>
+    </form>
+  </main>
+  <ion-toast [isOpen]="toastOpen" [message]="toastMessage" duration="2500" position="bottom" (didDismiss)="toastOpen = false"></ion-toast>
+</ion-content>

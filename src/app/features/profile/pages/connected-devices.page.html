@@ -1,0 +1,96 @@
+<ion-content class="connected-devices-content" [fullscreen]="true" (click)="openMenuId = null">
+  <main class="connected-devices-page">
+    <header class="connected-devices-header">
+      <app-back-button ariaLabel="Volver a configuración" routerLink="/settings" variant="large"></app-back-button>
+      <app-brand-mark brandClass="connected-devices-brand" destination="/home" [imageSize]="43"></app-brand-mark>
+      <span aria-hidden="true"></span>
+    </header>
+
+    <section class="devices-intro" aria-labelledby="devices-title">
+      <h1 id="devices-title">Dispositivos conectados</h1>
+      <p>Gestiona los dispositivos donde tienes tu cuenta activa.</p>
+    </section>
+
+    <aside class="devices-safety-callout">
+      <ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon>
+      <div><strong>Mantén tu cuenta segura</strong><p>Si ves un dispositivo que no reconoces, puedes cerrar su sesión.</p></div>
+    </aside>
+
+    <section class="device-section" aria-labelledby="active-devices-title">
+      <h2 id="active-devices-title">Tus dispositivos activos <span>({{ activeDevices.length }})</span></h2>
+      <div class="device-list">
+        @for (device of activeDevices; track device.id) {
+          <article class="device-row">
+            <span class="device-avatar" [class.device-avatar-laptop]="device.icon === 'laptop'">
+              <ion-icon [name]="device.icon === 'laptop' ? 'laptop-outline' : 'phone-portrait-outline'" aria-hidden="true"></ion-icon>
+            </span>
+            <div class="device-copy">
+              <div class="device-name-line"><h3>{{ device.name }}</h3>@if (device.current) { <span class="current-device"><ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>Este dispositivo</span> }</div>
+              <p>{{ device.location }}</p>
+              <p>Última actividad: {{ device.activity }}</p>
+            </div>
+            <div class="device-actions" (click)="$event.stopPropagation()">
+              @if (!device.current) {
+                <button class="device-menu-button" type="button" [attr.aria-label]="'Opciones para ' + device.name" [attr.aria-expanded]="openMenuId === device.id" (click)="toggleMenu(device.id, $event)"><ion-icon name="ellipsis-vertical" aria-hidden="true"></ion-icon></button>
+                @if (openMenuId === device.id) {
+                  <div class="device-menu"><button type="button" (click)="requestLogout(device.id, $event)"><ion-icon name="log-out-outline" aria-hidden="true"></ion-icon>Cerrar sesión</button></div>
+                }
+              }
+            </div>
+          </article>
+        } @empty {
+          <p class="empty-sessions">No hay otros dispositivos activos.</p>
+        }
+      </div>
+    </section>
+
+    <section class="device-section closed-section" aria-labelledby="closed-devices-title">
+      <button class="section-toggle" type="button" (click)="showClosedSessions = !showClosedSessions" [attr.aria-expanded]="showClosedSessions">
+        <span id="closed-devices-title">Sesiones cerradas recientemente <span>({{ recentlyClosed.length }})</span></span>
+        <ion-icon [name]="showClosedSessions ? 'chevron-down-outline' : 'chevron-forward-outline'" aria-hidden="true"></ion-icon>
+      </button>
+      @if (showClosedSessions) {
+        <div class="device-list closed-list">
+          @for (device of recentlyClosed; track device.id) {
+            <article class="device-row">
+              <span class="device-avatar closed-avatar"><ion-icon [name]="device.icon === 'laptop' ? 'laptop-outline' : 'phone-portrait-outline'" aria-hidden="true"></ion-icon></span>
+              <div class="device-copy"><h3>{{ device.name }}</h3><p>{{ device.location }}</p><p>Última actividad: {{ device.activity }}</p></div>
+            </article>
+          } @empty {
+            <p class="empty-sessions">Aquí aparecerán las sesiones que cierres.</p>
+          }
+        </div>
+      }
+    </section>
+
+    <aside class="devices-warning">
+      <div class="warning-copy"><ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon><div><strong>¿Detectas un dispositivo desconocido?</strong><p>Cierra las sesiones que no reconozcas para proteger tu cuenta.</p></div></div>
+      <button type="button" [disabled]="activeDevices.length <= 1" (click)="showLogoutAllConfirmation = true; $event.stopPropagation()"><ion-icon name="log-out-outline" aria-hidden="true"></ion-icon>Cerrar sesión en otros dispositivos</button>
+      <small>Los cambios de esta pantalla son de demostración y no cierran sesiones reales.</small>
+    </aside>
+
+    @if (notice) {
+      <div class="device-overlay" (click)="closeNotice()">
+        <section class="device-dialog" role="dialog" aria-modal="true" aria-labelledby="device-notice-title" (click)="$event.stopPropagation()">
+          <button class="dialog-close" type="button" aria-label="Cerrar" (click)="closeNotice()"><ion-icon name="close-outline" aria-hidden="true"></ion-icon></button>
+          <ion-icon class="dialog-icon" name="information-circle-outline" aria-hidden="true"></ion-icon>
+          <h2 id="device-notice-title">Vista de demostración</h2>
+          <p>{{ notice }}</p>
+          <button class="dialog-primary" type="button" (click)="closeNotice()">Entendido</button>
+        </section>
+      </div>
+    }
+
+    @if (pendingLogoutId || showLogoutAllConfirmation) {
+      <div class="device-overlay" (click)="closeNotice()">
+        <section class="device-dialog" role="alertdialog" aria-modal="true" aria-labelledby="logout-dialog-title" (click)="$event.stopPropagation()">
+          <button class="dialog-close" type="button" aria-label="Cerrar" (click)="closeNotice()"><ion-icon name="close-outline" aria-hidden="true"></ion-icon></button>
+          <ion-icon class="dialog-icon" name="log-out-outline" aria-hidden="true"></ion-icon>
+          <h2 id="logout-dialog-title">{{ showLogoutAllConfirmation ? 'Cerrar otras sesiones' : 'Cerrar esta sesión' }}</h2>
+          <p>{{ showLogoutAllConfirmation ? 'Se quitarán de esta vista todas las sesiones de muestra excepto este dispositivo.' : 'Se quitará esta sesión de muestra de la lista.' }} No se cerrará ninguna sesión real porque la autenticación aún no está conectada.</p>
+          <div class="dialog-actions"><button type="button" class="dialog-secondary" (click)="closeNotice()">Cancelar</button><button type="button" class="dialog-primary" (click)="showLogoutAllConfirmation ? confirmLogoutAll() : confirmLogout()">Continuar</button></div>
+        </section>
+      </div>
+    }
+  </main>
+</ion-content>

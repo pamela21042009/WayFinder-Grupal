@@ -4,6 +4,8 @@
 
 export const environment = {
   production: false,
+  // Set this to the public HTTPS domain before building the native app.
+  publicAppUrl: '',
 };
 
 /*

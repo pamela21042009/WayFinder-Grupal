@@ -6,7 +6,7 @@
           <img [src]="currentPhoto" [alt]="'Fotografía pública de ' + item.personName" />
         }
         <div class="hero-scrim"></div>
-        <button class="hero-back" type="button" aria-label="Volver a la pantalla anterior" (click)="goBack()"><ion-icon name="arrow-back-outline" aria-hidden="true"></ion-icon></button>
+        <app-back-button variant="hero" ariaLabel="Volver a la pantalla anterior" (pressed)="goBack()"></app-back-button>
         <button class="hero-share" type="button" aria-label="Compartir caso" (click)="shareCase()"><ion-icon name="share-social-outline" aria-hidden="true"></ion-icon></button>
       </section>
 
@@ -17,7 +17,7 @@
             <h1>{{ item.personName }}</h1>
             <span class="case-status-badge"><ion-icon name="warning-outline" aria-hidden="true"></ion-icon>{{ item.status }}</span>
           </div>
-          <button class="save-button" [class.saved]="saved" type="button" [attr.aria-pressed]="saved" [attr.aria-label]="saved ? 'Quitar de guardados' : 'Guardar caso'" (click)="saved = !saved; showToast(saved ? 'Caso guardado.' : 'Caso quitado de guardados.')">
+          <button class="save-button" [class.saved]="saved" type="button" [attr.aria-pressed]="saved" [attr.aria-label]="saved ? 'Quitar de guardados' : 'Guardar caso'" (click)="toggleSaved()">
             <ion-icon name="bookmark-outline" aria-hidden="true"></ion-icon>
           </button>
         </header>
@@ -64,14 +64,14 @@
 
         <section class="publisher-row" aria-label="Autor de la publicación">
           <div class="publisher-avatar" aria-hidden="true">{{ item.publisherInitials }}</div>
-          <div class="publisher-copy"><span>Publicado por</span><strong>{{ item.publisher }}</strong><small>{{ item.published }}</small></div>
-          <button type="button" class="follow-button" [class.following]="following" [attr.aria-pressed]="following" (click)="following = !following; showToast(following ? 'Ahora sigues las publicaciones de esta cuenta.' : 'Dejaste de seguir esta cuenta.')">{{ following ? 'Siguiendo' : 'Seguir' }}</button>
+          <div class="publisher-copy"><span>Publicado por</span><a [routerLink]="['/profile', item.publisherUsername]">{{ item.publisher }}</a><small>{{ item.published }}</small></div>
+          <button type="button" class="follow-button" [class.following]="following" [attr.aria-pressed]="following" (click)="toggleFollowing()">{{ following ? 'Siguiendo' : 'Seguir' }}</button>
         </section>
 
         <section class="case-detail-actions" aria-label="Acciones del caso">
-          <button type="button" class="reaction-button" [class.liked]="liked" [attr.aria-pressed]="liked" [attr.aria-label]="liked ? 'Quitar reacción' : 'Reaccionar'" (click)="liked = !liked"><ion-icon [name]="liked ? 'heart' : 'heart-outline'" aria-hidden="true"></ion-icon><span>{{ formatCount(item.likes, liked) }}</span></button>
-          <a class="comments-button" href="#comments"><ion-icon name="chatbubble-outline" aria-hidden="true"></ion-icon><span>{{ item.comments }} comentarios</span></a>
-          <button class="information-button" type="button" (click)="showToast('El formulario para aportar información estará disponible próximamente.')"><ion-icon name="chatbubble-outline" aria-hidden="true"></ion-icon><span>Tengo información</span></button>
+          <button type="button" class="reaction-button" [disabled]="!restrictions.canUse('like')" [class.liked]="liked" [attr.aria-pressed]="liked" [attr.aria-label]="liked ? 'Quitar reacción' : 'Reaccionar'" (click)="liked = !liked"><ion-icon [name]="liked ? 'heart' : 'heart-outline'" aria-hidden="true"></ion-icon><span>{{ formatCount(item.likes, liked) }}</span></button>
+          <a class="comments-button" [routerLink]="['/cases', item.id, 'comments']"><ion-icon name="chatbubble-outline" aria-hidden="true"></ion-icon><span>{{ item.comments }} comentarios</span></a>
+          <a class="information-button" [routerLink]="['/reports/new']" [queryParams]="{ caseId: item.id }"><ion-icon name="chatbubble-outline" aria-hidden="true"></ion-icon><span>Tengo información</span></a>
         </section>
 
         @if (item.update) {
@@ -84,10 +84,10 @@
         <section class="comments-preview" id="comments" aria-labelledby="comments-heading">
           <div class="case-detail-section-heading"><h2 id="comments-heading">Comentarios</h2><span>{{ item.comments }}</span></div>
           <p>Los comentarios deben aportar información pública y respetuosa. No incluyas datos privados ni ubicaciones exactas.</p>
-          <button type="button" (click)="showToast('Los comentarios estarán disponibles próximamente.')">Ver comentarios</button>
+          <a [routerLink]="['/cases', item.id, 'comments']">Ver comentarios</a>
         </section>
 
-        <button class="report-link" type="button" (click)="showToast('La opción para denunciar contenido estará disponible próximamente.')"><ion-icon name="flag-outline" aria-hidden="true"></ion-icon><span>Denunciar esta publicación</span></button>
+        <a class="report-link" [routerLink]="['/reports/complaint/new']" [queryParams]="{ caseId: item.id }"><ion-icon name="flag-outline" aria-hidden="true"></ion-icon><span>Denunciar esta publicación</span></a>
       </article>
     </main>
   } @else {
@@ -101,4 +101,5 @@
 </ion-content>
 
 <app-bottom-navigation activeSection="none"></app-bottom-navigation>
+<app-share-link-dialog [isOpen]="shareLinkOpen" [url]="shareLinkUrl" (dismissed)="shareLinkOpen = false"></app-share-link-dialog>
 <ion-toast [isOpen]="toastOpen" [message]="toastMessage" duration="2300" position="bottom" (didDismiss)="toastOpen = false"></ion-toast>

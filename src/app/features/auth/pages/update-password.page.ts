@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { IonButton, IonContent, IonIcon, IonInput } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { eyeOffOutline, eyeOutline, lockClosedOutline } from 'ionicons/icons';
+import { BrandMarkComponent } from '../../../shared/components/brand-mark/brand-mark.component';
 
 import { isValidPassword } from '../utils/auth-validation';
 
@@ -12,7 +13,7 @@ addIcons({ eyeOffOutline, eyeOutline, lockClosedOutline });
 @Component({
   selector: 'app-update-password',
   templateUrl: './update-password.page.html',
-  imports: [FormsModule, IonButton, IonContent, IonIcon, IonInput, RouterLink],
+  imports: [BrandMarkComponent, FormsModule, IonButton, IonContent, IonIcon, IonInput, RouterLink],
 })
 export class UpdatePasswordPage {
   password = '';

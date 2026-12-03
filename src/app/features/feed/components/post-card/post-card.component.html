@@ -2,12 +2,30 @@
   <header class="post-header">
     <div class="author-avatar" aria-hidden="true">{{ post.authorInitials }}</div>
     <div class="post-author">
-      <strong>{{ post.author }}</strong>
+      <a class="post-author-profile" [routerLink]="['/profile', post.authorUsername]">{{ post.author }}</a>
       <span>{{ post.published }} <span aria-hidden="true">·</span> <ion-icon name="globe-outline" aria-label="Público"></ion-icon></span>
     </div>
-    <button class="icon-action post-menu" type="button" [attr.aria-label]="'Más opciones para la publicación de ' + post.subject" (click)="menuRequested.emit(post)">
-      <ion-icon name="ellipsis-horizontal" aria-hidden="true"></ion-icon>
-    </button>
+    <div class="post-menu-container">
+      <button class="icon-action post-menu" type="button" [attr.aria-label]="'Más opciones para la publicación de ' + post.subject" aria-haspopup="menu" [attr.aria-expanded]="menuOpen" [attr.aria-controls]="'post-options-' + post.id" (click)="toggleMenu($event)">
+        <ion-icon name="ellipsis-horizontal" aria-hidden="true"></ion-icon>
+      </button>
+      @if (menuOpen) {
+        <div class="post-options-menu" [id]="'post-options-' + post.id" role="menu" [attr.aria-label]="'Opciones del caso de ' + post.subject">
+          <button type="button" role="menuitem" (click)="toggleSaved()">
+            <ion-icon [name]="savedContent.isCaseSaved(post.id) ? 'bookmark' : 'bookmark-outline'" aria-hidden="true"></ion-icon>
+            <span>{{ savedContent.isCaseSaved(post.id) ? 'Quitar de guardados' : 'Guardar caso' }}</span>
+          </button>
+          <button type="button" role="menuitem" (click)="toggleFollowing()">
+            <ion-icon [name]="post.following ? 'notifications-off-outline' : 'notifications-outline'" aria-hidden="true"></ion-icon>
+            <span>{{ post.following ? 'Dejar de seguir caso' : 'Seguir caso' }}</span>
+          </button>
+          <button class="report-menu-action" type="button" role="menuitem" (click)="report()">
+            <ion-icon name="flag-outline" aria-hidden="true"></ion-icon>
+            <span>Denunciar publicación</span>
+          </button>
+        </div>
+      }
+    </div>
   </header>
 
   <div class="case-content">
@@ -27,7 +45,7 @@
   </div>
 
   <div class="case-actions" aria-label="Interacciones de la publicación">
-    <button type="button" [class.liked]="post.liked" [attr.aria-pressed]="post.liked" [attr.aria-label]="post.liked ? 'Quitar reacción' : 'Reaccionar'" (click)="reactionToggled.emit(post)">
+    <button type="button" [disabled]="!restrictions.canUse('like')" [class.liked]="post.liked" [attr.aria-pressed]="post.liked" [attr.aria-label]="post.liked ? 'Quitar reacción' : 'Reaccionar'" (click)="reactionToggled.emit(post)">
       <ion-icon [name]="post.liked ? 'heart' : 'heart-outline'" aria-hidden="true"></ion-icon><span>{{ formatCount(post.likes, post.liked) }}</span>
     </button>
     <button type="button" [attr.aria-label]="'Ver ' + post.comments + ' comentarios'" (click)="commentsRequested.emit(post)">

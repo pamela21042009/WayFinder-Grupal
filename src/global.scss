@@ -2,7 +2,79 @@
 @use './app/features/feed/components/post-card/post-card';
 @use './app/features/explore/explore';
 @use './app/features/case-detail/pages/case-detail';
+@use './app/features/comments/pages/comments.page';
+@use './app/features/profile/profile';
+@use './app/features/profile/pages/account.page';
+@use './app/features/profile/pages/edit-profile.page';
+@use './app/features/profile/pages/connections.page';
+@use './app/features/profile/pages/change-password.page';
+@use './app/features/profile/pages/connected-devices.page';
+@use './app/features/profile/pages/settings.page';
+@use './app/features/profile/pages/help.page';
+@use './app/features/profile/pages/restricted-account.page';
+@use './app/features/content-unavailable/pages/content-unavailable.page';
+@use './app/features/case-registration/case-registration';
+@use './app/features/case-registration/case-created';
+@use './app/features/case-update/pages/case-update.page';
+@use './app/features/saved/saved';
+@use './app/features/notifications/notifications';
+@use './app/features/notifications/notification-preferences';
+@use './app/features/messages/messages';
+@use './app/features/messages/chat';
 @use './theme/casework';
+@use './theme/date-time-picker';
+
+app-brand-mark { display: contents; }
+
+ion-modal.shared-date-picker-modal {
+  --width: min(100% - 28px, 430px);
+  --height: auto;
+  --border-radius: 20px;
+  --background: var(--app-surface, #fff);
+  --box-shadow: 0 18px 50px rgb(22 53 34 / 24%);
+}
+
+ion-modal.shared-date-picker-modal::part(backdrop) { background: rgb(15 28 20 / 42%); }
+html.app-dark ion-modal.shared-date-picker-modal { --background: #151d19; }
+
+.shared-page-header-brand {
+  position: absolute;
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transform: translateX(-50%);
+  color: #267345;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.shared-page-header-brand img {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+}
+
+.notification-count-badge {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  min-width: 18px;
+  height: 18px;
+  place-items: center;
+  padding: 0 4px;
+  border: 2px solid #f5f8f5;
+  border-radius: 999px;
+  background: #d9443f;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 750;
+  line-height: 1;
+}
 
 @import '@fontsource/poppins/latin-400.css';
 @import '@fontsource/poppins/latin-500.css';
@@ -51,4 +123,84 @@ body {
   font-family: var(--ion-font-family);
   color: var(--app-text);
   background: var(--app-background);
+}
+
+/* Tema oscuro global: se aplica a todas las rutas Ionic y a las pantallas propias. */
+html.app-dark {
+  color-scheme: dark;
+  --app-background: #07110e;
+  --app-surface: #111a18;
+  --app-surface-soft: #102a1d;
+  --app-text: #f2f6f4;
+  --app-text-muted: #aab4c2;
+  --app-border: #293532;
+  --ion-background-color: #07110e;
+  --ion-text-color: #f2f6f4;
+  --ion-item-background: #111a18;
+  --ion-card-background: #111a18;
+  --ion-toolbar-background: #0a1511;
+  --ion-color-primary: #20c56b;
+  --ion-color-primary-rgb: 32, 197, 107;
+  --ion-color-primary-contrast: #06110b;
+  --ion-color-primary-shade: #1caf5f;
+  --ion-color-primary-tint: #36cd7b;
+  --ion-color-secondary: #183525;
+  --ion-color-secondary-contrast: #f2f6f4;
+  --ion-color-secondary-shade: #142f21;
+  --ion-color-secondary-tint: #294535;
+  background: #07110e;
+}
+
+html.app-dark body,
+html.app-dark ion-app,
+html.app-dark ion-content { background: #07110e; color: #f2f6f4; }
+html.app-dark ion-content { --background: #07110e !important; --color: #f2f6f4 !important; }
+html.app-dark ion-toolbar,
+html.app-dark ion-tab-bar,
+html.app-dark ion-item,
+html.app-dark ion-card,
+html.app-dark ion-list,
+html.app-dark ion-modal,
+html.app-dark ion-alert { --background: #111a18; --color: #f2f6f4; }
+html.app-dark ion-input,
+html.app-dark ion-textarea,
+html.app-dark ion-select { --background: #101916; --color: #f2f6f4; --placeholder-color: #aab4c2; }
+
+html.app-dark main,
+html.app-dark [class$="-page"] { color: #f2f6f4; }
+html.app-dark main[class$="-page"] { background: transparent !important; }
+html.app-dark main :is(h1, h2, h3, h4, p, label, strong, small, li, blockquote) { color: #f2f6f4 !important; }
+html.app-dark main :is(input, textarea, select) { border-color: #35423d !important; background-color: #101916 !important; color: #f2f6f4 !important; }
+html.app-dark main :is(input, textarea, select)::placeholder { color: #9da9a3 !important; }
+html.app-dark main button:not(.primary-button):not(.dialog-primary):not(.save-password-button):not(.send-button):not(.create-button) { border-color: #35423d !important; background-color: #18221f; color: #f2f6f4 !important; }
+
+/* Las tarjetas y controles comunes pasan a superficies carbón, como en la referencia. */
+html.app-dark main :is([class*="card"], [class*="panel"], [class*="composer"], [class*="dialog"], [class*="modal"], [class*="search"], [class*="field"], [class*="input"], [class*="conversation"], [class*="message-row"], [class*="notification-row"], [class*="device-section"], [class*="settings-card"]) {
+  border-color: #293532 !important;
+  background: #111a18 !important;
+  color: #f2f6f4 !important;
+}
+
+html.app-dark main[class$="-page"]::before,
+html.app-dark main [class$="-page"]::before,
+html.app-dark main [class$="-content"]::before { background: radial-gradient(ellipse at 15% 10%, rgb(20 91 52 / 34%), transparent 52%), radial-gradient(ellipse at 90% 12%, rgb(5 47 27 / 42%), transparent 48%), linear-gradient(160deg, #071a12, #07110e 78%) !important; }
+html.app-dark main :is([class*="tip"], [class*="callout"], [class*="notice"], [class*="warning"], [class*="info"], [class*="requirements"]) { border-color: #185333 !important; background: #10291c !important; }
+html.app-dark main :is([class*="group"] > h2) { background-color: #10291c !important; color: #85e6a8 !important; }
+html.app-dark main :is([class*="muted"], [class*="subtitle"], [class*="description"], [class*="timestamp"], [class*="meta"], [class*="hint"], [class*="placeholder"]) { color: #aab4c2 !important; }
+html.app-dark main :is([class*="status"], [class*="badge"], [class*="pill"], [class*="tag"]) { border-color: #17633a !important; background-color: #123a24 !important; color: #7de6a7 !important; }
+html.app-dark main :is(.case-status.review, [class*="warning-badge"], [class*="alert-badge"]) { border-color: #705722 !important; background-color: #392f17 !important; color: #ffd66b !important; }
+html.app-dark main a { color: #70d996; }
+html.app-dark main :is(hr, [class*="divider"], [class*="separator"]) { border-color: #293532 !important; background-color: #293532 !important; }
+html.app-dark main :is([class*="tabs"], [class*="filters"], [class*="filter"], [class*="toolbar"], [class*="segmented"]) { border-color: #293532 !important; background: #111a18 !important; color: #dce8df !important; }
+html.app-dark main :is(.feed-tabs, .notification-filters, .saved-tabs, .connection-tabs, .message-tabs) button:not(.active) { background: transparent !important; color: #d4ded7 !important; }
+html.app-dark main :is(.feed-tabs, .notification-filters, .saved-tabs, .connection-tabs, .message-tabs) button.active { background: #17633a !important; color: #fff !important; }
+html.app-dark main :is(.feed-tabs, .notification-filters, .saved-tabs, .connection-tabs, .message-tabs) button.active ion-icon { color: #fff !important; }
+html.app-dark :is(.bottom-navigation, .bottom-navigation-inner) { border-color: #293532 !important; background: rgb(10 18 15 / 96%) !important; color: #edf5ef !important; }
+html.app-dark main :is(.message-bubble, .chat-composer, .chat-footer, .comments-composer, .comment-composer) { border-color: #293532 !important; background: #111a18 !important; color: #f2f6f4 !important; }
+html.app-dark main .message-bubble.outgoing { border-color: #17633a !important; background: #103b24 !important; }
+html.app-dark main .message-bubble.outgoing :is(p, small, time) { color: #e3f5e8 !important; }
+html.app-dark .notification-count-badge { border-color: #111a18; color: #fff; }
+
+@media (prefers-reduced-motion: no-preference) {
+  html, body, ion-content, ion-item, ion-card { transition: background-color 180ms ease, color 180ms ease; }
 }

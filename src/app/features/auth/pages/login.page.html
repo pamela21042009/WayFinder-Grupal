@@ -2,10 +2,7 @@
   <main class="login-layout">
     <section class="login-hero" aria-label="WayFinder">
       <div class="hero-map" aria-hidden="true"><span class="hero-pin"><ion-icon name="location"></ion-icon></span></div>
-      <a class="login-brand" routerLink="/auth/login" aria-label="WayFinder, inicio">
-        <img src="assets/brand/W.png" alt="" width="64" height="64" />
-        <span>WAYFINDER</span>
-      </a>
+      <app-brand-mark brandClass="login-brand" destination="/auth/login" [imageSize]="64"></app-brand-mark>
       <div class="hero-copy">
         <p>UNA COMUNIDAD QUE ACOMPAÑA</p>
         <h1>Encuentra.<br />Comparte.<br /><span>Ayuda.</span></h1>
@@ -20,13 +17,14 @@
 
         <form (ngSubmit)="submit()" #loginForm="ngForm" novalidate>
           <div class="field login-field">
-            <label for="login-email">Correo electrónico</label>
+            <label for="login-identifier">Correo o usuario</label>
             <div class="input-shell">
-              <ion-icon name="mail-outline" aria-hidden="true"></ion-icon>
-              <ion-input id="login-email" name="email" #emailField="ngModel" type="email" inputmode="email" autocomplete="username" placeholder="tucorreo@ejemplo.com" [(ngModel)]="email" required email></ion-input>
+              <ion-icon name="person-outline" aria-hidden="true"></ion-icon>
+              <ion-input id="login-identifier" name="identifier" #identifierField="ngModel" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Ingresa tu correo o usuario" [(ngModel)]="identifier" required></ion-input>
             </div>
-            @if ((emailField.touched || submitted) && !email.trim()) { <p class="form-error" role="alert">El correo electrónico es obligatorio.</p> }
-            @else if (email && !isEmailValid) { <p class="form-error" role="alert">Escribe un correo electrónico válido.</p> }
+            <p class="field-hint">Puedes iniciar sesión con tu correo electrónico o tu usuario.</p>
+            @if ((identifierField.touched || submitted) && !identifier.trim()) { <p class="form-error" role="alert">Escribe tu correo electrónico o usuario.</p> }
+            @else if (identifier && !isIdentifierValid) { <p class="form-error" role="alert">Escribe un correo válido o un usuario de 3 a 24 caracteres, usando letras, números, puntos o guiones bajos.</p> }
           </div>
 
           <div class="field login-field">

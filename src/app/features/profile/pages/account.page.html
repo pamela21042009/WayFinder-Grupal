@@ -1,0 +1,79 @@
+<ion-content class="account-content" [fullscreen]="true">
+  <main class="account-page">
+    <header class="account-header">
+      <app-brand-mark brandClass="account-brand" destination="/home" [imageSize]="43"></app-brand-mark>
+      <a class="account-settings-shortcut" routerLink="/settings" aria-label="Abrir configuración">
+        <ion-icon name="settings-outline" aria-hidden="true"></ion-icon>
+      </a>
+    </header>
+
+    <section class="account-profile-card" aria-label="Resumen de mi perfil">
+      <div class="account-profile-main">
+        <div class="account-avatar-wrap">
+          @if (profile.avatarUrl) { <img class="account-avatar account-avatar-image" [src]="profile.avatarUrl" alt="Foto de perfil" /> }
+          @else { <span class="account-avatar" aria-hidden="true">{{ profile.initials }}</span> }
+        </div>
+        <div class="account-profile-copy">
+          <strong class="account-name">{{ profile.displayName }}</strong>
+          <span class="account-handle">@{{ profile.username }}</span>
+          <div class="account-stats" aria-label="Estadísticas del perfil">
+            <div><strong>{{ profile.publishedCases | number }}</strong><span>Publicaciones</span></div>
+            <div><strong>{{ profile.followers | number }}</strong><span>Seguidores</span></div>
+            <div><strong>{{ profile.following | number }}</strong><span>Seguidos</span></div>
+          </div>
+        </div>
+      </div>
+      <p class="account-profile-bio">{{ profile.bio }}</p>
+      <small class="account-sample-note">Datos de ejemplo para la vista</small>
+    </section>
+
+    <div class="account-profile-actions" aria-label="Acciones del perfil">
+      <a class="profile-action-button edit-profile-button" routerLink="/account/edit">Editar</a>
+      <button type="button" class="profile-action-button share-profile-button" (click)="shareProfile()">Compartir perfil</button>
+    </div>
+
+    <a class="account-cases-shortcut" routerLink="/my-cases" aria-label="Abrir Mis expedientes">
+      <span class="account-cases-shortcut-icon"><ion-icon name="briefcase-outline" aria-hidden="true"></ion-icon></span>
+      <span class="account-cases-shortcut-copy"><strong>Mis expedientes</strong><small>Revisa y organiza tus casos privados</small></span>
+      <ion-icon class="account-cases-shortcut-chevron" name="chevron-forward-outline" aria-hidden="true"></ion-icon>
+    </a>
+
+    <section class="account-section cases-section" aria-labelledby="my-cases-title">
+      <nav class="account-content-tabs" role="tablist" aria-label="Contenido de mi perfil">
+        <button id="account-cases-tab" type="button" role="tab" aria-selected="true" class="active">Casos</button>
+      </nav>
+      <div class="account-profile-content" role="tabpanel" aria-labelledby="account-cases-tab">
+        <div class="account-cases-grid">
+          @for (caseItem of publicCases; track caseItem.id) {
+            <article class="account-case-card">
+              <a class="account-case-link" [routerLink]="['/cases', caseItem.id]">
+                <div class="account-case-image-wrap">
+                  <img [src]="caseItem.photos[0]" [alt]="'Imagen pública del caso de ' + caseItem.personName" loading="lazy" />
+                  <span class="account-case-status"><ion-icon name="warning-outline" aria-hidden="true"></ion-icon>{{ caseItem.status }}</span>
+                </div>
+                <div class="account-case-copy">
+                  <strong>{{ caseItem.personName }}</strong>
+                  <span>{{ caseItem.city }}</span>
+                  <small>Reportado {{ caseItem.reported }}</small>
+                </div>
+              </a>
+              <a class="account-edit-case-button" [routerLink]="['/cases', caseItem.id, 'edit']" [attr.aria-label]="'Editar el caso de ' + caseItem.personName">Editar caso</a>
+            </article>
+          } @empty {
+            <div class="account-cases-empty">
+              <ion-icon name="briefcase-outline" aria-hidden="true"></ion-icon>
+              <strong>Aún no hay casos publicados</strong>
+              <span>Los casos que compartas aparecerán aquí.</span>
+            </div>
+          }
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <app-bottom-navigation activeSection="profile"></app-bottom-navigation>
+</ion-content>
+
+<app-share-link-dialog [isOpen]="shareLinkOpen" [url]="shareLinkUrl" shareType="profile" (dismissed)="shareLinkOpen = false"></app-share-link-dialog>
+<ion-toast [isOpen]="toastOpen" [message]="toastMessage" duration="2400" position="bottom" (didDismiss)="toastOpen = false"></ion-toast>

@@ -40,13 +40,20 @@
   gap: 2px;
 }
 
-.post-author strong {
+.post-author-profile {
   overflow: hidden;
   color: #202722;
   font-size: 14px;
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
+  text-decoration: none;
+}
+
+.post-author-profile:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid #39794e;
+  outline-offset: 2px;
 }
 
 .post-author > span {
@@ -73,6 +80,62 @@
   color: #28332b;
   cursor: pointer;
   font-size: 22px;
+}
+
+.post-menu-container {
+  position: relative;
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+
+.post-menu-container .post-menu {
+  margin-left: 0;
+}
+
+.post-options-menu {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  right: 0;
+  width: min(260px, calc(100vw - 58px));
+  padding: 6px;
+  border: 1px solid #e1e9e2;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 12px 30px rgb(31 65 43 / 18%);
+}
+
+.post-options-menu button {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #202722;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+}
+
+.post-options-menu button:hover,
+.post-options-menu button:focus-visible {
+  background: #f4f8f4;
+  outline: none;
+}
+
+.post-options-menu button ion-icon {
+  flex: 0 0 auto;
+  color: #2f7047;
+  font-size: 19px;
+}
+
+.post-options-menu .report-menu-action ion-icon {
+  color: #a35a39;
 }
 
 .case-content {

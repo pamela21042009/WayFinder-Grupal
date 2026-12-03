@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { IonButton, IonContent, IonIcon, IonInput } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { mailOutline } from 'ionicons/icons';
+import { BrandMarkComponent } from '../../../shared/components/brand-mark/brand-mark.component';
 
 import { isValidEmail } from '../utils/auth-validation';
 
@@ -12,7 +13,7 @@ addIcons({ mailOutline });
 @Component({
   selector: 'app-forgot-password',
   templateUrl: './forgot-password.page.html',
-  imports: [FormsModule, IonButton, IonContent, IonIcon, IonInput, RouterLink],
+  imports: [BrandMarkComponent, FormsModule, IonButton, IonContent, IonIcon, IonInput, RouterLink],
 })
 export class ForgotPasswordPage {
   email = '';

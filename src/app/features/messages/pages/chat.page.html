@@ -1,0 +1,134 @@
+<ion-content class="chat-content" [fullscreen]="true">
+  <main class="chat-page">
+    @if (conversation; as peer) {
+      <header class="chat-header">
+        <app-back-button ariaLabel="Volver a mensajes" (pressed)="goBack()"></app-back-button>
+        <app-brand-mark brandClass="chat-brand" destination="/home" [imageSize]="38"></app-brand-mark>
+        <button class="chat-more-button" type="button" aria-label="Más opciones de conversación" [attr.aria-expanded]="menuOpen" (click)="menuOpen = !menuOpen">
+          <ion-icon name="ellipsis-vertical-outline" aria-hidden="true"></ion-icon>
+        </button>
+      </header>
+
+      <section class="chat-contact" aria-label="Persona de la conversación">
+        <span class="chat-contact-avatar-wrap">
+          @if (peer.image) {
+            <img class="chat-contact-avatar" [src]="peer.image" [alt]="'Foto de ' + peer.name" />
+          } @else {
+            <span class="chat-contact-avatar chat-initials" aria-hidden="true">{{ peer.initials }}</span>
+          }
+          @if (peer.online) { <i class="chat-online-indicator" aria-label="En línea"></i> }
+        </span>
+        <span class="chat-contact-copy"><strong>{{ peer.name }}</strong><small>{{ peer.username }}</small></span>
+        @if (menuOpen) {
+          <div class="chat-options-menu">
+            <button type="button" (click)="toggleMute()">
+              <ion-icon [name]="muted ? 'notifications-outline' : 'notifications-off-outline'" aria-hidden="true"></ion-icon>
+              {{ muted ? 'Activar avisos' : 'Silenciar avisos' }}
+            </button>
+          </div>
+        }
+      </section>
+
+      <aside class="chat-safety-note">
+        <ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon>
+        <p>Evita compartir direcciones o ubicaciones exactas. Para aportar información, usa «Tengo información» en la publicación del caso.</p>
+      </aside>
+
+      <section class="chat-thread" aria-label="Mensajes de la conversación">
+        <div class="chat-day-divider"><span>Hoy</span></div>
+        @for (message of thread; track message.id) {
+          <article class="chat-message" [class.outgoing]="message.sender === 'me'">
+            @if (message.sender === 'them') {
+              @if (peer.image) {
+                <img class="message-avatar" [src]="peer.image" [alt]="'Foto de ' + peer.name" />
+              } @else {
+                <span class="message-avatar message-initials" aria-hidden="true">{{ peer.initials }}</span>
+              }
+            }
+            <div class="message-bubble" [class.outgoing-bubble]="message.sender === 'me'">
+              @if (message.caseId; as sharedCaseId) {
+                @if (caseFor(sharedCaseId); as sharedCase) {
+                  <a class="shared-case-card" [routerLink]="['/cases', sharedCase.id]">
+                    <img [src]="sharedCase.photos[0]" [alt]="'Foto pública del caso de ' + sharedCase.personName" />
+                    <span class="shared-case-copy">
+                      <small><ion-icon name="search-outline" aria-hidden="true"></ion-icon> Caso público</small>
+                      <strong>{{ sharedCase.personName }}</strong>
+                      <span><ion-icon name="location-outline" aria-hidden="true"></ion-icon>{{ sharedCase.city }}</span>
+                      <span><ion-icon name="calendar-clear-outline" aria-hidden="true"></ion-icon>{{ sharedCase.reported }}</span>
+                    </span>
+                    <ion-icon class="shared-case-chevron" name="chevron-forward-outline" aria-hidden="true"></ion-icon>
+                  </a>
+                }
+              }
+              @if (message.imageUrl) {
+                <button class="message-image-button" type="button" aria-label="Ampliar imagen del mensaje" (click)="openImagePreview(message.imageUrl, 'Imagen adjunta a la conversación')">
+                  <img class="message-attachment" [src]="message.imageUrl" alt="Imagen adjunta a la conversación" />
+                </button>
+              }
+              @if (message.text) { <p>{{ message.text }}</p> }
+              <span class="message-meta"><time>{{ message.time }}</time>@if (message.sender === 'me') { <ion-icon name="checkmark-done-outline" aria-label="Enviado"></ion-icon> }</span>
+            </div>
+          </article>
+        } @empty {
+          <div class="chat-empty">
+            <span><ion-icon name="chatbubble-ellipses-outline" aria-hidden="true"></ion-icon></span>
+            <strong>Inicia la conversación</strong>
+            <p>Envía un mensaje respetuoso para comenzar.</p>
+          </div>
+        }
+      </section>
+    } @else {
+      <section class="chat-not-found">
+        <span><ion-icon name="chatbubble-ellipses-outline" aria-hidden="true"></ion-icon></span>
+        <h1>Conversación no disponible</h1>
+        <p>Puede que ya no esté disponible.</p>
+        <button type="button" (click)="goBack()">Volver a mensajes</button>
+      </section>
+    }
+  </main>
+</ion-content>
+
+@if (conversation) {
+  <ion-footer class="chat-footer">
+    @if (pendingImageUrl) {
+      <div class="attachment-pending">
+        <button class="pending-image-preview" type="button" aria-label="Ampliar imagen adjunta" (click)="openImagePreview(pendingImageUrl, 'Vista previa de la imagen que vas a enviar')"><img [src]="pendingImageUrl" alt="Vista previa de la imagen que vas a enviar" /></button>
+        <span>Imagen adjunta</span>
+        <button type="button" aria-label="Quitar imagen adjunta" (click)="removePendingImage()"><ion-icon name="close-outline" aria-hidden="true"></ion-icon></button>
+      </div>
+    }
+    @if (emojiPickerOpen) {
+      <section class="emoji-picker-panel" role="dialog" aria-label="Selector de emojis">
+        <header class="emoji-picker-heading">
+          <strong>Elige un emoji</strong>
+          <button type="button" aria-label="Cerrar selector de emojis" (click)="emojiPickerOpen = false"><ion-icon name="close-outline" aria-hidden="true"></ion-icon></button>
+        </header>
+        <emoji-picker
+          class="light"
+          locale="es"
+          data-source="/assets/data/emoji-es.json"
+          [i18n]="emojiPickerI18n"
+          (emoji-click)="onEmojiClick($event)"
+        ></emoji-picker>
+      </section>
+    }
+    <div class="chat-composer">
+      <button class="composer-action" type="button" aria-label="Abrir selector de emojis" [attr.aria-expanded]="emojiPickerOpen" (click)="emojiPickerOpen = !emojiPickerOpen"><ion-icon name="happy-outline" aria-hidden="true"></ion-icon></button>
+      <textarea [(ngModel)]="draft" [disabled]="!restrictions.canUse('message')" rows="1" maxlength="1500" aria-label="Escribe un mensaje" [placeholder]="restrictions.canUse('message') ? 'Escribe un mensaje...' : 'Enviar mensajes no está disponible para esta cuenta'" (keydown.enter)="sendOnEnter($event)"></textarea>
+      <input #photoInput class="hidden-photo-input" type="file" accept="image/jpeg,image/png,image/webp" (change)="selectImage($event)" />
+      <button class="composer-action" type="button" aria-label="Adjuntar una imagen" (click)="photoInput.click()"><ion-icon name="image-outline" aria-hidden="true"></ion-icon></button>
+      <button class="send-message-button" type="button" [disabled]="!canSend" aria-label="Enviar mensaje" (click)="sendMessage()"><ion-icon name="send-outline" aria-hidden="true"></ion-icon></button>
+    </div>
+  </ion-footer>
+}
+
+<ion-modal class="image-preview-modal" [isOpen]="!!imagePreviewUrl" [backdropDismiss]="true" (didDismiss)="closeImagePreview()">
+  <ng-template>
+    <div class="image-preview-view">
+      <button class="image-preview-close" type="button" aria-label="Cerrar imagen" (click)="closeImagePreview()"><ion-icon name="close-outline" aria-hidden="true"></ion-icon></button>
+      <img [src]="imagePreviewUrl" [alt]="imagePreviewAlt" />
+    </div>
+  </ng-template>
+</ion-modal>
+
+<ion-toast [isOpen]="toastOpen" [message]="toastMessage" duration="2300" position="top" (didDismiss)="toastOpen = false"></ion-toast>

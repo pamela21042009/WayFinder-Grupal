@@ -1,0 +1,47 @@
+<ion-content class="notification-preferences-content" [fullscreen]="true">
+  <main class="notification-preferences-page">
+    <header class="preferences-header">
+      <app-back-button ariaLabel="Volver a la pantalla anterior" [routerLink]="backRoute" variant="large"></app-back-button>
+      <app-brand-mark brandClass="preferences-brand" destination="/home" [imageSize]="43"></app-brand-mark>
+      <span aria-hidden="true"></span>
+    </header>
+
+    <section class="preferences-intro" aria-labelledby="preferences-title">
+      <h1 id="preferences-title">Preferencias de avisos</h1>
+      <p>Personaliza qué notificaciones quieres recibir.</p>
+    </section>
+
+    <section class="general-preference" aria-label="Notificaciones generales">
+      <ion-icon name="notifications-outline" aria-hidden="true"></ion-icon>
+      <span class="preference-copy"><strong>Notificaciones generales</strong><small>Avisos importantes sobre la app y tu cuenta.</small></span>
+      <button class="preference-switch" type="button" role="switch" [attr.aria-checked]="generalEnabled" aria-label="Activar o desactivar todas las notificaciones" (click)="toggleAll()"><span></span></button>
+    </section>
+
+    @for (group of groups; track group.title) {
+      <section class="preference-group" [attr.aria-label]="group.title">
+        <header class="preference-group-heading">
+          <ion-icon [name]="group.icon" aria-hidden="true"></ion-icon>
+          <div><h2>{{ group.title }}</h2><p>{{ group.description }}</p></div>
+        </header>
+        <div class="preference-options">
+          @for (option of group.options; track option.key) {
+            <div class="preference-option" [class.preference-disabled]="!generalEnabled">
+              <ion-icon class="option-icon" [name]="option.icon" aria-hidden="true"></ion-icon>
+              <span class="preference-copy"><strong>{{ option.label }}</strong><small>{{ option.description }}</small></span>
+              <button class="preference-switch" type="button" role="switch" [attr.aria-checked]="preferences[option.key]" [attr.aria-label]="option.label" [disabled]="!generalEnabled" (click)="togglePreference(option.key)"><span></span></button>
+            </div>
+          }
+        </div>
+      </section>
+    }
+
+    <aside class="privacy-note">
+      <ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon>
+      <div><strong>Tu privacidad es importante</strong><p>Puedes desactivar los avisos cuando quieras. Estas preferencias se guardan en este dispositivo.</p></div>
+    </aside>
+
+    <button class="save-preferences" type="button" (click)="savePreferences()">Guardar preferencias</button>
+  </main>
+
+  <ion-toast [isOpen]="toastOpen" [message]="toastMessage" duration="2400" position="bottom" (didDismiss)="toastOpen = false"></ion-toast>
+</ion-content>

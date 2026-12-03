@@ -1,0 +1,70 @@
+<ion-content class="restricted-content" [fullscreen]="true">
+  <main class="restricted-page">
+    <header class="restricted-header">
+      <app-back-button ariaLabel="Volver a mi perfil" routerLink="/account" variant="large"></app-back-button>
+      <app-brand-mark brandClass="restricted-brand" destination="/home" [imageSize]="43"></app-brand-mark>
+      <span aria-hidden="true"></span>
+    </header>
+
+    @if (isRestricted) {
+    <section class="restricted-hero" aria-labelledby="restricted-title">
+      <div class="restricted-emblem" aria-hidden="true">
+        <span class="emblem-glow"></span>
+        <ion-icon class="emblem-shield" name="shield-checkmark-outline"></ion-icon>
+        <ion-icon class="emblem-lock" name="lock-closed-outline"></ion-icon>
+        <span class="emblem-warning"><ion-icon name="warning-outline"></ion-icon></span>
+      </div>
+      <span class="sample-state">Medida temporal</span>
+      <h1 id="restricted-title">Cuenta restringida</h1>
+      <p>Algunas funciones están limitadas mientras se revisa una posible infracción de las normas.</p>
+    </section>
+
+    <section class="restricted-card explanation-card" aria-labelledby="meaning-title">
+      <div class="card-heading">
+        <ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon>
+        <h2 id="meaning-title">¿Qué significa esto?</h2>
+      </div>
+      <p class="explanation-copy">Durante este periodo, ciertas funciones están pausadas para cuidar un entorno seguro y respetuoso. Esta medida no determina por sí sola que haya ocurrido una infracción.</p>
+
+      <div class="card-divider"></div>
+      <h3>Funciones limitadas en esta medida</h3>
+      <ul class="restricted-list">
+        @for (feature of restrictedFeatures; track feature.label) {
+          <li><ion-icon [name]="feature.icon" aria-hidden="true"></ion-icon><span>{{ feature.label }}</span></li>
+        }
+      </ul>
+    </section>
+
+    <section class="restriction-period" aria-labelledby="period-title">
+      <ion-icon class="period-icon" name="time-outline" aria-hidden="true"></ion-icon>
+      <div class="period-copy">
+        <h2 id="period-title">Tiempo de la restricción</h2>
+        <div class="period-date"><span>Finaliza el:</span><strong><ion-icon name="calendar-outline" aria-hidden="true"></ion-icon>{{ endDate }}</strong></div>
+        <p>La medida finalizará en esa fecha, salvo que la revisión la levante antes.</p>
+      </div>
+    </section>
+
+    <section class="restricted-card review-status-card" aria-live="polite">
+      @if (reviewRequested) {
+        <ion-icon name="time-outline" aria-hidden="true"></ion-icon><div><strong>Solicitud de revisión enviada</strong><p>El equipo puede revisar tu solicitud desde la cola de moderación.</p></div>
+      } @else {
+        <ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon><div><strong>¿Crees que se aplicó por error?</strong><p>Pide una revisión y explica brevemente por qué consideras que debería verificarse.</p><button class="request-review-button" type="button" (click)="requestReview()">Solicitar revisión</button></div>
+      }
+    </section>
+
+    <section class="restricted-card help-card" aria-labelledby="help-title">
+      <ion-icon class="help-icon" name="help-circle-outline" aria-hidden="true"></ion-icon>
+      <div class="help-copy">
+        <h2 id="help-title">¿Necesitas ayuda?</h2>
+        <p>Si crees que esto es un error o tienes alguna duda, consulta el Centro de ayuda.</p>
+        <a class="help-link" routerLink="/help"><ion-icon name="help-circle-outline" aria-hidden="true"></ion-icon>Ir al Centro de ayuda</a>
+      </div>
+    </section>
+
+    <p class="sample-note">Esta restricción se guarda localmente en este navegador para mostrar el flujo. La aplicación todavía no cuenta con backend de cuentas ni moderación.</p>
+    <a class="acknowledge-button" routerLink="/home">Entendido</a>
+    } @else {
+      <section class="no-restriction-state"><ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon><h1>No hay restricciones activas</h1><p>Si se aplica una medida a tu cuenta, recibirás un aviso con los detalles y las opciones disponibles.</p><a class="acknowledge-button" routerLink="/home">Volver al inicio</a><p class="sample-note">Los estados de esta versión son demostrativos y solo se guardan en este navegador.</p></section>
+    }
+  </main>
+</ion-content>

@@ -3,12 +3,15 @@ export interface PublicCaseDetail {
   personName: string;
   age: number;
   status: string;
+  country: string;
   city: string;
   area: string;
+  disappearanceDate: string;
   reported: string;
   lastSeenDescription: string;
   clothingDescription: string;
   publisher: string;
+  publisherUsername: string;
   publisherInitials: string;
   published: string;
   photos: string[];
@@ -22,14 +25,17 @@ export const publicCaseDetails: PublicCaseDetail[] = [
   {
     id: 'case-001',
     personName: 'Valeria Rodríguez',
-    age: 16,
+    age: 18,
     status: 'Búsqueda activa',
+    country: 'República Dominicana',
     city: 'Santo Domingo',
     area: 'zona norte',
+    disappearanceDate: '2026-10-14',
     reported: '14 oct. 2026',
     lastSeenDescription: 'Vista por última vez en la zona norte. Cualquier información pública y responsable puede ayudar.',
     clothingDescription: 'Sudadera oscura, jeans azules y tenis blancos.',
     publisher: 'María Fernández',
+    publisherUsername: 'maria-fernandez',
     publisherInitials: 'MF',
     published: 'Hace 2 h',
     photos: [
@@ -46,12 +52,15 @@ export const publicCaseDetails: PublicCaseDetail[] = [
     personName: 'Daniel Torres',
     age: 18,
     status: 'Búsqueda activa',
+    country: 'República Dominicana',
     city: 'Santiago de los Caballeros',
     area: 'referencia general',
+    disappearanceDate: '2026-10-12',
     reported: '12 oct. 2026',
     lastSeenDescription: 'Fue visto por última vez en una zona pública de la ciudad. Cualquier información pública y responsable puede ayudar.',
     clothingDescription: 'Sudadera gris.',
     publisher: 'Carlos M. Pérez',
+    publisherUsername: 'carlos-perez',
     publisherInitials: 'CP',
     published: 'Hace 3 h',
     photos: [

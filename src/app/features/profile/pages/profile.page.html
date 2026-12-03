@@ -1,0 +1,124 @@
+<ion-content class="profile-content" [fullscreen]="true">
+  @if (profile; as item) {
+    <main class="profile-page">
+      <header class="profile-topbar">
+        <app-back-button ariaLabel="Volver al inicio" (pressed)="goBack()"></app-back-button>
+        <span class="profile-topbar-title">Perfil</span>
+        <button class="profile-options-trigger" type="button" aria-label="Más opciones del perfil" aria-haspopup="menu" [attr.aria-expanded]="profileMenuOpen" aria-controls="profile-options-menu" (click)="toggleProfileMenu()"><ion-icon name="ellipsis-horizontal" aria-hidden="true"></ion-icon></button>
+      </header>
+
+      @if (profileMenuOpen) {
+        <button class="profile-menu-backdrop" type="button" aria-label="Cerrar opciones del perfil" (click)="profileMenuOpen = false"></button>
+        <section class="profile-options-menu" id="profile-options-menu" role="menu" aria-label="Opciones del perfil">
+          <button type="button" role="menuitem" (click)="shareProfileFromMenu()"><ion-icon name="share-social-outline" aria-hidden="true"></ion-icon><span>Compartir perfil</span></button>
+          @if (isBlocked) {
+            <button type="button" role="menuitem" (click)="unblockCurrentProfile()"><ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon><span>Desbloquear perfil</span></button>
+          } @else {
+            <button class="profile-block-action" type="button" role="menuitem" (click)="openBlockConfirmation()"><ion-icon name="close-circle-outline" aria-hidden="true"></ion-icon><span>Bloquear perfil</span></button>
+          }
+          <button type="button" role="menuitem" (click)="reportProfile()"><ion-icon name="flag-outline" aria-hidden="true"></ion-icon><span>Denunciar perfil</span></button>
+        </section>
+      }
+
+      @if (isBlocked) {
+        <section class="blocked-profile-state" aria-labelledby="blocked-profile-title">
+          <span><ion-icon name="close-circle-outline" aria-hidden="true"></ion-icon></span>
+          <h1 id="blocked-profile-title">Perfil bloqueado</h1>
+          <p>Bloqueaste a {{ item.displayName }}. Sus publicaciones y actualizaciones no se muestran mientras el perfil esté bloqueado.</p>
+          <button type="button" (click)="unblockCurrentProfile()">Desbloquear perfil</button>
+        </section>
+      } @else {
+      <section class="profile-hero" aria-label="Información pública del perfil">
+        <div class="profile-identity">
+          @if (item.avatarUrl) { <img class="profile-avatar profile-avatar-image" [src]="item.avatarUrl" alt="Foto de perfil de {{ item.displayName }}" /> }
+          @else { <div class="profile-avatar" aria-hidden="true">{{ item.initials }}</div> }
+          <h1>{{ item.displayName }}</h1>
+          <p class="profile-handle">@{{ item.username }}</p>
+          <span class="profile-public-label"><ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon> Cuenta pública</span>
+          <p class="profile-bio">{{ item.bio }}</p>
+        </div>
+
+        <div class="profile-stats" aria-label="Estadísticas públicas">
+          <div><strong>{{ item.publishedCases | number }}</strong><span>Publicaciones</span></div>
+          <div><strong>{{ followers | number }}</strong><span>Seguidores</span></div>
+          <div><strong>{{ item.following | number }}</strong><span>Siguiendo</span></div>
+        </div>
+
+        <div class="profile-actions">
+          <button class="follow-profile-button" type="button" [class.following]="isFollowing" [attr.aria-pressed]="isFollowing" (click)="toggleFollow()">
+            <ion-icon [name]="isFollowing ? 'checkmark-circle-outline' : 'person-add-outline'" aria-hidden="true"></ion-icon>{{ isFollowing ? 'Siguiendo' : 'Seguir' }}
+          </button>
+          <button class="profile-message" type="button" [class.request-pending]="hasPendingMessageRequest" [disabled]="hasPendingMessageRequest" [attr.aria-label]="hasPendingMessageRequest ? 'Solicitud de mensaje pendiente' : 'Enviar mensaje o solicitud de mensaje'" (click)="messageProfile()"><ion-icon name="chatbubble-outline" aria-hidden="true"></ion-icon>{{ hasPendingMessageRequest ? 'Solicitud enviada' : 'Mensaje' }}</button>
+        </div>
+      </section>
+
+      <section class="profile-panel" aria-label="Actividad pública del perfil">
+        <nav class="profile-activity-tabs" role="tablist" aria-label="Publicaciones y actualizaciones">
+          <button id="profile-tab-publications" type="button" role="tab" [attr.aria-selected]="activeActivity === 'publications'" [class.active]="activeActivity === 'publications'" (click)="selectActivity('publications')">Publicaciones</button>
+          <button id="profile-tab-updates" type="button" role="tab" [attr.aria-selected]="activeActivity === 'updates'" [class.active]="activeActivity === 'updates'" (click)="selectActivity('updates')">Actualizaciones</button>
+        </nav>
+
+        <div class="profile-activity-panel" role="tabpanel" [attr.aria-labelledby]="activeActivity === 'publications' ? 'profile-tab-publications' : 'profile-tab-updates'">
+          @if (activeActivity === 'publications') {
+            @for (entry of publicCases; track entry.id) {
+              <article class="profile-publication-card">
+                <a class="publication-image" [routerLink]="['/cases', entry.caseDetail.id]" [attr.aria-label]="'Ver caso de ' + entry.caseDetail.personName">
+                  <img [src]="entry.caseDetail.photos[0]" [alt]="'Foto pública del caso de ' + entry.caseDetail.personName" loading="lazy" />
+                </a>
+                <div class="publication-copy">
+                  <div class="publication-meta"><span class="case-status-pill"><ion-icon name="warning-outline" aria-hidden="true"></ion-icon>{{ entry.caseDetail.status }}</span><small>{{ entry.published }}</small></div>
+                  <h3><a [routerLink]="['/cases', entry.caseDetail.id]">{{ entry.caseDetail.personName }}</a></h3>
+                  <p class="publication-location">{{ entry.caseDetail.city }} · Reportado {{ entry.caseDetail.reported }}</p>
+                  <p class="publication-description">{{ entry.caseDetail.lastSeenDescription }}</p>
+                  <a class="publication-open" [routerLink]="['/cases', entry.caseDetail.id]">Ver publicación <ion-icon name="arrow-forward-outline" aria-hidden="true"></ion-icon></a>
+                </div>
+              </article>
+            } @empty {
+              <div class="profile-empty"><span><ion-icon name="warning-outline" aria-hidden="true"></ion-icon></span><h3>Aún no hay publicaciones</h3><p>Los casos públicos que comparta esta cuenta aparecerán aquí.</p></div>
+            }
+          } @else {
+            @for (entry of publicUpdates; track entry.id) {
+              <article class="profile-update-card">
+                <span class="update-icon" aria-hidden="true"><ion-icon name="refresh-outline"></ion-icon></span>
+                <div class="update-copy">
+                  <div class="update-heading"><strong>Actualización del caso</strong><small>{{ entry.published }}</small></div>
+                  <a class="update-case-link" [routerLink]="['/cases', entry.caseDetail.id]">{{ entry.caseDetail.personName }} <ion-icon name="arrow-forward-outline" aria-hidden="true"></ion-icon></a>
+                  <p>{{ entry.message }}</p>
+                  <small class="update-location">{{ entry.caseDetail.city }}</small>
+                </div>
+              </article>
+            } @empty {
+              <div class="profile-empty"><span><ion-icon name="refresh-outline" aria-hidden="true"></ion-icon></span><h3>Aún no hay actualizaciones</h3><p>Las novedades públicas de los casos aparecerán aquí.</p></div>
+            }
+          }
+        </div>
+      </section>
+      }
+    </main>
+  } @else {
+    <main class="profile-not-found">
+      <span><ion-icon name="person-outline" aria-hidden="true"></ion-icon></span>
+      <h1>Este perfil no está disponible</h1>
+      <p>El enlace puede haber cambiado o la cuenta ya no está disponible.</p>
+      <a routerLink="/explore">Volver a Explorar</a>
+    </main>
+  }
+</ion-content>
+
+<app-bottom-navigation activeSection="none"></app-bottom-navigation>
+<app-share-link-dialog [isOpen]="shareLinkOpen" [url]="shareLinkUrl" shareType="profile" (dismissed)="shareLinkOpen = false"></app-share-link-dialog>
+<ion-toast [isOpen]="toastOpen" [message]="toastMessage" duration="2300" position="bottom" (didDismiss)="toastOpen = false"></ion-toast>
+
+@if (profile; as item) {
+  <ion-modal class="profile-block-modal" [isOpen]="blockConfirmationOpen" [backdropDismiss]="true" (didDismiss)="blockConfirmationOpen = false" aria-labelledby="block-profile-title">
+    <ng-template>
+      <section class="block-profile-dialog">
+        <span class="block-profile-icon"><ion-icon name="close-circle-outline" aria-hidden="true"></ion-icon></span>
+        <h2 id="block-profile-title">¿Bloquear a {{ item.displayName }}?</h2>
+        <p>Dejarás de seguir este perfil y sus publicaciones no aparecerán en esta vista. Puedes desbloquearlo después desde <strong>Perfil → Seguidores y bloqueados → Bloqueados</strong>.</p>
+        <div class="block-profile-actions"><button type="button" class="cancel-block-button" (click)="blockConfirmationOpen = false">Cancelar</button><button type="button" class="confirm-block-button" (click)="confirmBlockProfile()">Bloquear perfil</button></div>
+        <small>Esta acción se guarda en este navegador.</small>
+      </section>
+    </ng-template>
+  </ion-modal>
+}

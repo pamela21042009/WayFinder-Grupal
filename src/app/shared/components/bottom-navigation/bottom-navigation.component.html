@@ -22,21 +22,32 @@
     class="bottom-nav-item create-nav"
     type="button"
     aria-label="Crear publicación"
-    (click)="showToast('La creación de publicaciones estará disponible próximamente.')"
+    routerLink="/cases/new"
   >
     <span class="create-button"><ion-icon name="add" aria-hidden="true"></ion-icon></span><span>Crear</span>
   </button>
   <button
     class="bottom-nav-item"
     type="button"
-    routerLink="/my-cases"
+    [class.selected]="activeSection === 'messages'"
+    [attr.aria-label]="unreadMessagesLabel"
+    routerLink="/messages"
+    [attr.aria-current]="activeSection === 'messages' ? 'page' : null"
   >
-    <ion-icon name="mail-outline" aria-hidden="true"></ion-icon><span>Avisos</span>
+    <span class="bottom-nav-icon">
+      <ion-icon name="mail-outline" aria-hidden="true"></ion-icon>
+      @if (unreadMessagesCount > 0) {
+        <span class="bottom-nav-badge" aria-hidden="true">{{ unreadMessagesCount > 99 ? '99+' : unreadMessagesCount }}</span>
+      }
+    </span><span>Mensajes</span>
   </button>
   <button
     class="bottom-nav-item"
+    [class.selected]="activeSection === 'profile'"
     type="button"
-    (click)="showToast('Perfil estará disponible próximamente.')"
+    aria-label="Mi perfil"
+    routerLink="/account"
+    [attr.aria-current]="activeSection === 'profile' ? 'page' : null"
   >
     <ion-icon name="person-outline" aria-hidden="true"></ion-icon><span>Perfil</span>
   </button>

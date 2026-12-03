@@ -1,0 +1,57 @@
+<ion-content class="created-content" [fullscreen]="true">
+  <main class="created-page">
+    <header class="created-header">
+      <app-brand-mark brandClass="created-brand" destination="/home" [imageSize]="38"></app-brand-mark>
+    </header>
+
+    @if (draft; as item) {
+      <section class="created-intro" aria-labelledby="created-title">
+        <span class="created-check"><ion-icon name="checkmark-circle" aria-hidden="true"></ion-icon></span>
+        <span class="created-eyebrow">REVISIÓN COMPLETADA</span>
+        <h1 id="created-title">¡Todo listo!</h1>
+        <p>La información está preparada para registrar el caso.</p>
+      </section>
+
+      <aside class="created-notice"><ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon><p>El caso aún no se ha guardado ni publicado. La confirmación definitiva aparecerá cuando el registro esté conectado.</p></aside>
+
+      <article class="created-case-card" aria-label="Resumen del caso revisado">
+        @if (!item.isMinorCase && item.primaryPhotoUrl) { <img class="created-case-photo" [src]="item.primaryPhotoUrl" alt="Foto de portada del caso" /> }
+        @else { <span class="created-case-placeholder"><ion-icon name="image-outline" aria-hidden="true"></ion-icon></span> }
+        <div class="created-case-info">
+          <span class="case-status"><ion-icon name="checkmark-circle" aria-hidden="true"></ion-icon>Listo para registrar</span>
+          <h2>{{ item.isMinorCase ? 'Persona menor de edad' : item.fullName }}</h2>
+          @if (item.approximateAge && !item.isMinorCase) { <p><ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon>Edad aproximada: {{ item.approximateAge }} años</p> }
+          <p><ion-icon name="calendar-clear-outline" aria-hidden="true"></ion-icon>{{ formattedDate }}</p>
+          <p><ion-icon name="location-outline" aria-hidden="true"></ion-icon>{{ item.city }}, {{ item.country }}</p>
+          <small>El identificador se asignará cuando se registre el caso.</small>
+        </div>
+      </article>
+
+      <section class="created-records" aria-label="Qué se preparará al registrar el caso">
+        <article><span><ion-icon name="eye-outline" aria-hidden="true"></ion-icon></span><div><strong>Publicación pública</strong><small>Se mostrará en las áreas públicas según los datos permitidos.</small></div><ion-icon class="record-arrow" name="arrow-forward-outline" aria-hidden="true"></ion-icon></article>
+        <article><span><ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon></span><div><strong>Expediente del caso</strong><small>Espacio privado para el responsable y las personas autorizadas.</small></div><ion-icon class="record-arrow" name="arrow-forward-outline" aria-hidden="true"></ion-icon></article>
+      </section>
+
+      @if (item.isMinorCase) { <p class="minor-created-note"><ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon>La vista pública limitará la información de la persona menor de edad.</p> }
+
+      <h2 class="created-actions-heading">¿Qué puedes hacer ahora?</h2>
+      <div class="created-actions">
+        <button type="button" disabled><ion-icon name="notifications-outline" aria-hidden="true"></ion-icon><span><strong>Activar notificaciones</strong><small>Disponible después del registro</small></span><ion-icon class="action-arrow" name="arrow-forward-outline" aria-hidden="true"></ion-icon></button>
+        <button type="button" disabled><ion-icon name="share-social-outline" aria-hidden="true"></ion-icon><span><strong>Compartir el caso</strong><small>El enlace estará disponible al publicarlo</small></span><ion-icon class="action-arrow" name="arrow-forward-outline" aria-hidden="true"></ion-icon></button>
+        <button type="button" disabled><ion-icon name="eye-outline" aria-hidden="true"></ion-icon><span><strong>Ver el caso</strong><small>La publicación aún no está disponible</small></span><ion-icon class="action-arrow" name="arrow-forward-outline" aria-hidden="true"></ion-icon></button>
+        <a routerLink="/home"><ion-icon name="home-outline" aria-hidden="true"></ion-icon><span><strong>Volver al inicio</strong><small>Explora otros casos en WayFinder</small></span><ion-icon class="action-arrow" name="arrow-forward-outline" aria-hidden="true"></ion-icon></a>
+      </div>
+
+      <a class="created-done" routerLink="/home">Listo <ion-icon name="checkmark-circle" aria-hidden="true"></ion-icon></a>
+    } @else {
+      <section class="created-empty">
+        <span><ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon></span>
+        <h1>No hay un registro para revisar</h1>
+        <p>Completa el formulario para ver aquí su resumen.</p>
+        <a routerLink="/cases/new"><ion-icon name="arrow-back-outline" aria-hidden="true"></ion-icon>Volver al formulario</a>
+      </section>
+    }
+  </main>
+</ion-content>
+
+<ion-toast [isOpen]="toastOpen" [message]="toastMessage" duration="2500" position="bottom" (didDismiss)="toastOpen = false"></ion-toast>

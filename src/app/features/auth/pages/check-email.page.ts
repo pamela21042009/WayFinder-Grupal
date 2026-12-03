@@ -3,13 +3,14 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { IonButton, IonContent, IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { arrowForward, mailOutline } from 'ionicons/icons';
+import { BrandMarkComponent } from '../../../shared/components/brand-mark/brand-mark.component';
 
 addIcons({ arrowForward, mailOutline });
 
 @Component({
   selector: 'app-check-email',
   templateUrl: './check-email.page.html',
-  imports: [IonButton, IonContent, IonIcon, RouterLink],
+  imports: [BrandMarkComponent, IonButton, IonContent, IonIcon, RouterLink],
 })
 export class CheckEmailPage {
   readonly email: string;

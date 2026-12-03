@@ -1,0 +1,112 @@
+.chat-content { --background: #f4f8f4; --color: #202722; }
+.chat-page { position: relative; box-sizing: border-box; width: min(100%, 900px); min-height: 100%; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 10px) 18px 18px; overflow: hidden; color: #202722; font-family: var(--ion-font-family, 'Poppins', sans-serif); }
+.chat-page::before { position: absolute; z-index: 0; inset: 0; background: radial-gradient(circle at 8% 28%, rgb(210 238 213 / 35%) 0 28px, transparent 29px), radial-gradient(circle at 88% 48%, rgb(210 238 213 / 30%) 0 35px, transparent 36px), radial-gradient(ellipse at 52% 4%, #e6f4e7 0, #f8fbf8 52%, #f4f8f4 100%); content: ''; pointer-events: none; }
+.chat-page > * { position: relative; z-index: 1; }
+.chat-header { display: grid; min-height: 50px; grid-template-columns: 44px minmax(0, 1fr) 40px; align-items: center; gap: 8px; }
+.chat-brand { display: inline-flex; justify-self: center; align-items: center; gap: 7px; color: #267345; font-size: clamp(17px, 4.5vw, 22px); font-weight: 800; letter-spacing: .1em; text-decoration: none; }
+.chat-brand img { width: 38px; height: 38px; object-fit: contain; }
+.chat-more-button { display: grid; width: 38px; height: 38px; place-items: center; border: 0; border-radius: 50%; background: transparent; color: #285f40; cursor: pointer; }
+.chat-more-button ion-icon { font-size: 21px; }
+.chat-contact { position: relative; display: flex; min-height: 91px; align-items: center; gap: 13px; padding: 10px 6px 13px; border-bottom: 1px solid #e0e9e1; }
+.chat-contact-avatar-wrap { position: relative; display: block; flex: 0 0 68px; width: 68px; height: 68px; }
+.chat-contact-avatar { display: grid; width: 68px; height: 68px; place-items: center; border: 3px solid #fff; border-radius: 50%; background: #e6f2e7; box-shadow: 0 2px 10px rgb(29 63 40 / 10%); object-fit: cover; }
+.chat-initials { color: #2f7047; font-size: 20px; font-weight: 750; }
+.chat-online-indicator { position: absolute; right: 0; bottom: 1px; width: 17px; height: 17px; border: 3px solid #f6faf6; border-radius: 50%; background: #2f8c50; }
+.chat-contact-copy { display: grid; flex: 1; min-width: 0; gap: 4px; }
+.chat-contact-copy strong { overflow: hidden; color: #172d26; font-size: clamp(17px, 4.8vw, 23px); font-weight: 750; text-overflow: ellipsis; white-space: nowrap; }
+.chat-contact-copy small { color: #747f77; font-size: 13px; }
+.chat-options-menu { position: absolute; z-index: 5; top: 8px; right: 4px; min-width: 196px; padding: 6px; border: 1px solid #e3eae4; border-radius: 14px; background: #fff; box-shadow: 0 9px 24px rgb(24 54 36 / 14%); }
+.chat-options-menu button { display: flex; width: 100%; min-height: 42px; align-items: center; gap: 9px; padding: 0 10px; border: 0; border-radius: 9px; background: transparent; color: #34453a; cursor: pointer; text-align: left; font: 600 12px var(--ion-font-family, 'Poppins', sans-serif); }
+.chat-options-menu button:active { background: #f0f6f1; }
+.chat-options-menu ion-icon { color: #2f7047; font-size: 17px; }
+.chat-safety-note { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 3px; padding: 9px 11px; border: 1px solid #e2eee3; border-radius: 12px; background: rgb(236 247 237 / 88%); color: #3b6045; }
+.chat-safety-note > ion-icon { flex: 0 0 auto; margin-top: 1px; font-size: 17px; }
+.chat-safety-note p { margin: 0; font-size: 11px; line-height: 1.4; }
+.chat-thread { display: flex; flex-direction: column; gap: 13px; padding: 10px 0 15px; }
+.chat-day-divider { display: flex; justify-content: center; margin: 4px 0 1px; }
+.chat-day-divider span { padding: 6px 14px; border: 1px solid #e6e9e6; border-radius: 18px; background: rgb(255 255 255 / 82%); color: #6f7972; font-size: 12px; font-weight: 650; }
+.chat-message { display: flex; max-width: 100%; align-items: flex-end; gap: 8px; }
+.chat-message.outgoing { justify-content: flex-end; }
+.message-avatar { display: block; flex: 0 0 38px; width: 38px; height: 38px; border: 2px solid #fff; border-radius: 50%; background: #e6f2e7; box-shadow: 0 2px 8px rgb(29 63 40 / 9%); object-fit: cover; }
+.message-initials { display: grid; place-items: center; color: #2f7047; font-size: 10px; font-weight: 750; }
+.message-bubble { display: grid; width: fit-content; max-width: min(82%, 570px); gap: 5px; padding: 12px 14px 8px; border: 1px solid #edf1ed; border-radius: 20px 20px 20px 6px; background: #fff; box-shadow: 0 4px 14px rgb(29 63 40 / 6%); color: #1e2d25; }
+.outgoing-bubble { border-color: #d7edda; border-radius: 20px 20px 6px 20px; background: #e3f4e5; }
+.message-bubble > p { margin: 0; overflow-wrap: anywhere; font-size: clamp(14px, 3.9vw, 17px); line-height: 1.42; }
+.message-meta { display: flex; align-items: center; justify-content: flex-end; gap: 4px; color: #7a847d; font-size: 10px; }
+.message-meta ion-icon { color: #367d51; font-size: 14px; }
+.shared-case-card { display: flex; min-width: min(250px, 62vw); align-items: center; gap: 9px; padding: 8px; border: 1px solid #e4ece5; border-radius: 13px; background: #fff; color: inherit; text-decoration: none; }
+.shared-case-card > img { flex: 0 0 60px; width: 60px; height: 60px; border-radius: 9px; object-fit: cover; }
+.shared-case-copy { display: grid; flex: 1; min-width: 0; gap: 3px; }
+.shared-case-copy small { display: flex; width: fit-content; align-items: center; gap: 4px; padding: 4px 7px; border-radius: 12px; background: #e8f5e9; color: #2e7548; font-size: 9px; font-weight: 700; }
+.shared-case-copy small ion-icon { font-size: 12px; }
+.shared-case-copy strong { overflow: hidden; color: #20372a; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.shared-case-copy > span { display: flex; align-items: center; gap: 4px; color: #727c75; font-size: 10px; }
+.shared-case-copy > span ion-icon { color: #34774a; font-size: 12px; }
+.shared-case-chevron { flex: 0 0 auto; color: #2f7047; font-size: 19px; }
+.message-image-button { display: block; max-width: min(220px, 58vw); padding: 0; overflow: hidden; border: 0; border-radius: 12px; background: transparent; cursor: zoom-in; }
+.message-attachment { display: block; width: 100%; max-height: 260px; border-radius: 12px; object-fit: cover; }
+.pending-image-preview { display: block; flex: 0 0 38px; width: 38px; height: 38px; padding: 0; overflow: hidden; border: 0; border-radius: 7px; background: transparent; cursor: zoom-in; }
+.pending-image-preview img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.image-preview-modal { --width: 100%; --height: 100%; --border-radius: 0; --background: rgb(11 16 12 / 96%); }
+.image-preview-view { position: relative; display: grid; width: 100%; height: 100%; place-items: center; padding: max(20px, env(safe-area-inset-top)) 12px max(20px, env(safe-area-inset-bottom)); background: rgb(11 16 12 / 96%); }
+.image-preview-view > img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; }
+.image-preview-close { position: absolute; z-index: 1; top: max(14px, env(safe-area-inset-top)); right: 16px; display: grid; width: 44px; height: 44px; place-items: center; border: 1px solid rgb(255 255 255 / 22%); border-radius: 50%; background: rgb(255 255 255 / 14%); color: #fff; cursor: pointer; }
+.image-preview-close ion-icon { font-size: 25px; }
+.chat-empty, .chat-not-found { display: grid; min-height: 250px; place-content: center; justify-items: center; padding: 20px; text-align: center; }
+.chat-empty > span, .chat-not-found > span { display: grid; width: 55px; height: 55px; place-items: center; border-radius: 19px; background: #e8f4e9; color: #34774a; }
+.chat-empty > span ion-icon, .chat-not-found > span ion-icon { font-size: 25px; }
+.chat-empty strong, .chat-not-found h1 { margin: 12px 0 2px; color: #203027; font-size: 16px; }
+.chat-empty p, .chat-not-found p { margin: 0; color: #737c76; font-size: 12px; }
+.chat-not-found button { margin-top: 15px; padding: 10px 16px; border: 0; border-radius: 20px; background: #2f7548; color: #fff; cursor: pointer; font: 650 12px var(--ion-font-family, 'Poppins', sans-serif); }
+
+.chat-footer { position: relative; padding: 8px 12px calc(9px + env(safe-area-inset-bottom)); border-top: 1px solid rgb(223 231 224 / 85%); background: rgb(255 255 255 / 96%); box-shadow: 0 -5px 18px rgb(31 65 43 / 5%); backdrop-filter: blur(14px); }
+.emoji-picker-panel { position: absolute; z-index: 15; right: 10px; bottom: calc(100% + 8px); left: 10px; display: flex; width: min(390px, calc(100vw - 20px)); height: min(440px, calc(100dvh - 170px)); flex-direction: column; margin-left: auto; overflow: hidden; border: 1px solid #dce8dd; border-radius: 18px; background: #fff; box-shadow: 0 12px 34px rgb(26 56 37 / 20%); }
+.emoji-picker-heading { display: flex; min-height: 42px; align-items: center; justify-content: space-between; padding: 0 10px 0 15px; color: #254d33; font-size: 13px; }
+.emoji-picker-heading button { display: grid; width: 32px; height: 32px; place-items: center; border: 0; border-radius: 50%; background: #f0f6f1; color: #53685a; cursor: pointer; }
+.emoji-picker-heading button ion-icon { font-size: 19px; }
+emoji-picker { display: block; width: 100%; height: calc(100% - 42px); --background: #fff; --border-color: #e4ece5; --category-emoji-size: 1.15rem; --emoji-size: 1.45rem; --input-border-color: #dce8dd; --input-border-radius: 22px; --input-border-size: 1px; --input-font-color: #26392d; --input-placeholder-color: #8a958c; --input-padding: 0.55rem; --num-columns: 8; --outline-color: #8bb99a; --outline-size: 2px; --category-font-color: #53685a; --indicator-color: #34774a; --button-hover-background: #edf6ee; --button-active-background: #e1f0e3; }
+.chat-composer { box-sizing: border-box; display: flex; flex-wrap: nowrap; width: min(100%, 860px); height: 56px; min-height: 56px; align-items: center; gap: 7px; margin: 0 auto; padding: 5px 7px 5px 12px; border: 1px solid #dce5dd; border-radius: 28px; background: #fff; box-shadow: 0 3px 10px rgb(32 73 43 / 6%); transition: border-color .15s ease, box-shadow .15s ease; }
+.chat-composer:focus-within { border-color: #8bb99a; box-shadow: 0 0 0 3px rgb(47 112 71 / 9%), 0 3px 10px rgb(32 73 43 / 6%); }
+.composer-action { display: grid; flex: 0 0 34px; width: 34px; height: 34px; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #43544a; cursor: pointer; }
+.composer-action ion-icon { font-size: 22px; }
+.chat-composer textarea { appearance: none; box-sizing: border-box; display: block; flex: 1 1 auto; width: 0; min-width: 0; height: 38px; min-height: 38px; max-height: 38px; overflow-y: auto; resize: none; margin: 0; padding: 8px 1px; border: 0; border-radius: 0; outline: 0; background: transparent; box-shadow: none; color: #25382c; font: 400 14px var(--ion-font-family, 'Poppins', sans-serif); line-height: 1.4; }
+.chat-composer textarea::placeholder { color: #87918a; opacity: 1; }
+.send-message-button { display: grid; flex: 0 0 44px; width: 44px; height: 44px; place-items: center; border: 0; border-radius: 50%; background: #2f7548; color: #fff; cursor: pointer; transition: opacity .15s ease, transform .15s ease; }
+.send-message-button ion-icon { font-size: 21px; }
+.send-message-button:disabled { cursor: default; opacity: .42; }
+.send-message-button:not(:disabled):active { transform: scale(.95); }
+.hidden-photo-input { display: none; }
+.attachment-pending { display: flex; width: min(100%, 860px); align-items: center; gap: 9px; margin: 0 auto 7px; padding: 6px 9px; border: 1px solid #e1ebe2; border-radius: 12px; background: #f6faf6; color: #526257; font-size: 11px; }
+.attachment-pending img { width: 38px; height: 38px; border-radius: 7px; object-fit: cover; }
+.attachment-pending span { flex: 1; }
+.attachment-pending button { display: grid; width: 30px; height: 30px; place-items: center; border: 0; border-radius: 50%; background: transparent; color: #69756d; cursor: pointer; }
+
+@media (min-width: 640px) {
+  .chat-page { padding-right: 28px; padding-left: 28px; }
+  .chat-contact { min-height: 105px; gap: 16px; }
+  .chat-contact-avatar-wrap, .chat-contact-avatar { width: 76px; height: 76px; flex-basis: 76px; }
+  .chat-thread { gap: 16px; padding-top: 15px; }
+  .message-avatar { width: 42px; height: 42px; flex-basis: 42px; }
+  .chat-footer { padding-right: 22px; padding-left: 22px; }
+}
+
+@media (max-width: 390px) {
+  .chat-page { padding-right: 12px; padding-left: 12px; }
+  .chat-contact { min-height: 78px; gap: 10px; padding: 7px 4px 10px; }
+  .chat-contact-avatar-wrap, .chat-contact-avatar { width: 56px; height: 56px; flex-basis: 56px; }
+  .chat-online-indicator { width: 15px; height: 15px; }
+  .chat-contact-copy strong { font-size: 16px; }
+  .chat-contact-copy small { font-size: 11px; }
+  .chat-safety-note { margin-top: 8px; padding: 8px 9px; }
+  .chat-safety-note p { font-size: 10px; }
+  .chat-thread { gap: 10px; }
+  .message-avatar { width: 32px; height: 32px; flex-basis: 32px; }
+  .message-bubble { max-width: 84%; padding: 10px 11px 7px; }
+  .message-bubble > p { font-size: 14px; }
+  .chat-footer { padding-right: 8px; padding-left: 8px; }
+  .chat-composer { gap: 4px; height: 50px; min-height: 50px; padding: 4px 5px 4px 8px; }
+  .composer-action { flex-basis: 30px; width: 30px; height: 30px; }
+  .composer-action ion-icon { font-size: 20px; }
+  .chat-composer textarea { height: 34px; min-height: 34px; max-height: 34px; padding: 6px 1px; font-size: 13px; }
+  .send-message-button { flex-basis: 40px; width: 40px; height: 40px; }
+}

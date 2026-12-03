@@ -1,15 +1,11 @@
 <ion-content class="feed-content" [fullscreen]="true">
   <main class="feed-page">
     <header class="feed-header">
-      <a class="feed-brand" routerLink="/home" aria-label="WayFinder, inicio">
-        <img src="assets/brand/W.png" alt="" width="46" height="46" />
-        <span>WAYFINDER</span>
-      </a>
+      <app-brand-mark brandClass="feed-brand" destination="/home" [imageSize]="46"></app-brand-mark>
       <div class="header-actions">
-        <button class="icon-action notification-action" type="button" aria-label="Notificaciones" (click)="showToast('No tienes notificaciones nuevas.')">
-          <ion-icon name="notifications-outline" aria-hidden="true"></ion-icon><span class="notification-dot"></span>
-        </button>
-        <button class="profile-avatar" type="button" aria-label="Abrir perfil" (click)="showToast('La pantalla de perfil estará disponible próximamente.')">MF</button>
+        <a class="icon-action saved-action" routerLink="/saved" aria-label="Casos guardados y personas seguidas"><ion-icon name="bookmark-outline" aria-hidden="true"></ion-icon></a>
+        <a class="icon-action notification-action" routerLink="/notifications" [attr.aria-label]="unreadNotificationsCount ? 'Avisos, ' + unreadNotificationsCount + ' sin leer' : 'Avisos'"><ion-icon name="notifications-outline" aria-hidden="true"></ion-icon>@if (unreadNotificationsCount > 0) { <span class="notification-count-badge" aria-hidden="true">{{ unreadNotificationsCount > 99 ? '99+' : unreadNotificationsCount }}</span> }</a>
+        <a class="profile-avatar" routerLink="/account" aria-label="Abrir mi perfil">MF</a>
       </div>
     </header>
 
@@ -35,9 +31,10 @@
           [post]="post"
           (reactionToggled)="toggleLike($event)"
           (shareRequested)="sharePost($event)"
-          (commentsRequested)="showToast('Los comentarios aún no están disponibles.')"
+          (commentsRequested)="openComments($event)"
           (informationRequested)="openReport()"
-          (menuRequested)="openComplaint()"
+          (complaintRequested)="openComplaint($event)"
+          (actionMessage)="showToast($event)"
         ></app-post-card>
       } @empty {
         <div class="feed-empty">
@@ -51,5 +48,6 @@
 </ion-content>
 
 <app-bottom-navigation activeSection="home" (homeSelected)="selectTab('for-you')"></app-bottom-navigation>
+<app-share-link-dialog [isOpen]="shareLinkOpen" [url]="shareLinkUrl" (dismissed)="shareLinkOpen = false"></app-share-link-dialog>
 
 <ion-toast [isOpen]="toastOpen" [message]="toastMessage" duration="2300" position="bottom" (didDismiss)="toastOpen = false"></ion-toast>

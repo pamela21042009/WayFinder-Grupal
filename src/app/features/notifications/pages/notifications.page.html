@@ -1,0 +1,63 @@
+<ion-content class="notifications-content" [fullscreen]="true">
+  <main class="notifications-page">
+    <header class="notifications-header">
+      <app-brand-mark brandClass="notifications-brand" destination="/home" [imageSize]="46"></app-brand-mark>
+    </header>
+
+    <section class="notifications-intro" aria-labelledby="notifications-title">
+      <span class="eyebrow">CENTRO DE AVISOS</span>
+      <h1 id="notifications-title">Avisos</h1>
+      <p>Mantente al día con las novedades de WayFinder.</p>
+      <span class="sample-note">Contenido de muestra</span>
+    </section>
+
+    <nav class="notification-filters" aria-label="Filtrar avisos">
+      @for (filter of filters; track filter.id) {
+        <button type="button" [class.active]="activeFilter === filter.id" [attr.aria-pressed]="activeFilter === filter.id" (click)="selectFilter(filter.id)">
+          @if (filter.icon) { <ion-icon [name]="filter.icon" aria-hidden="true"></ion-icon> }
+          <span>{{ filter.label }}</span>
+        </button>
+      }
+    </nav>
+
+    @if (visibleNotifications.length) {
+      <section class="notification-list" aria-label="Avisos recientes">
+        @for (notification of visibleNotifications; track notification.id) {
+          <button class="notification-card" [class.unread]="notification.unread" type="button" (click)="openNotification(notification)">
+            <span class="notification-main">
+              <span class="notification-icon" [class.green]="notification.tone === 'green'" [class.coral]="notification.tone === 'coral'" [class.gold]="notification.tone === 'gold'" [class.sage]="notification.tone === 'sage'">
+                <ion-icon [name]="notification.icon" aria-hidden="true"></ion-icon>
+              </span>
+              <span class="notification-copy">
+                <strong>{{ notification.title }}</strong>
+                <span>{{ notification.description }}</span>
+                <small><ion-icon name="time-outline" aria-hidden="true"></ion-icon>{{ notification.time }}</small>
+              </span>
+            </span>
+            <span class="notification-accessory">
+              @if (notification.image) {
+                <img class="notification-image" [src]="notification.image" alt="" />
+              } @else {
+                <ion-icon class="notification-chevron" name="chevron-forward-outline" aria-hidden="true"></ion-icon>
+              }
+            </span>
+          </button>
+        }
+      </section>
+    } @else {
+      <section class="notifications-empty" aria-live="polite">
+        <span><ion-icon name="notifications-outline" aria-hidden="true"></ion-icon></span>
+        <h2>No hay avisos en esta categoría</h2>
+        <p>Cuando haya novedades, aparecerán aquí.</p>
+      </section>
+    }
+
+    <button class="mark-read-button" type="button" [disabled]="!unreadCount" (click)="markAllAsRead()">
+      <ion-icon name="checkmark-outline" aria-hidden="true"></ion-icon>
+      {{ unreadCount ? 'Marcar todas como leídas' : 'Todos los avisos están leídos' }}
+    </button>
+  </main>
+
+  <app-bottom-navigation activeSection="none"></app-bottom-navigation>
+  <ion-toast [isOpen]="toastOpen" [message]="toastMessage" duration="2300" position="bottom" (didDismiss)="toastOpen = false"></ion-toast>
+</ion-content>

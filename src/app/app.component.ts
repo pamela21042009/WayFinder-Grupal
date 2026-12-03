@@ -1,5 +1,6 @@
 import { Component } from '@angular/core';
 import { IonApp, IonRouterOutlet } from '@ionic/angular';
+import { AppThemeService } from './core/services/app-theme.service';
 
 @Component({
   selector: 'app-root',
@@ -7,5 +8,5 @@ import { IonApp, IonRouterOutlet } from '@ionic/angular';
   imports: [IonApp, IonRouterOutlet],
 })
 export class AppComponent {
-  constructor() {}
+  constructor(_theme: AppThemeService) {}
 }

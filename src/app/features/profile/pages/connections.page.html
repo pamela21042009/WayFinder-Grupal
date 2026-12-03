@@ -1,0 +1,65 @@
+<ion-content class="connections-content" [fullscreen]="true" (click)="closeMenu()">
+  <main class="connections-page">
+    <header class="connections-header">
+      <app-back-button ariaLabel="Volver a configuración" routerLink="/settings" variant="large"></app-back-button>
+      <app-brand-mark brandClass="connections-brand" destination="/home" [imageSize]="43"></app-brand-mark>
+      <span aria-hidden="true"></span>
+    </header>
+
+    <section class="connections-intro" aria-labelledby="connections-title">
+      <h1 id="connections-title">Seguidores y bloqueados</h1>
+      <p>Gestiona quién te sigue, a quién sigues y las cuentas que bloqueaste.</p>
+    </section>
+
+    <div class="connections-sample-note" role="note"><ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon>Las listas incluyen datos de muestra; los bloqueos que agregues se guardan en este navegador.</div>
+
+    <nav class="connections-tabs" aria-label="Listas de personas">
+      <button type="button" [class.active]="activeTab === 'followers'" [attr.aria-pressed]="activeTab === 'followers'" (click)="selectTab('followers')">
+        <ion-icon name="people-outline" aria-hidden="true"></ion-icon><span>Seguidores</span><small>{{ followerCount }}</small>
+      </button>
+      <button type="button" [class.active]="activeTab === 'following'" [attr.aria-pressed]="activeTab === 'following'" (click)="selectTab('following')">
+        <ion-icon name="person-add-outline" aria-hidden="true"></ion-icon><span>Siguiendo</span><small>{{ followingCount }}</small>
+      </button>
+      <button type="button" [class.active]="activeTab === 'blocked'" [attr.aria-pressed]="activeTab === 'blocked'" (click)="selectTab('blocked')">
+        <ion-icon name="close-circle-outline" aria-hidden="true"></ion-icon><span>Bloqueados</span><small>{{ blocked.length }}</small>
+      </button>
+    </nav>
+
+    <label class="connections-search" for="connections-search-input">
+      <ion-icon name="search-outline" aria-hidden="true"></ion-icon>
+      <input id="connections-search-input" type="search" [(ngModel)]="searchTerm" [placeholder]="searchPlaceholder" autocomplete="off" />
+    </label>
+
+    <section class="connections-list" [attr.aria-label]="activeTab === 'followers' ? 'Seguidores' : activeTab === 'following' ? 'Personas que sigues' : 'Personas bloqueadas'">
+      @for (person of people; track person.id) {
+        <article class="connection-person">
+          <div class="connection-avatar" aria-hidden="true">{{ person.initials }}</div>
+          <div class="connection-person-copy">
+            <strong>{{ person.name }}</strong><span>@{{ person.username }}</span>
+          </div>
+
+          @if (activeTab === 'blocked') {
+            <button class="connection-action unblock-action" type="button" (click)="unblockPerson(person)"><ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon><span>Desbloquear</span></button>
+          } @else {
+            <button class="connection-action follow-action" type="button" [class.is-following]="activeTab === 'following' || person.following" (click)="toggleFollow(person)">
+              <ion-icon [name]="activeTab === 'following' || person.following ? 'checkmark-outline' : 'person-add-outline'" aria-hidden="true"></ion-icon>
+              <span>{{ activeTab === 'following' || person.following ? 'Siguiendo' : 'Seguir' }}</span>
+            </button>
+          }
+
+          <button class="connection-more" type="button" [attr.aria-label]="'Más opciones para ' + person.name" [attr.aria-expanded]="openMenuId === person.id" (click)="toggleMenu(person.id, $event)"><ion-icon name="ellipsis-vertical" aria-hidden="true"></ion-icon></button>
+          @if (openMenuId === person.id) {
+            <div class="connection-menu">
+              @if (activeTab === 'followers') { <button type="button" (click)="removeFollower(person)"><ion-icon name="person-remove-outline" aria-hidden="true"></ion-icon>Quitar seguidor</button> }
+              @if (activeTab !== 'blocked') { <button type="button" (click)="blockPerson(person)"><ion-icon name="close-circle-outline" aria-hidden="true"></ion-icon>Bloquear</button> }
+              @if (activeTab === 'blocked') { <button type="button" (click)="unblockPerson(person)"><ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon>Desbloquear</button> }
+            </div>
+          }
+        </article>
+      } @empty {
+        <div class="connections-empty"><ion-icon name="people-outline" aria-hidden="true"></ion-icon><strong>No hay personas para mostrar</strong><span>{{ searchTerm ? 'Prueba con otro nombre o usuario.' : 'Esta lista aparecerá aquí cuando haya cuentas.' }}</span></div>
+      }
+    </section>
+  </main>
+  <ion-toast [isOpen]="toastOpen" [message]="toastMessage" duration="2300" position="bottom" (didDismiss)="toastOpen = false"></ion-toast>
+</ion-content>

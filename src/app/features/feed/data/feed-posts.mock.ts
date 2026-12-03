@@ -1,6 +1,7 @@
 export interface FeedPost {
   id: string;
   author: string;
+  authorUsername: string;
   authorInitials: string;
   published: string;
   subject: string;
@@ -20,6 +21,7 @@ export const feedPosts: FeedPost[] = [
   {
     id: 'case-001',
     author: 'María Fernández',
+    authorUsername: 'maria-fernandez',
     authorInitials: 'MF',
     published: 'Hace 2 h',
     subject: 'Valeria Rodríguez',
@@ -36,6 +38,7 @@ export const feedPosts: FeedPost[] = [
   {
     id: 'case-002',
     author: 'Carlos M. Pérez',
+    authorUsername: 'carlos-perez',
     authorInitials: 'CP',
     published: 'Hace 3 h',
     subject: 'Daniel Torres',

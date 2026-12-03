@@ -1,23 +1,30 @@
 <ion-content class="auth-content" [fullscreen]="true">
   <main class="auth-layout">
     <section class="auth-card" aria-labelledby="register-title">
-      <a class="brand" routerLink="/auth/login" aria-label="WayFinder, inicio">
-        <img src="assets/brand/W.png" alt="" width="48" height="48" />
-        <span>WAYFINDER</span>
-      </a>
+      <app-brand-mark brandClass="brand" destination="/auth/login" [imageSize]="48"></app-brand-mark>
       <p class="eyebrow">Únete a la comunidad</p>
       <h1 id="register-title">Crea tu cuenta</h1>
       <p class="intro">Comparte información responsablemente y ayuda a construir una comunidad segura.</p>
 
       <form (ngSubmit)="submit()" #registerForm="ngForm" novalidate>
         <div class="field">
-          <label for="register-name">Nombre para mostrar</label>
+          <label for="register-name">Nombre</label>
           <div class="input-shell">
             <ion-icon name="person-outline" aria-hidden="true"></ion-icon>
             <ion-input id="register-name" name="displayName" #nameField="ngModel" autocomplete="name" placeholder="Tu nombre" [(ngModel)]="displayName" required minlength="2" maxlength="80"></ion-input>
           </div>
           @if ((nameField.touched || submitted) && !displayName.trim()) { <p class="form-error" role="alert">El nombre es obligatorio.</p> }
           @else if (displayName && !isNameValid) { <p class="form-error" role="alert">Escribe entre 2 y 80 caracteres.</p> }
+        </div>
+
+        <div class="field">
+          <label for="register-username">Usuario</label>
+          <div class="input-shell">
+            <span class="username-prefix" aria-hidden="true">@</span>
+            <ion-input id="register-username" name="username" #usernameField="ngModel" autocomplete="username" autocapitalize="none" placeholder="tu_usuario" [(ngModel)]="username" required minlength="3" maxlength="24" pattern="^[a-zA-Z0-9._]{3,24}$"></ion-input>
+          </div>
+          @if ((usernameField.touched || submitted) && !username.trim()) { <p class="form-error" role="alert">El usuario es obligatorio.</p> }
+          @else if (username && !isUsernameValid) { <p class="form-error" role="alert">Usa de 3 a 24 letras, números, puntos o guiones bajos.</p> }
         </div>
 
         <div class="field">
@@ -58,7 +65,7 @@
 
         @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
         @if (notice()) { <p class="form-notice pending" role="status">{{ notice() }}</p> }
-        <ion-button class="submit-button" type="submit" expand="block" [disabled]="registerForm.invalid || !isNameValid || !isEmailValid || !isPasswordValid || !passwordsMatch || !isAdult || !acceptsResponsibleUse">Crear cuenta</ion-button>
+        <ion-button class="submit-button" type="submit" expand="block" [disabled]="registerForm.invalid || !isNameValid || !isUsernameValid || !isEmailValid || !isPasswordValid || !passwordsMatch || !isAdult || !acceptsResponsibleUse">Crear cuenta</ion-button>
       </form>
       <nav class="form-links"><span>¿Ya tienes una cuenta? <a routerLink="/auth/login">Inicia sesión</a></span></nav>
     </section>

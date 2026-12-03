@@ -1,0 +1,114 @@
+<ion-content class="comments-content" [fullscreen]="true">
+  <main class="comments-page">
+    <header class="comments-header">
+      <app-back-button ariaLabel="Volver al caso" (pressed)="goBackToCase()"></app-back-button>
+      <app-brand-mark brandClass="comments-brand" destination="/home" [imageSize]="40"></app-brand-mark>
+      <span class="header-spacer" aria-hidden="true"></span>
+    </header>
+
+    @if (caseDetail; as item) {
+      <section class="comments-case-context" aria-label="Publicación">
+        <img [src]="item.photos[0]" [alt]="'Foto del caso de ' + item.personName" />
+        <div>
+          <span>CONVERSACIÓN PÚBLICA</span>
+          <strong>{{ item.personName }}</strong>
+          <small><ion-icon name="location-outline" aria-hidden="true"></ion-icon>{{ item.city }}</small>
+        </div>
+        <a [routerLink]="['/cases', item.id]" [attr.aria-label]="'Volver al caso de ' + item.personName">Ver caso</a>
+      </section>
+
+      <section class="comments-heading">
+        <div>
+          <span class="eyebrow">COMUNIDAD WAYFINDER</span>
+          <h1>Comentarios</h1>
+          <p>{{ totalComments }} comentarios en esta publicación</p>
+        </div>
+        <span class="comments-heading-icon"><ion-icon name="chatbubble-ellipses-outline" aria-hidden="true"></ion-icon></span>
+      </section>
+
+      <aside class="comments-guideline">
+        <ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon>
+        <p>Conversa con respeto. No publiques teléfonos, direcciones ni ubicaciones exactas. Si tienes información útil, usa <a [routerLink]="['/reports/new']" [queryParams]="{ caseId: item.id }">Tengo información</a>.</p>
+      </aside>
+
+      <section class="comments-list" aria-label="Comentarios recientes">
+        @for (comment of comments; track comment.id) {
+          <article class="comment-card">
+            <div class="comment-avatar" aria-hidden="true">{{ comment.initials }}</div>
+            <div class="comment-body">
+              <header class="comment-author-row"><strong>{{ comment.author }}</strong><span>{{ comment.published }}</span></header>
+              <p>{{ comment.message }}</p>
+              <div class="comment-actions">
+                <button type="button" [disabled]="!restrictions.canUse('like')" [class.reacted]="comment.liked" [attr.aria-pressed]="comment.liked" [attr.aria-label]="comment.liked ? 'Quitar reacción al comentario' : 'Reaccionar al comentario'" (click)="toggleReaction(comment)">
+                  <ion-icon [name]="comment.liked ? 'heart' : 'heart-outline'" aria-hidden="true"></ion-icon><span>{{ comment.likes }}</span>
+                </button>
+                <button type="button" [disabled]="!restrictions.canUse('comment')" (click)="respondTo(comment)">Responder</button>
+              </div>
+              @if (comment.replies?.length && !expandedCommentIds.has(comment.id)) {
+                <button
+                  class="replies-toggle"
+                  type="button"
+                  aria-expanded="false"
+                  (click)="toggleReplies(comment)"
+                >
+                  <span class="replies-toggle-line" aria-hidden="true"></span>
+                  Ver {{ comment.replies!.length }} {{ comment.replies!.length === 1 ? 'respuesta' : 'respuestas' }}
+                </button>
+              }
+              @if (comment.replies?.length && expandedCommentIds.has(comment.id)) {
+                <div class="comment-replies" aria-label="Respuestas a este comentario">
+                  @for (reply of comment.replies; track reply.id) {
+                    <article class="comment-reply">
+                      <div class="comment-avatar reply-avatar" aria-hidden="true">{{ reply.initials }}</div>
+                      <div class="reply-body">
+                        <header class="comment-author-row"><strong>{{ reply.author }}</strong><span>{{ reply.published }}</span></header>
+                        <p>{{ reply.message }}</p>
+                        <div class="comment-actions">
+                          <button type="button" [disabled]="!restrictions.canUse('like')" [class.reacted]="reply.liked" [attr.aria-pressed]="reply.liked" [attr.aria-label]="reply.liked ? 'Quitar reacción a la respuesta' : 'Reaccionar a la respuesta'" (click)="toggleReaction(reply)">
+                            <ion-icon [name]="reply.liked ? 'heart' : 'heart-outline'" aria-hidden="true"></ion-icon><span>{{ reply.likes }}</span>
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  }
+                </div>
+                <button
+                  class="replies-toggle hide-replies-toggle"
+                  type="button"
+                  aria-expanded="true"
+                  (click)="toggleReplies(comment)"
+                >
+                  <span class="replies-toggle-line" aria-hidden="true"></span>
+                  Ocultar respuestas
+                </button>
+              }
+            </div>
+          </article>
+        } @empty {
+          <div class="comments-empty"><span><ion-icon name="chatbubble-ellipses-outline" aria-hidden="true"></ion-icon></span><h2>Aún no hay comentarios</h2><p>Inicia una conversación respetuosa sobre esta publicación.</p></div>
+        }
+      </section>
+
+    } @else {
+      <section class="comments-not-found"><span><ion-icon name="warning-outline" aria-hidden="true"></ion-icon></span><h1>Publicación no disponible</h1><p>Este caso no está disponible o el enlace ya no existe.</p><a routerLink="/explore">Volver a Explorar</a></section>
+    }
+  </main>
+</ion-content>
+
+@if (caseDetail) {
+  <form class="comment-composer" (ngSubmit)="submitComment()">
+    @if (replyTarget; as target) {
+      <div class="reply-context"><span>Respondiendo a <strong>{{ target.author }}</strong></span><button type="button" (click)="cancelReply()">Cancelar</button></div>
+    }
+    <div class="composer-row">
+      <span class="composer-avatar" aria-hidden="true"><ion-icon name="person-outline"></ion-icon></span>
+      <label class="visually-hidden" for="comment-input">Escribe un comentario</label>
+      <textarea #commentInput id="comment-input" name="comment" [(ngModel)]="draft" [disabled]="!restrictions.canUse('comment')" required maxlength="500" rows="1" [placeholder]="restrictions.canUse('comment') ? (replyTarget ? 'Escribe una respuesta...' : 'Agrega un comentario...') : 'Comentar no está disponible para esta cuenta'" aria-label="Escribe un comentario"></textarea>
+      @if (draft.trim().length > 0) {
+        <button class="send-comment-button" type="submit" [disabled]="draft.length > 500" aria-label="Enviar comentario"><ion-icon name="send-outline" aria-hidden="true"></ion-icon></button>
+      }
+    </div>
+  </form>
+}
+
+<ion-toast [isOpen]="toastOpen" [message]="toastMessage" duration="2200" position="bottom" (didDismiss)="toastOpen = false"></ion-toast>

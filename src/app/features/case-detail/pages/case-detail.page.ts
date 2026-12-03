@@ -1,10 +1,9 @@
 import { Location } from '@angular/common';
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { IonContent, IonIcon, IonToast } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
-  arrowBackOutline,
   bookmarkOutline,
   calendarOutline,
   chatbubbleOutline,
@@ -24,10 +23,14 @@ import {
   warningOutline,
 } from 'ionicons/icons';
 import { BottomNavigationComponent } from '../../../shared/components/bottom-navigation/bottom-navigation.component';
+import { BackButtonComponent } from '../../../shared/components/back-button/back-button.component';
+import { ShareLinkDialogComponent } from '../../../shared/components/share-link-dialog/share-link-dialog.component';
+import { PublicCaseShareService, type ShareCaseResult } from '../../../core/services/public-case-share.service';
+import { SavedContentService } from '../../../core/services/saved-content.service';
+import { AccountRestrictionService } from '../../../core/services/account-restriction.service';
 import { publicCaseDetails, type PublicCaseDetail } from '../data/case-detail.mock';
 
 addIcons({
-  arrowBackOutline,
   bookmarkOutline,
   calendarOutline,
   chatbubbleOutline,
@@ -50,9 +53,10 @@ addIcons({
 @Component({
   selector: 'app-case-detail',
   templateUrl: './case-detail.page.html',
-  imports: [BottomNavigationComponent, IonContent, IonIcon, IonToast, RouterLink],
+  imports: [BackButtonComponent, BottomNavigationComponent, IonContent, IonIcon, IonToast, RouterLink, ShareLinkDialogComponent],
 })
 export class CaseDetailPage {
+  readonly restrictions = inject(AccountRestrictionService);
   readonly caseDetail: PublicCaseDetail | undefined;
   photoIndex = 0;
   liked = false;
@@ -60,10 +64,20 @@ export class CaseDetailPage {
   saved = false;
   toastOpen = false;
   toastMessage = '';
+  shareLinkOpen = false;
+  shareLinkUrl = '';
 
-  constructor(private readonly route: ActivatedRoute, private readonly location: Location, private readonly router: Router) {
+  constructor(
+    private readonly route: ActivatedRoute,
+    private readonly location: Location,
+    private readonly router: Router,
+    private readonly shareService: PublicCaseShareService,
+    private readonly savedContent: SavedContentService,
+  ) {
     const caseId = this.route.snapshot.paramMap.get('id');
     this.caseDetail = publicCaseDetails.find((item) => item.id === caseId);
+    this.saved = this.caseDetail ? this.savedContent.isCaseSaved(this.caseDetail.id) : false;
+    this.following = this.caseDetail ? this.savedContent.isFollowing(this.caseDetail.publisherUsername) : false;
   }
 
   goBack(): void {
@@ -88,18 +102,36 @@ export class CaseDetailPage {
     if (photoCount > 1) this.photoIndex = (this.photoIndex + direction + photoCount) % photoCount;
   }
 
+  toggleSaved(): void {
+    if (!this.caseDetail) return;
+    this.saved = this.savedContent.toggleSavedCase(this.caseDetail.id);
+    this.showToast(this.saved ? 'Caso agregado a Guardados.' : 'Caso quitado de Guardados.');
+  }
+
+  toggleFollowing(): void {
+    if (!this.caseDetail) return;
+    this.following = this.savedContent.toggleFollowing(this.caseDetail.publisherUsername);
+    this.showToast(this.following ? `Ahora sigues a ${this.caseDetail.publisher}.` : `Dejaste de seguir a ${this.caseDetail.publisher}.`);
+  }
+
   async shareCase(): Promise<void> {
     if (!this.caseDetail) return;
-    const shareText = `WayFinder · ${this.caseDetail.personName} · ${this.caseDetail.city}.`;
     try {
-      if (navigator.share) {
-        await navigator.share({ title: 'WayFinder', text: shareText, url: window.location.href });
-        return;
-      }
-      await navigator.clipboard.writeText(`${shareText} ${window.location.href}`);
-      this.showToast('Enlace copiado.');
+      const result = await this.shareService.shareCase(this.caseDetail.id, this.caseDetail.personName, this.caseDetail.city);
+      this.handleShareResult(result);
     } catch {
-      this.showToast('No se pudo compartir desde este dispositivo.');
+      this.showToast('No se pudo abrir las opciones para compartir. Inténtalo de nuevo.');
+    }
+  }
+
+  private handleShareResult(result: ShareCaseResult): void {
+    if (result.outcome === 'copied') this.showToast('Enlace del caso copiado.');
+    if (result.outcome === 'manual') {
+      this.shareLinkUrl = result.url;
+      this.shareLinkOpen = true;
+    }
+    if (result.outcome === 'unavailable' || (result.outcome === 'shared' && !result.url)) {
+      this.showToast('Para compartir un enlace público, WayFinder necesita tener un dominio configurado.');
     }
   }
 

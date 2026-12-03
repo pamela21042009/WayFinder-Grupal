@@ -1,0 +1,21 @@
+:host {
+  display: block;
+}
+
+.shared-page-header {
+  position: relative;
+  display: grid;
+  min-height: 53px;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+}
+
+.casework-header-spacing {
+  margin-bottom: 18px;
+}
+
+@media (max-width: 600px) {
+  .casework-header-spacing {
+    margin-bottom: 14px;
+  }
+}

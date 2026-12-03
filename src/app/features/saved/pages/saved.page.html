@@ -1,0 +1,57 @@
+<ion-content class="saved-content" [fullscreen]="true">
+  <main class="saved-page">
+    <header class="saved-header">
+      <app-back-button ariaLabel="Volver a la pantalla anterior" (pressed)="goBack()"></app-back-button>
+      <app-brand-mark brandClass="saved-brand" destination="/home" [imageSize]="43"></app-brand-mark>
+    </header>
+
+    <section class="saved-intro" aria-labelledby="saved-title">
+      <span class="saved-kicker">TU ESPACIO PERSONAL</span>
+      <h1 id="saved-title">Guardados y siguiendo</h1>
+      <p>Encuentra rápido los casos y perfiles que te interesan.</p>
+    </section>
+
+    <nav class="saved-tabs" role="tablist" aria-label="Contenido guardado y seguido">
+      <button id="saved-cases-tab" type="button" role="tab" [attr.aria-selected]="currentTab === 'cases'" [class.active]="currentTab === 'cases'" (click)="selectTab('cases')"><ion-icon name="bookmark-outline" aria-hidden="true"></ion-icon>Casos guardados <span>{{ savedCases.length }}</span></button>
+      <button id="saved-people-tab" type="button" role="tab" [attr.aria-selected]="currentTab === 'people'" [class.active]="currentTab === 'people'" (click)="selectTab('people')"><ion-icon name="person-outline" aria-hidden="true"></ion-icon>Personas seguidas <span>{{ followedPeople.length }}</span></button>
+    </nav>
+
+    <aside class="saved-tip"><span><ion-icon [name]="currentTab === 'cases' ? 'bookmark' : 'person-outline'" aria-hidden="true"></ion-icon></span><p>@if (currentTab === 'cases') { Mantente al tanto de los casos que guardaste y vuelve a sus detalles cuando quieras. } @else { Aquí encuentras los perfiles que sigues y puedes dejar de seguirlos cuando quieras. }</p></aside>
+
+    <section class="saved-panel" role="tabpanel" [attr.aria-labelledby]="currentTab === 'cases' ? 'saved-cases-tab' : 'saved-people-tab'">
+      @if (currentTab === 'cases') {
+        <div class="section-heading"><h2><ion-icon name="bookmark" aria-hidden="true"></ion-icon>Casos guardados</h2><span>{{ savedCases.length }} {{ savedCases.length === 1 ? 'caso' : 'casos' }}</span></div>
+        @for (item of savedCases; track item.id) {
+          <article class="saved-case-card">
+            <button class="case-open" type="button" (click)="openCase(item.id)" [attr.aria-label]="'Abrir caso de ' + item.personName">
+              <img [src]="item.photos[0]" [alt]="'Fotografía pública del caso de ' + item.personName" />
+              <span class="case-copy"><strong>{{ item.personName }}</strong><span class="case-location"><ion-icon name="location-outline" aria-hidden="true"></ion-icon>{{ item.city }}</span><span class="case-date"><ion-icon name="calendar-outline" aria-hidden="true"></ion-icon>{{ item.reported }}</span><span class="case-status" [class.review]="item.status !== 'Búsqueda activa'"><i aria-hidden="true"></i>{{ item.status }}</span><small>Caso de muestra</small></span>
+            </button>
+            <div class="case-actions">
+              <button class="notification-toggle" type="button" [class.enabled]="savedContent.hasCaseNotifications(item.id)" [attr.aria-pressed]="savedContent.hasCaseNotifications(item.id)" [attr.aria-label]="savedContent.hasCaseNotifications(item.id) ? 'Desactivar avisos del caso' : 'Activar avisos del caso'" (click)="toggleNotifications(item.id)"><ion-icon [name]="savedContent.hasCaseNotifications(item.id) ? 'notifications' : 'notifications-off-outline'" aria-hidden="true"></ion-icon></button>
+              <button class="remove-saved" type="button" [attr.aria-label]="'Quitar ' + item.personName + ' de Guardados'" (click)="removeCase(item.id)"><ion-icon name="bookmark" aria-hidden="true"></ion-icon></button>
+              <button class="open-chevron" type="button" [attr.aria-label]="'Abrir caso de ' + item.personName" (click)="openCase(item.id)"><ion-icon name="chevron-forward-outline" aria-hidden="true"></ion-icon></button>
+            </div>
+          </article>
+        } @empty {
+          <div class="saved-empty"><span><ion-icon name="bookmark-outline" aria-hidden="true"></ion-icon></span><h3>Aún no guardaste casos</h3><p>Cuando marques un caso con el icono de guardar, aparecerá aquí.</p><a routerLink="/explore"><ion-icon name="search-outline" aria-hidden="true"></ion-icon>Explorar casos</a></div>
+        }
+      } @else {
+        <div class="section-heading"><h2><ion-icon name="person-outline" aria-hidden="true"></ion-icon>Personas seguidas</h2><span>{{ followedPeople.length }} {{ followedPeople.length === 1 ? 'perfil' : 'perfiles' }}</span></div>
+        @for (profile of followedPeople; track profile.username) {
+          <article class="followed-person-card">
+            <a class="person-open" [routerLink]="['/profile', profile.username]"><span class="person-avatar" aria-hidden="true">{{ profile.initials }}</span><span class="person-copy"><strong>{{ profile.displayName }}</strong><small>@{{ profile.username }}</small></span><ion-icon class="person-chevron" name="chevron-forward-outline" aria-hidden="true"></ion-icon></a>
+            <button class="following-button" type="button" [attr.aria-label]="'Dejar de seguir a ' + profile.displayName" (click)="toggleFollow(profile)"><ion-icon name="checkmark-outline" aria-hidden="true"></ion-icon><span>Siguiendo</span></button>
+          </article>
+        } @empty {
+          <div class="saved-empty"><span><ion-icon name="person-outline" aria-hidden="true"></ion-icon></span><h3>Aún no sigues perfiles</h3><p>Al seguir a una persona desde su perfil, la encontrarás aquí.</p><a routerLink="/explore"><ion-icon name="search-outline" aria-hidden="true"></ion-icon>Explorar perfiles</a></div>
+        }
+      }
+    </section>
+
+    <aside class="sample-note"><ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon><span>El contenido y los cambios mostrados son de muestra para esta sesión.</span></aside>
+  </main>
+</ion-content>
+
+<app-bottom-navigation activeSection="none"></app-bottom-navigation>
+<ion-toast [isOpen]="toastOpen" [message]="toastMessage" duration="2300" position="bottom" (didDismiss)="toastOpen = false"></ion-toast>

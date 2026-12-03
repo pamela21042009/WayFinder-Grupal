@@ -1,0 +1,114 @@
+<ion-content class="messages-content" [fullscreen]="true">
+  <main class="messages-page">
+    <header class="messages-header">
+      <app-brand-mark brandClass="messages-brand" destination="/home" [imageSize]="44"></app-brand-mark>
+      <a class="compose-message" routerLink="/explore" aria-label="Buscar personas para iniciar una conversación">
+        <ion-icon name="create-outline" aria-hidden="true"></ion-icon>
+      </a>
+    </header>
+
+    <section class="messages-intro" aria-labelledby="messages-title">
+      <h1 id="messages-title">Mensajes</h1>
+      <p>Tus conversaciones en un solo lugar.</p>
+    </section>
+
+    <label class="conversation-search" for="conversation-search-input">
+      <ion-icon name="search-outline" aria-hidden="true"></ion-icon>
+      <input id="conversation-search-input" type="search" [(ngModel)]="searchTerm" placeholder="Buscar conversaciones..." autocomplete="off" />
+      @if (searchTerm) {
+        <button type="button" aria-label="Limpiar búsqueda" (click)="searchTerm = ''"><ion-icon name="close-outline" aria-hidden="true"></ion-icon></button>
+      }
+    </label>
+
+    <nav class="message-tabs" aria-label="Secciones de mensajes">
+      <button type="button" [class.active]="activeTab === 'chats'" [attr.aria-pressed]="activeTab === 'chats'" (click)="selectTab('chats')">
+        <ion-icon name="chatbubbles-outline" aria-hidden="true"></ion-icon><span>Chats</span><small>{{ conversations.length }}</small>
+      </button>
+      <button type="button" [class.active]="activeTab === 'requests'" [attr.aria-pressed]="activeTab === 'requests'" (click)="selectTab('requests')">
+        <ion-icon name="person-add-outline" aria-hidden="true"></ion-icon><span>Solicitudes</span>@if (pendingRequests.length) { <small>{{ pendingRequests.length }}</small> }
+      </button>
+    </nav>
+
+    @if (activeTab === 'chats') {
+      <section class="conversation-list" aria-label="Conversaciones">
+        @for (conversation of filteredConversations; track conversation.id) {
+          <a class="conversation-row" [class.has-unread]="conversation.unread > 0" [routerLink]="['/messages', conversation.id]" [attr.aria-label]="'Abrir conversación con ' + conversation.name">
+            @if (conversation.image) {
+              <img class="conversation-avatar" [src]="conversation.image" [alt]="'Foto de ' + conversation.name" />
+            } @else {
+              <span class="conversation-avatar initials" aria-hidden="true">{{ conversation.initials }}</span>
+            }
+            <span class="conversation-copy">
+              <span class="conversation-heading">
+                <strong>{{ conversation.name }}</strong>
+                <span class="conversation-meta">
+                  <time>{{ conversation.time }}</time>
+                  @if (conversation.unread) { <span class="unread-count" [attr.aria-label]="conversation.unread + ' mensajes sin leer'">{{ conversation.unread }}</span> }
+                </span>
+              </span>
+              <span class="conversation-preview">{{ conversation.preview }}</span>
+            </span>
+          </a>
+        } @empty {
+          <section class="messages-empty" aria-live="polite">
+            <span><ion-icon name="chatbubbles-outline" aria-hidden="true"></ion-icon></span>
+            <h2>{{ searchTerm ? 'No encontramos conversaciones' : 'Aún no tienes conversaciones' }}</h2>
+            <p>{{ searchTerm ? 'Prueba con otro nombre.' : 'Cuando recibas o inicies un chat, aparecerá aquí.' }}</p>
+            @if (!searchTerm) { <a routerLink="/explore"><ion-icon name="search-outline" aria-hidden="true"></ion-icon>Buscar personas</a> }
+          </section>
+        }
+      </section>
+    } @else {
+      <nav class="request-direction-tabs" aria-label="Solicitudes recibidas o enviadas">
+        <button type="button" [class.active]="requestDirection === 'received'" [attr.aria-pressed]="requestDirection === 'received'" (click)="selectRequestDirection('received')">Recibidas <small>{{ pendingRequests.length }}</small></button>
+        <button type="button" [class.active]="requestDirection === 'sent'" [attr.aria-pressed]="requestDirection === 'sent'" (click)="selectRequestDirection('sent')">Enviadas <small>{{ sentRequests.length }}</small></button>
+      </nav>
+
+      @if (requestDirection === 'received') {
+        <section class="request-list" aria-label="Solicitudes recibidas">
+          @for (request of filteredRequests; track request.id) {
+            <article class="request-row">
+              @if (request.image) {
+                <img class="conversation-avatar" [src]="request.image" [alt]="'Foto de ' + request.name" />
+              } @else {
+                <span class="conversation-avatar initials" aria-hidden="true">{{ request.initials }}</span>
+              }
+              <span class="request-copy"><strong>{{ request.name }}</strong><span>Quiere iniciar una conversación contigo.</span><time>{{ request.time }}</time></span>
+              <div class="request-actions">
+                <button class="accept-request" type="button" (click)="acceptRequest(request.id)">Aceptar</button>
+                <button class="decline-request" type="button" (click)="declineRequest(request.id)" [attr.aria-label]="'Eliminar solicitud de ' + request.name"><ion-icon name="close-outline" aria-hidden="true"></ion-icon></button>
+              </div>
+            </article>
+          } @empty {
+            <section class="messages-empty" aria-live="polite">
+              <span><ion-icon name="person-add-outline" aria-hidden="true"></ion-icon></span>
+              <h2>{{ searchTerm ? 'No encontramos solicitudes' : 'No tienes solicitudes pendientes' }}</h2>
+              <p>{{ searchTerm ? 'Prueba con otro nombre.' : 'Las solicitudes que te envíen aparecerán aquí.' }}</p>
+            </section>
+          }
+        </section>
+      } @else {
+        <section class="request-list" aria-label="Solicitudes enviadas">
+          @for (request of filteredSentRequests; track request.id) {
+            <article class="request-row sent-request-row">
+              @if (request.image) { <img class="conversation-avatar" [src]="request.image" [alt]="'Foto de ' + request.name" /> }
+              @else { <span class="conversation-avatar initials" aria-hidden="true">{{ request.initials }}</span> }
+              <span class="request-copy"><strong>{{ request.name }}</strong><span>Solicitud de mensaje pendiente.</span><time>{{ request.time }}</time></span>
+              <div class="request-actions"><button class="decline-request cancel-request" type="button" (click)="cancelSentRequest(request.id)">Cancelar</button></div>
+            </article>
+          } @empty {
+            <section class="messages-empty" aria-live="polite">
+              <span><ion-icon name="person-add-outline" aria-hidden="true"></ion-icon></span>
+              <h2>{{ searchTerm ? 'No encontramos solicitudes enviadas' : 'No tienes solicitudes enviadas' }}</h2>
+              <p>{{ searchTerm ? 'Prueba con otro nombre.' : 'Cuando escribas a alguien que aún no aceptó mensajes, podrás seguir el estado aquí.' }}</p>
+              @if (!searchTerm) { <a routerLink="/explore"><ion-icon name="search-outline" aria-hidden="true"></ion-icon>Buscar personas</a> }
+            </section>
+          }
+        </section>
+      }
+    }
+  </main>
+
+  <app-bottom-navigation activeSection="messages"></app-bottom-navigation>
+  <ion-toast [isOpen]="toastOpen" [message]="toastMessage" duration="2200" position="bottom" (didDismiss)="toastOpen = false"></ion-toast>
+</ion-content>

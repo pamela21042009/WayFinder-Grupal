@@ -1,0 +1,114 @@
+<ion-content class="settings-content" [fullscreen]="true">
+  <main class="settings-page">
+    <header class="settings-header">
+      <app-back-button ariaLabel="Volver a mi perfil" routerLink="/account" variant="large"></app-back-button>
+      <app-brand-mark brandClass="settings-brand" destination="/home" [imageSize]="43"></app-brand-mark>
+      <span aria-hidden="true"></span>
+    </header>
+
+    <section class="settings-intro" aria-labelledby="settings-title">
+      <h1 id="settings-title">Configuración</h1>
+      <p>Administra las opciones generales de tu cuenta y la app.</p>
+    </section>
+
+    <section class="settings-group" aria-labelledby="settings-account-title">
+      <h2 id="settings-account-title"><ion-icon name="person-outline" aria-hidden="true"></ion-icon>Cuenta</h2>
+      <div class="settings-card">
+        <button class="settings-row" type="button" (click)="selectAction('privacy')">
+          <ion-icon class="settings-row-icon" name="person-outline" aria-hidden="true"></ion-icon>
+          <span class="settings-row-copy"><strong>Privacidad y seguridad</strong><small>Controla quién puede ver tu información</small></span>
+          <ion-icon class="settings-chevron" name="chevron-forward-outline" aria-hidden="true"></ion-icon>
+        </button>
+        <a class="settings-row" routerLink="/account/connections">
+          <ion-icon class="settings-row-icon" name="people-outline" aria-hidden="true"></ion-icon>
+          <span class="settings-row-copy"><strong>Seguidores y bloqueados</strong><small>Administra tus conexiones y cuentas bloqueadas</small></span>
+          <ion-icon class="settings-chevron" name="chevron-forward-outline" aria-hidden="true"></ion-icon>
+        </a>
+        <button class="settings-row" type="button" (click)="selectAction('verification')">
+          <ion-icon class="settings-row-icon" name="shield-checkmark-outline" aria-hidden="true"></ion-icon>
+          <span class="settings-row-copy"><strong>Verificación de cuenta</strong><small>Consulta el estado de tu cuenta</small></span>
+          <ion-icon class="settings-chevron" name="chevron-forward-outline" aria-hidden="true"></ion-icon>
+        </button>
+        <a class="settings-row" routerLink="/notifications/preferences" [queryParams]="{ returnUrl: '/settings' }">
+          <ion-icon class="settings-row-icon" name="notifications-outline" aria-hidden="true"></ion-icon>
+          <span class="settings-row-copy"><strong>Preferencias de avisos</strong><small>Elige qué notificaciones recibir</small></span>
+          <ion-icon class="settings-chevron" name="chevron-forward-outline" aria-hidden="true"></ion-icon>
+        </a>
+      </div>
+    </section>
+
+    <section class="settings-group" aria-labelledby="settings-app-title">
+      <h2 id="settings-app-title"><ion-icon name="albums-outline" aria-hidden="true"></ion-icon>Aplicación</h2>
+      <div class="settings-card">
+        <button class="settings-row" type="button" role="switch" [attr.aria-checked]="theme.isDarkMode" (click)="toggleDarkMode()">
+          <ion-icon class="settings-row-icon" name="moon-outline" aria-hidden="true"></ion-icon>
+          <span class="settings-row-copy"><strong>Modo oscuro</strong><small>{{ theme.isDarkMode ? 'Activado en toda la app' : 'Activa el tema oscuro en toda la app' }}</small></span>
+          <span class="settings-switch" [class.is-enabled]="theme.isDarkMode" aria-hidden="true"><span></span></span>
+        </button>
+        <button class="settings-row" type="button" (click)="selectAction('language')">
+          <ion-icon class="settings-row-icon" name="globe-outline" aria-hidden="true"></ion-icon>
+          <span class="settings-row-copy"><strong>Idioma</strong><small>Español (Latinoamérica)</small></span>
+          <ion-icon class="settings-chevron" name="chevron-forward-outline" aria-hidden="true"></ion-icon>
+        </button>
+        <button class="settings-row" type="button" (click)="selectAction('data-usage')">
+          <ion-icon class="settings-row-icon" name="download-outline" aria-hidden="true"></ion-icon>
+          <span class="settings-row-copy"><strong>Uso de datos</strong><small>Optimiza el consumo de datos</small></span>
+          <ion-icon class="settings-chevron" name="chevron-forward-outline" aria-hidden="true"></ion-icon>
+        </button>
+        <button class="settings-row" type="button" (click)="selectAction('storage')">
+          <ion-icon class="settings-row-icon" name="server-outline" aria-hidden="true"></ion-icon>
+          <span class="settings-row-copy"><strong>Almacenamiento</strong><small>Administra el espacio usado</small></span>
+          <ion-icon class="settings-chevron" name="chevron-forward-outline" aria-hidden="true"></ion-icon>
+        </button>
+      </div>
+    </section>
+
+    <section class="settings-group" aria-labelledby="settings-security-title">
+      <h2 id="settings-security-title"><ion-icon name="lock-closed-outline" aria-hidden="true"></ion-icon>Seguridad</h2>
+      <div class="settings-card">
+        <a class="settings-row" routerLink="/account/security/password">
+          <ion-icon class="settings-row-icon" name="lock-closed-outline" aria-hidden="true"></ion-icon>
+          <span class="settings-row-copy"><strong>Cambiar contraseña</strong><small>Actualiza tu contraseña</small></span>
+          <ion-icon class="settings-chevron" name="chevron-forward-outline" aria-hidden="true"></ion-icon>
+        </a>
+        <a class="settings-row" routerLink="/account/security/devices">
+          <ion-icon class="settings-row-icon" name="phone-portrait-outline" aria-hidden="true"></ion-icon>
+          <span class="settings-row-copy"><strong>Dispositivos conectados</strong><small>Revisa los dispositivos donde iniciaste sesión</small></span>
+          <ion-icon class="settings-chevron" name="chevron-forward-outline" aria-hidden="true"></ion-icon>
+        </a>
+      </div>
+    </section>
+
+    <section class="settings-group" aria-labelledby="settings-info-title">
+      <h2 id="settings-info-title"><ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon>Información</h2>
+      <div class="settings-card">
+        <button class="settings-row" type="button" (click)="selectAction('about')">
+          <ion-icon class="settings-row-icon" name="star-outline" aria-hidden="true"></ion-icon>
+          <span class="settings-row-copy"><strong>Acerca de WAYFINDER</strong><small>Versión 0.0.1</small></span>
+          <ion-icon class="settings-chevron" name="chevron-forward-outline" aria-hidden="true"></ion-icon>
+        </button>
+        <button class="settings-row compact-row" type="button" (click)="selectAction('terms')">
+          <ion-icon class="settings-row-icon" name="document-text-outline" aria-hidden="true"></ion-icon>
+          <span class="settings-row-copy"><strong>Términos y condiciones</strong></span>
+          <ion-icon class="settings-chevron" name="chevron-forward-outline" aria-hidden="true"></ion-icon>
+        </button>
+        <button class="settings-row compact-row" type="button" (click)="selectAction('privacy-policy')">
+          <ion-icon class="settings-row-icon" name="shield-checkmark-outline" aria-hidden="true"></ion-icon>
+          <span class="settings-row-copy"><strong>Política de privacidad</strong></span>
+          <ion-icon class="settings-chevron" name="chevron-forward-outline" aria-hidden="true"></ion-icon>
+        </button>
+        <a class="settings-row" routerLink="/help">
+          <ion-icon class="settings-row-icon" name="help-circle-outline" aria-hidden="true"></ion-icon>
+          <span class="settings-row-copy"><strong>Centro de ayuda</strong><small>Encuentra respuestas a tus dudas</small></span>
+          <ion-icon class="settings-chevron" name="chevron-forward-outline" aria-hidden="true"></ion-icon>
+        </a>
+      </div>
+    </section>
+
+    <button class="settings-sign-out" type="button" (click)="selectAction('sign-out')">
+      <ion-icon name="log-out-outline" aria-hidden="true"></ion-icon>Cerrar sesión
+    </button>
+  </main>
+</ion-content>
+
+<ion-toast [isOpen]="toastOpen" [message]="toastMessage" duration="2400" position="bottom" (didDismiss)="toastOpen = false"></ion-toast>

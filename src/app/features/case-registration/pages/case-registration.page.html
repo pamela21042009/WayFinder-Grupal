@@ -1,0 +1,157 @@
+<ion-content class="registration-content" [fullscreen]="true">
+  <main class="registration-page">
+    @if (caseNotAvailable) {
+      <header class="registration-header">
+        <app-back-button variant="small" ariaLabel="Volver a mi perfil" routerLink="/account"></app-back-button>
+        <app-brand-mark brandClass="registration-brand" destination="/home" [imageSize]="38"></app-brand-mark>
+        <span class="header-spacer" aria-hidden="true"></span>
+      </header>
+      <section class="registration-form edit-unavailable" aria-live="polite">
+        <ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon>
+        <h1>Este caso no está disponible para editar</h1>
+        <p>Solo puedes editar casos publicados desde tu perfil.</p>
+        <a class="primary-action" routerLink="/account">Volver a mi perfil</a>
+      </section>
+    } @else {
+    <header class="registration-header">
+      <app-back-button variant="small" ariaLabel="Volver" (pressed)="goBack()"></app-back-button>
+      <app-brand-mark brandClass="registration-brand" destination="/home" [imageSize]="38"></app-brand-mark>
+      <span class="header-spacer" aria-hidden="true"></span>
+    </header>
+
+    <section class="registration-intro" aria-labelledby="registration-title">
+      <span class="registration-eyebrow">{{ editMode ? 'EDICIÓN DE PUBLICACIÓN PÚBLICA' : 'PUBLICACIÓN DE UN CASO' }}</span>
+      <h1 id="registration-title">{{ editMode ? 'Editar caso público' : 'Registrar desaparición' }}</h1>
+      <p>{{ editMode ? 'Actualiza la información que aparece en la publicación.' : 'Ayúdanos a compartir información clara y responsable.' }}</p>
+    </section>
+
+    <aside class="privacy-note" aria-label="Privacidad y seguridad">
+      <ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon>
+      <p>{{ editMode ? 'Esta edición cambia solo los datos públicos del caso. Las pistas y los datos privados del expediente no se modifican aquí.' : 'Comparte solo información autorizada. La publicación pública debe proteger los datos personales y usar ubicaciones generales.' }}</p>
+    </aside>
+
+    @if (savedPreview) { <div class="local-preview-note edit-preview-saved" role="status"><ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon><span>La vista pública de ejemplo se actualizó durante esta sesión. Aún no se guardó en un servidor.</span></div> }
+
+    <nav class="registration-steps" aria-label="Pasos del formulario">
+      <button type="button" [class.current]="step === 1" [class.complete]="step > 1" [attr.aria-current]="step === 1 ? 'step' : null" (click)="goToStep(1)"><span>1</span><span>Datos</span></button>
+      <span class="step-connector" [class.complete]="step > 1" aria-hidden="true"></span>
+      <button type="button" [class.current]="step === 2" [class.complete]="step > 2" [attr.aria-current]="step === 2 ? 'step' : null" [disabled]="step < 2" (click)="goToStep(2)"><span>2</span><span>Fotos</span></button>
+      <span class="step-connector" [class.complete]="step > 2" aria-hidden="true"></span>
+      <button type="button" [class.current]="step === 3" [attr.aria-current]="step === 3 ? 'step' : null" [disabled]="step < 3"><span>3</span><span>Revisar</span></button>
+    </nav>
+
+    @if (step === 1) {
+      <form class="registration-form" #caseForm="ngForm" (ngSubmit)="continueToPhotos(caseForm)" novalidate>
+        <h2><ion-icon name="person-outline" aria-hidden="true"></ion-icon>Información de la persona</h2>
+        @if (isLimitedPublicCase) {
+          <p class="limited-edit-note"><ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon>La publicación corresponde a una persona menor de edad. Los datos identificativos y las fotos no se muestran ni se editan desde la vista pública.</p>
+        } @else {
+          <label class="field-label" for="case-person-name">Nombre de la persona <span>*</span></label>
+          <input id="case-person-name" name="fullName" [(ngModel)]="fullName" #nameControl="ngModel" required minlength="2" maxlength="100" autocomplete="off" placeholder="Nombre completo" />
+          @if ((nameControl.invalid && nameControl.touched) || (submittedStepOne && nameControl.invalid)) { <small class="field-error">Escribe el nombre para identificar el caso.</small> }
+        }
+
+        @if (!isLimitedPublicCase) {
+          <label class="field-label" for="case-age">Edad aproximada <span class="optional-label">Opcional</span></label>
+          <input id="case-age" name="approximateAge" [(ngModel)]="approximateAge" #ageControl="ngModel" type="number" inputmode="numeric" [min]="editMode ? 18 : 0" max="120" placeholder="Edad en años, si se conoce" />
+          @if (ageControl.invalid && ageControl.touched) { <small class="field-error">{{ editMode ? 'La edad para esta edición debe ser de 18 a 120 años.' : 'Usa una edad entre 0 y 120 años.' }}</small> }
+          @if (isMinorCase) { <p class="minor-note"><ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon>Para casos de menores, la vista pública debe mostrar información limitada.</p> }
+        }
+
+        <div class="field-row">
+          <div><label class="field-label" for="case-country">País <span>*</span></label><input id="case-country" name="country" [(ngModel)]="country" #countryControl="ngModel" required maxlength="80" autocomplete="country-name" placeholder="País" />@if ((countryControl.invalid && countryControl.touched) || (submittedStepOne && countryControl.invalid)) { <small class="field-error">Indica el país.</small> }</div>
+          <div><label class="field-label" for="case-city">Ciudad <span>*</span></label><input id="case-city" name="city" [(ngModel)]="city" #cityControl="ngModel" required maxlength="100" placeholder="Ciudad o municipio" />@if ((cityControl.invalid && cityControl.touched) || (submittedStepOne && cityControl.invalid)) { <small class="field-error">Indica la ciudad.</small> }</div>
+        </div>
+
+        <label class="field-label">Fecha de desaparición <span>*</span></label>
+        <app-date-time-picker [(value)]="disappearanceDate" presentation="date" [max]="maxDate" placeholder="Selecciona una fecha" ariaLabel="Seleccionar fecha de desaparición" title="Fecha de desaparición" [invalid]="(submittedStepOne && !disappearanceDate) || disappearanceDate > maxDate" />
+        @if (submittedStepOne && !disappearanceDate) { <small class="field-error">Selecciona una fecha.</small> }
+        @if (disappearanceDate > maxDate) { <small class="field-error">La fecha no puede ser futura.</small> }
+
+        <label class="field-label" for="case-location">Último lugar conocido <span>*</span></label>
+        <div class="input-with-icon"><ion-icon name="location-outline" aria-hidden="true"></ion-icon><input id="case-location" name="lastKnownArea" [(ngModel)]="lastKnownArea" #areaControl="ngModel" required maxlength="120" placeholder="Zona general, barrio o municipio" /></div>
+        @if ((areaControl.invalid && areaControl.touched) || (submittedStepOne && areaControl.invalid)) { <small class="field-error">Indica una zona general, no una dirección exacta.</small> }
+        <p class="field-hint">No incluyas una dirección exacta ni una ubicación donde alguien pueda acudir.</p>
+
+        <label class="field-label" for="case-description">Características y descripción pública <span>*</span></label>
+        <textarea id="case-description" name="description" [(ngModel)]="description" #descriptionControl="ngModel" required minlength="15" maxlength="500" rows="4" placeholder="Describe rasgos generales, ropa u otros datos públicos que puedan ayudar. No incluyas teléfonos, documentos ni datos privados."></textarea>
+        <div class="field-meta"><span>@if ((descriptionControl.invalid && descriptionControl.touched) || (submittedStepOne && descriptionControl.invalid)) { Escribe al menos 15 caracteres. }</span><span>{{ description.length }} / 500</span></div>
+
+        @if (editMode && !isLimitedPublicCase) {
+          <label class="field-label" for="case-clothing">Ropa descrita en la publicación</label>
+          <textarea id="case-clothing" name="clothingDescription" [(ngModel)]="clothingDescription" maxlength="300" rows="2" placeholder="Describe la ropa con información pública y general."></textarea>
+          <div class="field-meta"><span></span><span>{{ clothingDescription.length }} / 300</span></div>
+        }
+
+        <button class="primary-action" type="submit">Siguiente <ion-icon name="arrow-forward-outline" aria-hidden="true"></ion-icon></button>
+      </form>
+    }
+
+    @if (step === 2) {
+      <section class="registration-form photo-step" aria-labelledby="photo-step-title">
+        <h2 id="photo-step-title"><ion-icon name="image-outline" aria-hidden="true"></ion-icon>Fotos del caso <span class="optional-label">Opcional</span></h2>
+        <p class="step-description">Añade hasta cinco imágenes autorizadas para la publicación pública y elige cuál será la portada. No subas documentos ni imágenes con datos de contacto o direcciones.</p>
+        @if (isLimitedPublicCase) {
+          <p class="limited-edit-note"><ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon>Las fotos de este caso no se pueden modificar desde la publicación pública.</p>
+        } @else {
+          <input #photoInput class="visually-hidden-file" id="case-photos" type="file" accept="image/jpeg,image/png,image/webp" multiple [disabled]="photos.length >= maxPhotos" (change)="selectPhotos($event)" />
+          <button class="photo-dropzone" type="button" [disabled]="photos.length >= maxPhotos" (click)="photoInput.click()">
+            <span class="upload-icon"><ion-icon name="cloud-upload-outline" aria-hidden="true"></ion-icon></span>
+            <strong>{{ photos.length ? 'Añadir más fotos' : 'Seleccionar fotos' }}</strong>
+            <span>JPG, PNG o WebP · Máximo 5 MB por foto · La portada se mostrará primero</span>
+            <small>{{ photos.length }} de {{ maxPhotos }} fotos</small>
+          </button>
+          @if (photoError) { <p class="field-error" role="alert">{{ photoError }}</p> }
+        }
+        @if (photos.length) {
+          <div class="photo-grid" aria-label="Fotos seleccionadas">
+            @for (photo of photos; track photo.previewUrl; let index = $index) {
+              <article class="photo-preview" [class.is-primary-photo]="photo.previewUrl === primaryPhotoUrl">
+                <img [src]="photo.previewUrl" [alt]="photo.previewUrl === primaryPhotoUrl ? 'Foto principal del caso' : 'Foto seleccionada ' + (index + 1)" />
+                @if (photo.previewUrl === primaryPhotoUrl) {
+                  <span class="primary-photo-badge"><ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>Portada</span>
+                } @else {
+                  <button class="set-primary-photo" type="button" (click)="setPrimaryPhoto(photo.previewUrl)">Usar como portada</button>
+                }
+                <div><strong>{{ photo.file?.name ?? 'Foto pública actual' }}</strong>@if (photo.file) { <small>{{ formatSize(photo.file.size) }}</small> }</div>
+                <button class="remove-photo-button" type="button" [attr.aria-label]="'Eliminar foto ' + (index + 1)" (click)="removePhoto(index)"><ion-icon name="close-circle-outline" aria-hidden="true"></ion-icon></button>
+              </article>
+            }
+          </div>
+        }
+        <div class="local-preview-note"><ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon><span>{{ editMode ? 'Las fotos nuevas solo se muestran como vista previa en este dispositivo durante esta sesión.' : 'Las fotos solo se muestran como vista previa en este dispositivo durante esta sesión.' }}</span></div>
+        <div class="step-actions"><button class="secondary-action" type="button" (click)="goToStep(1)"><ion-icon name="arrow-back-outline" aria-hidden="true"></ion-icon>Anterior</button><button class="primary-action" type="button" (click)="continueToReview()">Revisar <ion-icon name="arrow-forward-outline" aria-hidden="true"></ion-icon></button></div>
+      </section>
+    }
+
+    @if (step === 3) {
+      <section class="registration-form review-step" aria-labelledby="review-step-title">
+        <h2 id="review-step-title"><ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>Revisa la publicación</h2>
+        <p class="step-description">Confirma que la información es correcta y que tienes autorización para compartirla públicamente.</p>
+        @if (isPublicLimited) {
+          <aside class="minor-review-note"><ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon><span>Vista pública limitada: se ocultarán el nombre, la edad y las fotos de la persona menor de edad.</span></aside>
+        }
+        <article class="review-card">
+          @if (!isPublicLimited && primaryPhotoUrl) { <img class="review-photo" [src]="primaryPhotoUrl" alt="Foto de portada seleccionada para el caso" /> }
+          <div class="review-card-copy">
+            <span class="review-kicker">PUBLICACIÓN PÚBLICA</span>
+            <h3>{{ isPublicLimited ? 'Persona menor de edad' : fullName }}</h3>
+            @if (approximateAge && !isPublicLimited) { <p><strong>Edad aprox.:</strong> {{ approximateAge }} años</p> }
+            <p><strong>Ubicación general:</strong> {{ city }}, {{ country }}</p>
+            <p><strong>Fecha:</strong> {{ disappearanceDate }}</p>
+            <p><strong>Última referencia:</strong> {{ lastKnownArea }}</p>
+            @if (!isPublicLimited) { <p class="review-description">{{ description }}</p> }
+            @if (editMode && !isPublicLimited && clothingDescription) { <p><strong>Ropa descrita:</strong> {{ clothingDescription }}</p> }
+            @if (photos.length && !isPublicLimited) { <small>{{ photos.length }} foto(s) seleccionada(s)</small> }
+          </div>
+        </article>
+        <label class="public-consent"><input type="checkbox" name="acceptsPublicSharing" [(ngModel)]="acceptsPublicSharing" /><span>{{ editMode ? 'Confirmo que tengo autorización para mantener estos cambios en la publicación pública.' : 'Confirmo que tengo autorización para compartir la información pública de este caso.' }} <b>*</b></span></label>
+        <p class="safety-note"><ion-icon name="warning-outline" aria-hidden="true"></ion-icon>WayFinder no verifica la identidad ni sustituye a las autoridades. No acudas a una ubicación ni confrontes a nadie.</p>
+        <div class="step-actions"><button class="secondary-action" type="button" (click)="goToStep(2)"><ion-icon name="arrow-back-outline" aria-hidden="true"></ion-icon>Anterior</button><button class="primary-action" type="button" [disabled]="!acceptsPublicSharing" (click)="submit()">{{ editMode ? 'Guardar cambios' : 'Registrar caso' }} <ion-icon name="arrow-forward-outline" aria-hidden="true"></ion-icon></button></div>
+      </section>
+    }
+    }
+  </main>
+</ion-content>
+
+<ion-toast [isOpen]="toastOpen" [message]="toastMessage" duration="3000" position="bottom" (didDismiss)="toastOpen = false"></ion-toast>
