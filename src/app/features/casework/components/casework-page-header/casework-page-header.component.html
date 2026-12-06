@@ -1,0 +1,170 @@
+@if (view === 'case-list') {
+  <app-page-header
+    backLink="/account"
+    backLabel="Volver a mi perfil"
+    brandDestination="/home"
+    [imageSize]="36"
+    headerClass="casework-header-spacing"
+  ></app-page-header>
+} @else if (view === 'new-report') {
+  <header class="casework-header contribution-header">
+    <app-back-button
+      variant="outlined-large"
+      ariaLabel="Volver a la pantalla anterior"
+      (pressed)="state.goBack(state.reportCase ? ['/cases', state.reportCase.id] : ['/home'])"
+    ></app-back-button>
+    <app-brand-mark
+      brandClass="casework-brand contribution-brand"
+      destination="/home"
+      [imageSize]="40"
+    ></app-brand-mark>
+    <span aria-hidden="true"></span>
+  </header>
+} @else if (view === 'report-sent') {
+  <header class="casework-header contribution-header">
+    <span aria-hidden="true"></span>
+    <app-brand-mark
+      brandClass="casework-brand contribution-brand"
+      destination="/home"
+      [imageSize]="40"
+    ></app-brand-mark>
+    <span aria-hidden="true"></span>
+  </header>
+} @else if (view === 'case-detail') {
+  <app-page-header
+    backLink="/my-cases"
+    backLabel="Volver a mis expedientes"
+    brandDestination="/home"
+    [imageSize]="40"
+    headerClass="casework-header-spacing case-panel-header"
+  ></app-page-header>
+} @else if (view === 'report-detail') {
+  <app-page-header
+    [backLink]="['/my-cases', state.caseId]"
+    backLabel="Volver al expediente"
+    brandDestination="/home"
+    [imageSize]="40"
+    headerClass="casework-header-spacing report-detail-header"
+  ></app-page-header>
+} @else if (view === 'report-location') {
+  <app-page-header
+    [backLink]="['/my-cases', state.caseId, 'reports', state.reportId]"
+    backLabel="Volver al reporte"
+    brandDestination="/home"
+    [imageSize]="40"
+    headerClass="casework-header-spacing report-location-header"
+  ></app-page-header>
+} @else if (view === 'comment-conversion') {
+  <app-page-header
+    [backLink]="['/my-cases', state.caseId]"
+    backLabel="Volver al panel del expediente"
+    brandDestination="/home"
+    [imageSize]="40"
+    headerClass="casework-header-spacing"
+  ></app-page-header>
+} @else if (view === 'new-clue') {
+  <app-page-header
+    [backLink]="state.clueBackLink"
+    [backQueryParams]="state.clueBackQueryParams"
+    backLabel="Volver al análisis"
+    brandDestination="/home"
+    [imageSize]="40"
+    headerClass="casework-header-spacing"
+  ></app-page-header>
+} @else if (view === 'new-event') {
+  <app-page-header
+    [backLink]="state.eventBackLink"
+    [backQueryParams]="state.eventBackQueryParams"
+    backLabel="Volver a la cronología"
+    brandDestination="/home"
+    [imageSize]="40"
+    headerClass="casework-header-spacing"
+  ></app-page-header>
+} @else if (view === 'complaint-form') {
+  <app-page-header
+    [backLink]="
+      state.complaintProfile
+        ? ['/profile', state.complaintProfile.username]
+        : state.complaintCase
+          ? ['/cases', state.complaintCase.id]
+          : '/home'
+    "
+    [backLabel]="state.complaintProfile ? 'Volver al perfil' : 'Volver al caso'"
+    brandDestination="/home"
+    [imageSize]="40"
+    headerClass="casework-header-spacing complaint-header"
+  ></app-page-header>
+} @else if (view === 'protection-request') {
+  <app-page-header
+    [backLink]="
+      state.protectionTargetType === 'profile' && state.protectionTargetInfo
+        ? ['/profile', state.protectionTargetId]
+        : state.protectionTargetType === 'case' && state.protectionTargetInfo
+          ? ['/cases', state.protectionTargetId]
+          : '/home'
+    "
+    [backLabel]="state.protectionTargetType === 'profile' ? 'Volver al perfil' : state.protectionTargetType === 'case' ? 'Volver al caso' : 'Volver al inicio'"
+    brandDestination="/home"
+    [imageSize]="40"
+    headerClass="casework-header-spacing protection-request-header"
+  ></app-page-header>
+} @else if (view === 'withdraw-information') {
+  <app-page-header
+    backLink="/protection/request"
+    backLabel="Volver a protección"
+    brandDestination="/home"
+    [imageSize]="40"
+    headerClass="casework-header-spacing protection-request-header"
+  ></app-page-header>
+} @else if (view === 'invitation-received') {
+  <app-page-header
+    backLink="/my-cases"
+    backLabel="Volver a mis expedientes"
+    brandDestination="/home"
+    [imageSize]="40"
+    headerClass="casework-header-spacing invitation-header"
+  ></app-page-header>
+} @else if (view === 'moderation-queue') {
+  <header class="casework-header moderation-brand-header">
+    <app-brand-mark brandClass="casework-brand" destination="/home" [imageSize]="40"></app-brand-mark>
+  </header>
+} @else if (view === 'moderation-detail' || view === 'support-request-detail') {
+  <app-page-header
+    backLink="/moderation"
+    backLabel="Volver a moderación"
+    brandDestination="/home"
+    [imageSize]="40"
+    headerClass="casework-header-spacing moderation-detail-header"
+  ></app-page-header>
+} @else if (view === 'data-boundaries') {
+  <app-page-header
+    [backLink]="['/my-cases', state.caseId]"
+    [backQueryParams]="{ tab: 'settings' }"
+    backLabel="Volver a ajustes del expediente"
+    brandDestination="/home"
+    [imageSize]="40"
+    headerClass="casework-header-spacing data-boundaries-header"
+  ></app-page-header>
+} @else if (view === 'global-roles') {
+  <app-page-header
+    backLink="/moderation"
+    backLabel="Volver a moderación"
+    brandDestination="/home"
+    [imageSize]="40"
+    headerClass="casework-header-spacing global-roles-header"
+  ></app-page-header>
+} @else if (view === 'app-states') {
+  <app-page-header
+    backLink="/home"
+    backLabel="Volver al inicio"
+    brandDestination="/home"
+    [imageSize]="40"
+    headerClass="casework-header-spacing app-states-header"
+  ></app-page-header>
+} @else {
+  <header class="casework-header">
+    <app-brand-mark brandClass="casework-brand" destination="/home" [imageSize]="40"></app-brand-mark>
+    <a class="header-link" routerLink="/my-cases"><ion-icon name="briefcase-outline"></ion-icon>Mis expedientes</a>
+    <a class="header-link" routerLink="/app-states"><ion-icon name="information-circle-outline"></ion-icon>Estados</a>
+  </header>
+}

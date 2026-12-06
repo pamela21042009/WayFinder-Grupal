@@ -16,6 +16,7 @@ import {
   refreshOutline,
   flagOutline,
   shareSocialOutline,
+  shieldCheckmarkOutline,
   closeCircleOutline,
   warningOutline,
 } from 'ionicons/icons';
@@ -41,6 +42,7 @@ addIcons({
   refreshOutline,
   flagOutline,
   shareSocialOutline,
+  shieldCheckmarkOutline,
   closeCircleOutline,
   warningOutline,
 });
@@ -135,7 +137,18 @@ export class ProfilePage {
 
   reportProfile(): void {
     this.profileMenuOpen = false;
-    this.showToast('La denuncia de perfiles no está disponible por el momento.');
+    if (!this.profile) return;
+    void this.router.navigate(['/reports/complaint/new'], {
+      queryParams: { targetType: 'profile', targetId: this.profile.username },
+    });
+  }
+
+  requestPrivacyReview(): void {
+    this.profileMenuOpen = false;
+    if (!this.profile) return;
+    void this.router.navigate(['/protection/request'], {
+      queryParams: { targetType: 'profile', targetId: this.profile.username },
+    });
   }
 
   confirmBlockProfile(): void {

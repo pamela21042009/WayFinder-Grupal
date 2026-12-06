@@ -1,0 +1,80 @@
+<ion-content class="casework-content" [fullscreen]="true">
+  <main class="casework-page">
+    <app-casework-page-header [view]="'case-settings'" [state]="this"></app-casework-page-header>
+    <section class="content-section">
+      <button class="back-link" type="button" (click)="goBack(['/my-cases', caseId])">
+        <ion-icon name="arrow-back-outline"></ion-icon> Volver al expediente
+      </button>
+      <div class="detail-hero compact-hero">
+        <div class="case-avatar hero-avatar"><ion-icon name="lock-closed-outline"></ion-icon></div>
+        <div class="hero-copy">
+          <span class="eyebrow">CASO DE DATOS DE EJEMPLO · {{ caseId }}</span>
+          <h1>Ajustes del expediente</h1>
+          <p>Configuración privada de ejemplo para este caso</p>
+        </div>
+      </div>
+      <nav class="case-nav" aria-label="Secciones del expediente">
+        <a [routerLink]="['/my-cases', caseId]">Resumen</a
+        ><a [routerLink]="['/my-cases', caseId, 'analysis']">Análisis</a
+        ><a [routerLink]="['/my-cases', caseId, 'timeline']">Cronología</a
+        ><a [routerLink]="['/my-cases', caseId, 'collaborators']">Equipo</a
+        ><a [routerLink]="['/my-cases', caseId, 'history']">Historial</a
+        ><a class="active" [routerLink]="['/my-cases', caseId, 'settings']">Ajustes</a>
+      </nav>
+      <form class="settings-layout" (ngSubmit)="saveSettings()">
+        <div class="panel-card settings-main">
+          <span class="eyebrow">DATOS INTERNOS</span>
+          <h2>Información del expediente</h2>
+          <label>Nombre de referencia<input name="caseName" value="Valeria Rodríguez · caso de ejemplo" /></label
+          ><label
+            >Estado del expediente<select name="caseStatus" [(ngModel)]="caseStatus">
+              <option>En seguimiento</option>
+              <option>Pausado</option>
+              <option>Cerrado</option>
+            </select></label
+          ><label
+            >Nota interna<textarea
+              name="internalNote"
+              rows="4"
+              placeholder="Añade una nota visible solo al equipo"
+            ></textarea>
+          </label>
+          <p class="settings-warning">
+            <ion-icon name="information-circle-outline"></ion-icon> Los cambios de esta pantalla son de muestra y no se
+            guardan.
+          </p>
+          @if (caseSettingsSaved) {
+          <p class="inline-success">Los cambios requieren conexión con el servicio de datos para guardarse.</p>
+          }<button class="primary-button" type="submit">Guardar cambios</button>
+        </div>
+        <aside class="panel-card settings-side">
+          <span class="eyebrow">PRIVACIDAD</span>
+          <h2>Acceso y difusión</h2>
+          <div class="setting-toggle">
+            <div>
+              <strong>Compartir actualizaciones públicas</strong
+              ><small>El Responsable revisará cada publicación pública.</small>
+            </div>
+            <input
+              type="checkbox"
+              name="publicUpdates"
+              [(ngModel)]="publicUpdates"
+              aria-label="Compartir actualizaciones públicas"
+            />
+          </div>
+          <div class="setting-info">
+            <ion-icon name="lock-closed-outline"></ion-icon>
+            <p>
+              Los reportes, contactos de informantes y ubicaciones precisas permanecen dentro del expediente privado.
+            </p>
+          </div>
+          <a class="text-link" [routerLink]="['/my-cases', caseId, 'privacy']"
+            >Ver límites de acceso a datos sensibles <ion-icon name="chevron-forward-outline"></ion-icon></a
+          ><button class="secondary-button close-case-button" type="button" disabled>
+            Solicitar cierre del expediente
+          </button>
+        </aside>
+      </form>
+    </section>
+  </main>
+</ion-content>

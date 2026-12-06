@@ -1,0 +1,107 @@
+<ion-content class="casework-content" [fullscreen]="true">
+  <main class="casework-page">
+    <app-casework-page-header [view]="'new-event'" [state]="this"></app-casework-page-header>
+    <section class="content-section form-screen">
+      <div class="event-create-screen">
+        <div class="event-create-heading">
+          <span class="eyebrow">CRONOLOGÍA PRIVADA · {{ caseId }}</span>
+          <h1>Crear evento</h1>
+          <p>Agrega un nuevo evento a la cronología del caso.</p>
+        </div>
+        @if (entryCase; as eventCase) {
+        <article class="event-case-context">
+          <img [src]="eventCase.photos[0]" [alt]="'Foto de ' + eventCase.personName" />
+          <div>
+            <span class="eyebrow">CASO DEL EXPEDIENTE</span>
+            <h2>{{ eventCase.personName }}</h2>
+            <p>
+              <ion-icon name="calendar-clear-outline" aria-hidden="true"></ion-icon>Desaparecida el {{
+              formatCaseDate(eventCase.disappearanceDate) }}
+            </p>
+          </div>
+          <span class="private-badge"><ion-icon name="lock-closed-outline" aria-hidden="true"></ion-icon> Privado</span>
+        </article>
+        }
+        <form class="event-create-form panel-card" (ngSubmit)="saveEntry()">
+          <div class="event-form-intro">
+            <span class="event-form-icon"><ion-icon name="calendar-clear-outline" aria-hidden="true"></ion-icon></span>
+            <div>
+              <span class="eyebrow">NUEVO REGISTRO</span>
+              <h2>¿Qué ocurrió en el caso?</h2>
+              <p>Esta nota solo será visible para los colaboradores autorizados.</p>
+            </div>
+          </div>
+          <label class="event-field"
+            >Nombre del evento <span>*</span
+            ><input
+              name="eventTitle"
+              [(ngModel)]="eventTitle"
+              required
+              maxlength="100"
+              placeholder="Ej. Se recibió información adicional"
+          /></label>
+          <label class="event-field"
+            >Fecha y hora <span>*</span
+            ><app-date-time-picker
+              [value]="eventDate"
+              (valueChange)="setEventDate($event)"
+              presentation="date-time"
+              ariaLabel="Seleccionar fecha y hora del evento"
+              [invalid]="!!eventDateError"
+              title="Selecciona fecha y hora"
+              confirmText="Usar fecha y hora"
+          /></label>
+          @if (eventDateError) {
+          <p class="field-error" role="alert">{{ eventDateError }}</p>
+          }
+          <fieldset class="event-type-field">
+            <legend>Tipo de evento <span>*</span></legend>
+            <div class="event-type-options">
+              @for (type of eventTypes; track type.label) {
+              <button
+                type="button"
+                class="event-type-option"
+                [class.selected]="eventCategory === type.label"
+                [attr.aria-pressed]="eventCategory === type.label"
+                (click)="eventCategory = type.label"
+              >
+                <span><ion-icon [name]="type.icon" aria-hidden="true"></ion-icon></span>{{ type.label }}
+              </button>
+              }
+            </div>
+          </fieldset>
+          <label class="event-field"
+            >Descripción <span>*</span
+            ><textarea
+              name="eventDescription"
+              [(ngModel)]="eventDescription"
+              required
+              maxlength="500"
+              rows="5"
+              placeholder="Describe el evento con claridad. Evita incluir ubicaciones exactas o datos privados."
+            ></textarea
+            ><span class="event-description-count">{{ eventDescription.length }} / 500</span></label
+          >
+          <aside class="event-privacy event-privacy-card">
+            <ion-icon name="lock-closed-outline" aria-hidden="true"></ion-icon>
+            <div>
+              <strong>Información privada del expediente</strong
+              ><span>El evento no se publica en el feed ni comparte datos sensibles.</span>
+            </div>
+          </aside>
+          <div class="event-create-actions">
+            <a class="secondary-button" [routerLink]="eventBackLink" [queryParams]="eventBackQueryParams">Cancelar</a
+            ><button class="primary-button" type="submit">
+              <ion-icon name="add-outline" aria-hidden="true"></ion-icon> Agregar a la cronología
+            </button>
+          </div>
+          @if (actionSaved) {
+          <p class="inline-success" role="status">
+            El evento está listo, pero requiere conexión con el servicio de datos para guardarse.
+          </p>
+          }
+        </form>
+      </div>
+    </section>
+  </main>
+</ion-content>

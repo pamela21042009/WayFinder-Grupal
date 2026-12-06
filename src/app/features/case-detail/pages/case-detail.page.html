@@ -7,7 +7,15 @@
         }
         <div class="hero-scrim"></div>
         <app-back-button variant="hero" ariaLabel="Volver a la pantalla anterior" (pressed)="goBack()"></app-back-button>
-        <button class="hero-share" type="button" aria-label="Compartir caso" (click)="shareCase()"><ion-icon name="share-social-outline" aria-hidden="true"></ion-icon></button>
+        <button class="hero-options-trigger" type="button" aria-label="Más opciones del caso" aria-haspopup="menu" [attr.aria-expanded]="optionsOpen" aria-controls="case-options-menu" (click)="optionsOpen = !optionsOpen"><ion-icon name="ellipsis-vertical" aria-hidden="true"></ion-icon></button>
+        @if (optionsOpen) {
+          <button class="case-options-backdrop" type="button" aria-label="Cerrar opciones del caso" (click)="optionsOpen = false"></button>
+          <section class="case-options-menu" id="case-options-menu" role="menu" aria-label="Opciones del caso">
+            <button type="button" role="menuitem" (click)="shareCaseFromMenu()"><ion-icon name="share-social-outline" aria-hidden="true"></ion-icon><span>Compartir caso</span></button>
+            <button type="button" role="menuitem" (click)="requestPrivacyReview()"><ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon><span>Solicitar revisión de privacidad</span></button>
+            <button type="button" role="menuitem" (click)="reportCase()"><ion-icon name="flag-outline" aria-hidden="true"></ion-icon><span>Denunciar esta publicación</span></button>
+          </section>
+        }
       </section>
 
       <article class="case-detail-card">
@@ -39,14 +47,14 @@
           <div class="section-heading">
             <h2 id="photos-heading"><ion-icon name="images-outline" aria-hidden="true"></ion-icon> Fotos del caso</h2>
             <div class="photo-controls" aria-label="Navegación de fotos">
-              <span>{{ photoIndex + 1 }} / {{ item.photos.length }}</span>
+              <span aria-live="polite" aria-atomic="true">{{ photoIndex() + 1 }} / {{ item.photos.length }}</span>
               <button type="button" aria-label="Foto anterior" [disabled]="item.photos.length < 2" (click)="changePhoto(-1)"><ion-icon name="chevron-back-outline" aria-hidden="true"></ion-icon></button>
               <button type="button" aria-label="Foto siguiente" [disabled]="item.photos.length < 2" (click)="changePhoto(1)"><ion-icon name="chevron-forward-outline" aria-hidden="true"></ion-icon></button>
             </div>
           </div>
           <div class="photo-gallery">
             @for (photo of item.photos; track $index; let index = $index) {
-              <button type="button" [class.current]="photoIndex === index" [attr.aria-label]="'Mostrar foto ' + (index + 1)" (click)="photoIndex = index">
+              <button #photoThumbnail type="button" [class.current]="photoIndex() === index" [attr.aria-pressed]="photoIndex() === index" [attr.aria-label]="'Mostrar foto ' + (index + 1)" (click)="selectPhoto(index)">
                 <img [src]="photo" [alt]="'Foto ' + (index + 1) + ' de ' + item.personName" loading="lazy" />
               </button>
             }
@@ -87,7 +95,6 @@
           <a [routerLink]="['/cases', item.id, 'comments']">Ver comentarios</a>
         </section>
 
-        <a class="report-link" [routerLink]="['/reports/complaint/new']" [queryParams]="{ caseId: item.id }"><ion-icon name="flag-outline" aria-hidden="true"></ion-icon><span>Denunciar esta publicación</span></a>
       </article>
     </main>
   } @else {

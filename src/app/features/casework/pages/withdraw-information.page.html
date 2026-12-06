@@ -1,0 +1,107 @@
+<ion-content class="casework-content" [fullscreen]="true">
+  <main class="casework-page">
+    <app-casework-page-header [view]="'withdraw-information'" [state]="this"></app-casework-page-header>
+
+    <section class="content-section protection-request-screen" aria-labelledby="withdraw-title">
+      <header class="protection-intro">
+        <span class="protection-intro-icon"><ion-icon name="lock-closed-outline" aria-hidden="true"></ion-icon></span>
+        <div>
+          <span class="eyebrow">PRIVACIDAD DE TU CUENTA</span>
+          <h1 id="withdraw-title">Solicitar retiro de mi información</h1>
+          <p>Pide al equipo que revise información personal tuya que aparece en WayFinder.</p>
+        </div>
+      </header>
+
+      <div class="protection-request-layout">
+        <form class="panel-card safety-form protection-form" (ngSubmit)="submitWithdrawalRequest()" novalidate>
+          <div class="protection-form-heading">
+            <span class="protection-step"><ion-icon name="person-outline" aria-hidden="true"></ion-icon></span>
+            <div>
+              <h2>¿Dónde aparece tu información?</h2>
+              <p>Ayúdanos a localizarla sin repetir el dato privado completo.</p>
+            </div>
+          </div>
+
+          <label class="protection-field">
+            <span>Ubicación del contenido <b>*</b></span>
+            <select name="withdrawalLocation" [(ngModel)]="withdrawalLocation" (ngModelChange)="actionSaved = false" required>
+              <option value="">Selecciona dónde aparece</option>
+              <option>En una publicación</option>
+              <option>En un comentario</option>
+              <option>En un reporte privado</option>
+              <option>En otro lugar</option>
+            </select>
+          </label>
+
+          <label class="protection-field">
+            <span>Enlace o código de referencia <small>Opcional</small></span>
+            <input
+              name="withdrawalReference"
+              [(ngModel)]="withdrawalReference"
+              (ngModelChange)="actionSaved = false"
+              placeholder="Pega un enlace o código si lo tienes"
+              autocomplete="url"
+            />
+          </label>
+
+          <label class="protection-field">
+            <span>¿Qué información tuya deseas retirar? <b>*</b></span>
+            <textarea
+              name="withdrawalDetails"
+              [(ngModel)]="withdrawalDetails"
+              (ngModelChange)="actionSaved = false"
+              required
+              minlength="15"
+              maxlength="1000"
+              rows="5"
+              placeholder="Explica dónde aparece y qué cambio solicitas. No copies el dato sensible completo."
+              aria-describedby="withdrawal-details-help withdrawal-details-counter"
+            ></textarea>
+            <span class="protection-field-meta">
+              <small id="withdrawal-details-help">Mínimo 15 caracteres. No incluyas contraseñas ni documentos de identidad.</small>
+              <small id="withdrawal-details-counter">{{ withdrawalDetails.length }} / 1000</small>
+            </span>
+          </label>
+
+          <label class="protection-field">
+            <span>Correo para contactarte <small>Opcional</small></span>
+            <input
+              name="withdrawalEmail"
+              [(ngModel)]="withdrawalEmail"
+              (ngModelChange)="actionSaved = false"
+              type="email"
+              autocomplete="email"
+              placeholder="nombre@correo.com"
+            />
+          </label>
+
+          <aside class="protection-review-note">
+            <ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon>
+            <p>El envío no elimina el contenido automáticamente. El equipo revisará la solicitud y su contexto antes de decidir.</p>
+          </aside>
+
+          @if (withdrawalError) { <p class="protection-form-error" role="alert">{{ withdrawalError }}</p> }
+          @if (actionSaved) {
+            <p class="protection-form-status" role="status">La solicitud está lista, pero todavía requiere conexión con el servicio de datos para llegar al equipo de revisión.</p>
+          }
+
+          <button class="primary-button protection-submit" type="submit">
+            <ion-icon name="send-outline" aria-hidden="true"></ion-icon>Solicitar revisión de retiro
+          </button>
+          <a class="protection-withdraw-link" routerLink="/protection/request">¿Quieres reportar un problema de privacidad en un caso o perfil? <ion-icon name="chevron-forward-outline" aria-hidden="true"></ion-icon></a>
+        </form>
+
+        <aside class="protection-process-card">
+          <span class="eyebrow">REVISIÓN DE TU SOLICITUD</span>
+          <h2>¿Qué pasa después?</h2>
+          <ol>
+            <li><span>1</span><div><strong>Indicas dónde aparece</strong><small>El enlace o la referencia ayuda a encontrar el contenido.</small></div></li>
+            <li><span>2</span><div><strong>El equipo revisa el contexto</strong><small>Se evalúa la información y la solicitud de retiro.</small></div></li>
+            <li><span>3</span><div><strong>Se define el siguiente paso</strong><small>El contenido no se retira automáticamente al enviar el formulario.</small></div></li>
+          </ol>
+          <div class="protection-process-footnote"><ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon><span>No repitas aquí información sensible completa. Comparte solo lo necesario para ubicarla.</span></div>
+        </aside>
+      </div>
+    </section>
+  </main>
+</ion-content>

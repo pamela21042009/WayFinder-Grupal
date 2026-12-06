@@ -1,0 +1,116 @@
+<ion-content class="casework-content" [fullscreen]="true">
+  <main class="casework-page">
+    <app-casework-page-header [view]="'moderation-queue'" [state]="this"></app-casework-page-header>
+    <section class="content-section moderation-screen">
+      <div class="moderation-title">
+        <div>
+          <span class="eyebrow">HERRAMIENTAS INTERNAS · DATOS DE EJEMPLO</span>
+          <h1>Cola de moderación</h1>
+          <p>Revisión de reportes de muestra asignados al equipo.</p>
+          <a class="text-link" routerLink="/admin/roles"
+            >Administración de roles globales <ion-icon name="chevron-forward-outline"></ion-icon
+          ></a>
+        </div>
+        <span class="restricted-badge"
+          ><ion-icon name="lock-closed-outline"></ion-icon> Acceso restringido en producción</span
+        >
+      </div>
+      <div class="analysis-banner">
+        <ion-icon name="information-circle-outline"></ion-icon>
+        <p>
+          Esta vista usa datos ficticios. La interfaz por sí sola no aplica permisos; el acceso real debe validarse en
+          el servidor.
+        </p>
+      </div>
+      <div class="moderation-stats">
+        <article><span>Pendientes</span><strong>03</strong></article>
+        <article><span>En revisión</span><strong>01</strong></article>
+        <article><span>Resueltas hoy</span><strong>02</strong></article>
+      </div>
+      @if (contentComplaints.complaints.length) {
+      <section class="panel-card submitted-complaints-panel" aria-labelledby="submitted-complaints-title">
+        <div class="inbox-heading">
+          <div>
+            <span class="eyebrow">REPORTES DE ESTA SESIÓN</span>
+            <h2 id="submitted-complaints-title">Denuncias recibidas ({{ contentComplaints.complaints.length }})</h2>
+          </div>
+          <span class="restricted-badge"
+            ><ion-icon name="lock-closed-outline" aria-hidden="true"></ion-icon>Revisión interna</span
+          >
+        </div>
+        @for (complaint of contentComplaints.complaints; track complaint.id) {
+        <a class="queue-row submitted-complaint-row" [routerLink]="['/moderation/complaints', complaint.id]">
+          <span class="queue-priority normal">{{ complaint.targetType === 'profile' ? 'Perfil' : 'Contenido' }}</span>
+          <span class="queue-copy"
+            ><strong>{{ complaint.reason }}</strong
+            ><small
+              >{{ complaint.targetName }} · {{ complaint.id }} · {{ formatSupportDate(complaint.createdAt) }}</small
+            ></span
+          >
+          <span class="review-flag">{{ complaint.status }}</span>
+          <ion-icon class="row-chevron" name="chevron-forward-outline" aria-hidden="true"></ion-icon>
+        </a>
+        }
+      </section>
+      }
+      <div class="panel-card queue-panel">
+        <div class="inbox-heading">
+          <div>
+            <span class="eyebrow">REPORTES RECIBIDOS</span>
+            <h2>Requieren atención</h2>
+          </div>
+          <select aria-label="Filtrar por estado">
+            <option>Todos los estados</option>
+            <option>Pendientes</option>
+            <option>En revisión</option>
+          </select>
+        </div>
+        <a class="queue-row" routerLink="/moderation/complaints/DEN-EJEMPLO-01"
+          ><span class="queue-priority high">Prioridad alta</span
+          ><span class="queue-copy"
+            ><strong>Posible exposición de datos personales</strong
+            ><small>Publicación de caso · Recibido hoy, 9:18 a. m. · DEN-EJEMPLO-01</small></span
+          ><span class="review-flag">Pendiente</span
+          ><ion-icon class="row-chevron" name="chevron-forward-outline"></ion-icon></a
+        ><a class="queue-row" routerLink="/moderation/complaints/DEN-EJEMPLO-02"
+          ><span class="queue-priority normal">Revisión</span
+          ><span class="queue-copy"
+            ><strong>Solicitud de protección de imagen</strong
+            ><small>Imagen · Recibido hoy, 8:05 a. m. · DEN-EJEMPLO-02</small></span
+          ><span class="review-flag">Pendiente</span
+          ><ion-icon class="row-chevron" name="chevron-forward-outline"></ion-icon></a
+        ><a class="queue-row" routerLink="/moderation/complaints/DEN-EJEMPLO-03"
+          ><span class="queue-priority normal">Revisión</span
+          ><span class="queue-copy"
+            ><strong>Denuncia de comentario</strong><small>Comentario · Recibido ayer · DEN-EJEMPLO-03</small></span
+          ><span class="review-flag">En revisión</span
+          ><ion-icon class="row-chevron" name="chevron-forward-outline"></ion-icon
+        ></a>
+      </div>
+      <section class="panel-card support-queue-panel" aria-labelledby="support-queue-title">
+        <div class="inbox-heading">
+          <div>
+            <span class="eyebrow">CENTRO DE AYUDA</span>
+            <h2 id="support-queue-title">Solicitudes de soporte ({{ supportRequests.requests.length }})</h2>
+          </div>
+          <span class="restricted-badge"
+            ><ion-icon name="lock-closed-outline" aria-hidden="true"></ion-icon>Revisión interna</span
+          >
+        </div>
+        @for (request of supportRequests.requests; track request.id) {
+        <a class="queue-row support-queue-row" [routerLink]="['/moderation/support', request.id]">
+          <span class="queue-priority normal">{{ supportTopicLabel(request.topic) }}</span>
+          <span class="queue-copy"
+            ><strong>{{ request.subject }}</strong
+            ><small>{{ request.id }} · {{ formatSupportDate(request.createdAt) }}</small></span
+          >
+          <span class="review-flag">{{ request.status }}</span>
+          <ion-icon class="row-chevron" name="chevron-forward-outline" aria-hidden="true"></ion-icon>
+        </a>
+        } @empty {
+        <p class="support-queue-empty">Las consultas enviadas desde el Centro de ayuda aparecerán aquí.</p>
+        }
+      </section>
+    </section>
+  </main>
+</ion-content>

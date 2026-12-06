@@ -1,0 +1,482 @@
+<ion-content class="casework-content" [fullscreen]="true">
+  <main class="casework-page">
+    <app-casework-page-header [view]="'case-detail'" [state]="this"></app-casework-page-header>
+    <section class="case-panel-page" aria-labelledby="case-panel-title">
+      <div class="case-panel-heading">
+        <div>
+          <span class="eyebrow">ESPACIO PRIVADO · DATOS DE MUESTRA</span>
+          <h1 id="case-panel-title">Panel del expediente</h1>
+          <p>Resumen y seguimiento del caso</p>
+        </div>
+        <span class="private-badge"
+          ><ion-icon name="lock-closed-outline" aria-hidden="true"></ion-icon> Solo equipo autorizado</span
+        >
+      </div>
+      @if (reportCase; as panelCase) {
+      <article class="case-panel-hero">
+        <img
+          class="case-panel-photo"
+          [src]="panelCase.photos[0]"
+          [alt]="'Foto pública del caso de ' + panelCase.personName"
+        />
+        <div class="case-panel-person">
+          <span class="case-panel-status"><span></span>{{ panelCase.status }}</span>
+          <h2>{{ panelCase.personName }}</h2>
+          <p><ion-icon name="location-outline" aria-hidden="true"></ion-icon>{{ panelCase.city }}, RD</p>
+          <p>
+            <ion-icon name="calendar-clear-outline" aria-hidden="true"></ion-icon>Desaparecida el {{
+            formatCaseDate(panelCase.disappearanceDate) }}
+          </p>
+          <p class="case-panel-description">{{ panelCase.lastSeenDescription }}</p>
+        </div>
+      </article>
+      <section class="case-panel-metrics" aria-label="Actividad pública del caso">
+        <div>
+          <ion-icon name="heart-outline" aria-hidden="true"></ion-icon><strong>{{ panelCase.likes | number }}</strong
+          ><span>Me gusta</span>
+        </div>
+        <div>
+          <ion-icon name="chatbubble-ellipses-outline" aria-hidden="true"></ion-icon
+          ><strong>{{ panelCase.comments | number }}</strong><span>Comentarios</span>
+        </div>
+      </section>
+      }
+      <nav class="case-nav case-panel-nav" aria-label="Apartados del expediente" role="group">
+        <button
+          type="button"
+          [attr.aria-pressed]="casePanelTab === 'summary'"
+          [class.active]="casePanelTab === 'summary'"
+          (click)="casePanelTab = 'summary'"
+        >
+          Resumen
+        </button>
+        <button
+          type="button"
+          [attr.aria-pressed]="casePanelTab === 'analysis'"
+          [class.active]="casePanelTab === 'analysis'"
+          (click)="casePanelTab = 'analysis'"
+        >
+          Análisis
+        </button>
+        <button
+          type="button"
+          [attr.aria-pressed]="casePanelTab === 'timeline'"
+          [class.active]="casePanelTab === 'timeline'"
+          (click)="casePanelTab = 'timeline'"
+        >
+          Cronología
+        </button>
+        <button
+          type="button"
+          [attr.aria-pressed]="casePanelTab === 'team'"
+          [class.active]="casePanelTab === 'team'"
+          (click)="casePanelTab = 'team'"
+        >
+          Equipo
+        </button>
+        <button
+          type="button"
+          [attr.aria-pressed]="casePanelTab === 'history'"
+          [class.active]="casePanelTab === 'history'"
+          (click)="casePanelTab = 'history'"
+        >
+          Historial
+        </button>
+        <button
+          type="button"
+          [attr.aria-pressed]="casePanelTab === 'settings'"
+          [class.active]="casePanelTab === 'settings'"
+          (click)="casePanelTab = 'settings'"
+        >
+          Ajustes
+        </button>
+      </nav>
+
+      @if (casePanelTab === 'summary') {
+      <a
+        class="primary-button case-panel-update"
+        [routerLink]="['/cases', reportCase?.id ?? 'case-001', 'updates', 'new']"
+        ><ion-icon name="send-outline" aria-hidden="true"></ion-icon>Preparar actualización pública</a
+      >
+      <div class="case-panel-grid">
+        <article class="panel-card case-progress-card">
+          <div class="case-panel-card-heading">
+            <span class="case-panel-icon"><ion-icon name="analytics-outline" aria-hidden="true"></ion-icon></span>
+            <div>
+              <span class="eyebrow">RESUMEN</span>
+              <h2>Seguimiento del expediente</h2>
+            </div>
+            <span class="status-pill">En seguimiento</span>
+          </div>
+          <p class="panel-copy">
+            Área privada para revisar información recibida y organizar el seguimiento de este caso.
+          </p>
+          <div class="progress-label"><span>Progreso del expediente</span><strong>2 de 3 pasos</strong></div>
+          <div class="progress-track"><span></span></div>
+          <ul class="timeline">
+            <li class="done">
+              <span></span>
+              <div><strong>Expediente creado</strong><small>Registro inicial completado</small></div>
+              <time>Completado</time>
+            </li>
+            <li class="done">
+              <span></span>
+              <div><strong>Primer aporte recibido</strong><small>Disponible para revisión</small></div>
+              <time>Hoy</time>
+            </li>
+            <li>
+              <span></span>
+              <div><strong>Revisión del equipo</strong><small>Pendiente de atención</small></div>
+              <time>Pendiente</time>
+            </li>
+          </ul>
+        </article>
+        <aside class="panel-card inbox-card case-inbox-card">
+          <div class="inbox-heading">
+            <div>
+              <span class="eyebrow">BANDEJA PRIVADA</span>
+              <h2>Aportes recibidos</h2>
+            </div>
+            <span class="count-badge">2</span>
+          </div>
+          <a class="report-row" [routerLink]="['/my-cases', caseId, 'reports', 'REP-EJEMPLO-01']"
+            ><span class="report-icon"><ion-icon name="document-text-outline" aria-hidden="true"></ion-icon></span
+            ><span
+              ><strong>Posible avistamiento</strong><small>Persona colaboradora · Hoy</small
+              ><em>Pendiente de revisión</em></span
+            ><ion-icon class="row-chevron" name="chevron-forward-outline" aria-hidden="true"></ion-icon></a
+          ><a class="report-row" [routerLink]="['/my-cases', caseId, 'reports', 'REP-EJEMPLO-02']"
+            ><span class="report-icon muted"><ion-icon name="document-text-outline" aria-hidden="true"></ion-icon></span
+            ><span
+              ><strong>Información adicional</strong><small>Persona colaboradora · Ayer</small
+              ><em class="reviewed">Revisado</em></span
+            ><ion-icon class="row-chevron" name="chevron-forward-outline" aria-hidden="true"></ion-icon></a
+          ><a class="text-link" [routerLink]="['/my-cases', caseId, 'reports', 'REP-EJEMPLO-01']"
+            >Ver bandeja de reportes <ion-icon name="chevron-forward-outline" aria-hidden="true"></ion-icon
+          ></a>
+        </aside>
+      </div>
+      <article class="comment-source-card case-comment-source">
+        <div>
+          <span class="eyebrow">COMENTARIO PÚBLICO · DATOS DE MUESTRA</span
+          ><strong>¿Este comentario requiere revisión privada?</strong>
+          <p>“Tengo un dato adicional que podría ayudar al equipo a revisar el caso.”</p>
+        </div>
+        <a class="secondary-button" [routerLink]="['/my-cases', caseId, 'reports', 'from-comment', 'COM-EJEMPLO-01']"
+          >Revisar para el expediente</a
+        >
+      </article>
+      } @else if (casePanelTab === 'analysis') {
+      <div class="analysis-banner">
+        <ion-icon name="information-circle-outline"></ion-icon>
+        <p>
+          Las coincidencias son sugerencias para revisión humana; no verifican identidades ni constituyen evidencia.
+          Datos de muestra.
+        </p>
+      </div>
+      <div class="analysis-summary">
+        <div>
+          <span class="eyebrow">SUGERENCIAS DISPONIBLES</span><strong>02</strong><span>pendientes de revisión</span>
+        </div>
+        <span class="analysis-status">Ejemplo ilustrativo</span>
+      </div>
+      <div class="suggestion-list">
+        <article class="suggestion-card">
+          <div class="suggestion-top">
+            <span class="suggestion-tag">POSIBLE SIMILITUD</span
+            ><span class="match-score">Sugerencia <strong>74%</strong></span>
+          </div>
+          <h2>Reporte REP-EJEMPLO-01</h2>
+          <p>Algunos detalles generales parecen similares y requieren revisión del equipo.</p>
+          <div class="suggestion-actions">
+            <a class="secondary-button" [routerLink]="['/my-cases', caseId, 'reports', 'REP-EJEMPLO-01']"
+              >Revisar reporte original</a
+            ><a
+              class="primary-button"
+              [routerLink]="['/my-cases', caseId, 'clues', 'new']"
+              [queryParams]="{ returnTo: 'panel', tab: 'analysis' }"
+              >Agregar pista</a
+            >
+          </div>
+        </article>
+        <article class="suggestion-card">
+          <div class="suggestion-top">
+            <span class="suggestion-tag neutral">INFORMACIÓN INCOMPLETA</span><span class="review-flag">Pendiente</span>
+          </div>
+          <h2>Reporte REP-EJEMPLO-02</h2>
+          <p>El reporte de ejemplo podría necesitar más contexto para su revisión.</p>
+          <div class="suggestion-actions">
+            <a class="secondary-button" [routerLink]="['/my-cases', caseId, 'reports', 'REP-EJEMPLO-02']"
+              >Revisar reporte original</a
+            >
+          </div>
+        </article>
+      </div>
+      } @else if (casePanelTab === 'timeline') {
+      <div class="timeline-toolbar">
+        <div>
+          <strong>Actividad del expediente</strong><span>Eventos privados visibles para el equipo autorizado.</span>
+        </div>
+        <a
+          class="primary-button compact"
+          [routerLink]="['/my-cases', caseId, 'events', 'new']"
+          [queryParams]="{ returnTo: 'panel', tab: 'timeline' }"
+          ><ion-icon name="add-outline" aria-hidden="true"></ion-icon>Agregar evento</a
+        >
+      </div>
+      <div class="event-list">
+        <div class="event-date">HOY · 17 DE NOVIEMBRE · DATOS DE MUESTRA</div>
+        <article class="event-item">
+          <span class="event-dot green-dot"></span>
+          <div>
+            <span class="event-kind">APORTE RECIBIDO</span>
+            <h2>Se agregó un aporte de ejemplo</h2>
+            <p>Pendiente de revisión por el equipo autorizado.</p>
+            <small>10:42 a. m. · Sistema (ejemplo)</small>
+          </div>
+          <span class="event-mark">Privado</span>
+        </article>
+        <article class="event-item">
+          <span class="event-dot gold-dot"></span>
+          <div>
+            <span class="event-kind">SUGERENCIA GENERADA</span>
+            <h2>Hay sugerencias de muestra disponibles</h2>
+            <p>Las sugerencias requieren revisión humana.</p>
+            <small>10:43 a. m. · Sistema (ejemplo)</small>
+          </div>
+          <span class="event-mark">Privado</span>
+        </article>
+      </div>
+      } @else if (casePanelTab === 'team') {
+      <div class="collaborator-layout">
+        <div class="panel-card">
+          <div class="panel-heading">
+            <div>
+              <span class="eyebrow">EQUIPO ACTUAL · DATOS DE MUESTRA</span>
+              <h2>Personas con acceso</h2>
+            </div>
+            <span class="count-badge">{{ teamMemberCount }}</span>
+          </div>
+          @for (member of teamMembers; track member.id) {
+            <article class="member-row team-member-row">
+              <span class="member-avatar" [class.owner-avatar]="member.role === 'Responsable'" [class.editor-avatar]="member.role === 'Editor'">{{ member.initials }}</span>
+              <span class="team-member-copy"><strong>{{ member.name }}</strong><small>{{ member.email }}</small></span>
+              <em class="role-pill" [class.owner-role]="member.role === 'Responsable'">{{ member.role }}</em>
+              @if (member.role === 'Editor') {
+                <div class="team-member-actions">
+                  <button class="team-menu-trigger" type="button" [attr.aria-label]="'Opciones de ' + member.name" [attr.aria-expanded]="openTeamMenuId === member.id" (click)="toggleTeamMenu(member.id, $event)">
+                    <ion-icon name="ellipsis-vertical" aria-hidden="true"></ion-icon>
+                  </button>
+                  @if (openTeamMenuId === member.id) {
+                    <div class="team-options-menu" role="menu">
+                      <button type="button" role="menuitem" (click)="requestTeamMemberRemoval(member)"><ion-icon name="person-remove-outline" aria-hidden="true"></ion-icon>Quitar acceso</button>
+                    </div>
+                  }
+                </div>
+              }
+            </article>
+          } @empty {
+            <p class="team-empty-state">No hay colaboradores con acceso a este expediente.</p>
+          }
+          <p class="permission-note">
+            <ion-icon name="lock-closed-outline" aria-hidden="true"></ion-icon> El Responsable administra el acceso. Los
+            Editores no ven los datos de contacto de informantes.
+          </p>
+          @if (teamInvitations.length) {
+            <div class="team-invitations-heading"><span class="eyebrow">INVITACIONES PENDIENTES</span><span class="count-badge">{{ teamInvitations.length }}</span></div>
+            @for (invitation of teamInvitations; track invitation.id) {
+              <article class="member-row team-invitation-row">
+                <span class="member-avatar invitation-avatar"><ion-icon name="mail-outline" aria-hidden="true"></ion-icon></span>
+                <span class="team-member-copy"><strong>{{ invitation.email }}</strong><small>{{ invitation.id }} · Pendiente de respuesta</small></span>
+                <em class="role-pill">Pendiente</em>
+                <div class="team-invitation-actions">
+                  <button class="team-menu-trigger" type="button" [attr.aria-label]="'Opciones de invitación para ' + invitation.email" [attr.aria-expanded]="openTeamMenuId === invitation.id" (click)="toggleTeamMenu(invitation.id, $event)">
+                    <ion-icon name="ellipsis-vertical" aria-hidden="true"></ion-icon>
+                  </button>
+                  @if (openTeamMenuId === invitation.id) {
+                    <div class="team-options-menu" role="menu">
+                      <button type="button" role="menuitem" class="danger-action" (click)="requestTeamInvitationCancellation(invitation)"><ion-icon name="close-outline" aria-hidden="true"></ion-icon>Cancelar invitación</button>
+                    </div>
+                  }
+                </div>
+              </article>
+            }
+          }
+        </div>
+        <form class="panel-card invite-card" #panelInviteForm="ngForm" (ngSubmit)="prepareTeamInvitation()">
+          <span class="eyebrow">INVITAR A COLABORAR</span>
+          <h2>Invita a una persona</h2>
+          <p>La invitación pendiente aparecerá en el equipo de este expediente.</p>
+          <label
+            >Correo electrónico<input
+              name="panelInviteEmail"
+              [(ngModel)]="inviteEmail"
+              #panelInviteEmailControl="ngModel"
+              type="email"
+              email
+              maxlength="254"
+              required
+              autocomplete="email"
+              placeholder="persona@correo.com" />
+            @if (panelInviteEmailControl.invalid && (panelInviteEmailControl.touched || panelInviteForm.submitted)) {
+              <small class="team-form-error">Escribe un correo válido.</small>
+            }
+          </label
+          ><label
+            >Rol<select name="panelInviteRole">
+              <option>Editor</option>
+            </select></label
+          ><button class="primary-button" type="submit" [disabled]="panelInviteForm.invalid">
+            <ion-icon name="mail-outline" aria-hidden="true"></ion-icon>Preparar invitación</button
+          >@if (inviteSent) { <small class="invite-feedback">La invitación queda pendiente localmente; no se envía un correo.</small> }
+        </form>
+      </div>
+      @if (teamFeedback) {
+        <p class="team-action-feedback" role="status">{{ teamFeedback }} <button type="button" aria-label="Cerrar aviso" (click)="clearTeamFeedback()"><ion-icon name="close-outline" aria-hidden="true"></ion-icon></button></p>
+      }
+      } @else if (casePanelTab === 'history') {
+      <div class="panel-card history-card">
+        <div class="history-heading">
+          <div>
+            <span class="eyebrow">DATOS DE MUESTRA</span>
+            <h2>Historial de actividad</h2>
+          </div>
+          <span class="private-badge"
+            ><ion-icon name="lock-closed-outline" aria-hidden="true"></ion-icon> Solo lectura</span
+          >
+        </div>
+        <div class="history-table-wrap">
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Acción</th>
+                <th>Realizado por</th>
+                <th>Detalle</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (activity of teamActivities; track activity.id) {
+                <tr>
+                  <td><span class="history-mobile-label" aria-hidden="true">Fecha</span><span>{{ formatSupportDate(activity.createdAt) }}</span></td>
+                  <td><span class="history-mobile-label" aria-hidden="true">Acción</span><span class="history-type case-type">{{ activity.action }}</span></td>
+                  <td><span class="history-mobile-label" aria-hidden="true">Realizado por</span><span>Responsable (muestra local)</span></td>
+                  <td><span class="history-mobile-label" aria-hidden="true">Detalle</span><span>{{ activity.detail }}</span></td>
+                </tr>
+              }
+              <tr>
+                <td>
+                  <span class="history-mobile-label" aria-hidden="true">Fecha</span><span>17 nov. · 10:43 a. m.</span>
+                </td>
+                <td>
+                  <span class="history-mobile-label" aria-hidden="true">Acción</span
+                  ><span class="history-type analysis-type">Análisis</span>
+                </td>
+                <td>
+                  <span class="history-mobile-label" aria-hidden="true">Realizado por</span
+                  ><span>Sistema (ejemplo)</span>
+                </td>
+                <td>
+                  <span class="history-mobile-label" aria-hidden="true">Detalle</span
+                  ><span>Sugerencias de muestra generadas</span>
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <span class="history-mobile-label" aria-hidden="true">Fecha</span><span>17 nov. · 10:42 a. m.</span>
+                </td>
+                <td>
+                  <span class="history-mobile-label" aria-hidden="true">Acción</span
+                  ><span class="history-type report-type">Aporte</span>
+                </td>
+                <td>
+                  <span class="history-mobile-label" aria-hidden="true">Realizado por</span
+                  ><span>Colaborador/a (ejemplo)</span>
+                </td>
+                <td>
+                  <span class="history-mobile-label" aria-hidden="true">Detalle</span
+                  ><span>Aporte de muestra recibido</span>
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <span class="history-mobile-label" aria-hidden="true">Fecha</span><span>16 nov. · 4:15 p. m.</span>
+                </td>
+                <td>
+                  <span class="history-mobile-label" aria-hidden="true">Acción</span
+                  ><span class="history-type case-type">Expediente</span>
+                </td>
+                <td>
+                  <span class="history-mobile-label" aria-hidden="true">Realizado por</span
+                  ><span>Responsable (ejemplo)</span>
+                </td>
+                <td>
+                  <span class="history-mobile-label" aria-hidden="true">Detalle</span
+                  ><span>Expediente de ejemplo creado</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="history-footnote">El historial real deberá generarse y protegerse desde el servidor.</p>
+      </div>
+      } @else {
+      <form class="settings-layout" (ngSubmit)="saveSettings()">
+        <div class="panel-card settings-main">
+          <span class="eyebrow">DATOS INTERNOS · EJEMPLO</span>
+          <h2>Ajustes del expediente</h2>
+          <label>Nombre de referencia<input name="panelCaseName" value="Caso de ejemplo" /></label
+          ><label
+            >Estado del expediente<select name="panelCaseStatus" [(ngModel)]="caseStatus">
+              <option>En seguimiento</option>
+              <option>Pausado</option>
+              <option>Cerrado</option>
+            </select></label
+          ><label
+            >Nota interna<textarea
+              name="panelInternalNote"
+              rows="4"
+              placeholder="Nota visible solo al equipo"
+            ></textarea>
+          </label>
+          <p class="settings-warning">
+            <ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon> Esta vista es de muestra y no
+            guarda cambios todavía.
+          </p>
+          @if (caseSettingsSaved) {
+          <p class="inline-success">Se necesita el servicio de datos para guardar los cambios.</p>
+          }<button class="primary-button" type="submit">Guardar cambios</button>
+        </div>
+        <aside class="panel-card settings-side">
+          <span class="eyebrow">PRIVACIDAD</span>
+          <h2>Acceso y difusión</h2>
+          <div class="setting-info">
+            <ion-icon name="lock-closed-outline" aria-hidden="true"></ion-icon>
+            <p>Los reportes, contactos de informantes y ubicaciones precisas pertenecen al expediente privado.</p>
+          </div>
+          <a class="text-link" [routerLink]="['/my-cases', caseId, 'privacy']"
+            >Ver límites de acceso a datos sensibles
+            <ion-icon name="chevron-forward-outline" aria-hidden="true"></ion-icon
+          ></a>
+        </aside>
+      </form>
+      }
+    </section>
+  </main>
+</ion-content>
+
+@if (teamConfirmation; as action) {
+  <div class="team-confirm-backdrop" (click)="teamConfirmation = null">
+    <section class="team-confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="panel-team-confirm-title" (click)="$event.stopPropagation()">
+      <span class="team-confirm-icon"><ion-icon [name]="action.kind === 'member' ? 'person-remove-outline' : 'close-outline'" aria-hidden="true"></ion-icon></span>
+      <span class="eyebrow">{{ action.kind === 'member' ? 'CAMBIO DE ACCESO' : 'INVITACIÓN PENDIENTE' }}</span>
+      <h2 id="panel-team-confirm-title">{{ action.kind === 'member' ? '¿Quitar acceso al expediente?' : '¿Cancelar invitación?' }}</h2>
+      <p>{{ action.kind === 'member' ? action.name + ' ya no podrá consultar ni colaborar en este expediente.' : 'La invitación enviada a ' + action.name + ' se eliminará y ya no podrá aceptarse.' }}</p>
+      <p class="team-confirm-demo-note">Este cambio se guarda solo en este navegador para la demostración.</p>
+      <div class="team-confirm-actions">
+        <button type="button" class="team-cancel-button" (click)="teamConfirmation = null">Conservar</button>
+        <button type="button" class="team-remove-button" (click)="confirmTeamChange()">{{ action.kind === 'member' ? 'Quitar acceso' : 'Cancelar invitación' }}</button>
+      </div>
+    </section>
+  </div>
+}

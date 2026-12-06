@@ -1,0 +1,44 @@
+<ion-content class="casework-content" [fullscreen]="true">
+  <main class="casework-page">
+    <app-casework-page-header [view]="'invitation-received'" [state]="this"></app-casework-page-header>
+    <section class="content-section invitation-screen">
+      <article class="invitation-card panel-card">
+        <span class="invitation-icon"><ion-icon name="mail-outline"></ion-icon></span
+        ><span class="eyebrow">INVITACIÓN DE DATOS DE EJEMPLO · {{ invitationId }}</span>
+        <h1>Te invitaron a colaborar</h1>
+        <p class="invitation-lead">
+          <strong>Responsable (ejemplo)</strong> te invita a colaborar en un expediente de WayFinder.
+        </p>
+        <div class="invitation-case">
+          <span class="case-avatar">WF</span>
+          <div>
+            <small>CASO DE DATOS DE EJEMPLO</small><strong>Valeria Rodríguez</strong
+            ><span>Referencia WF-EJEMPLO-01</span>
+          </div>
+        </div>
+        <div class="invitation-role">
+          <span>ROL PROPUESTO</span><strong>Editor del expediente</strong>
+          <p>
+            Podrás ayudar a organizar reportes y añadir notas. Los datos de contacto de informantes permanecen
+            restringidos al Responsable.
+          </p>
+        </div>
+        <div class="invitation-meta"><span>Enviada: 17 nov. 2026</span><span>Vence: 24 nov. 2026</span></div>
+        <div class="invitation-actions">
+          <button class="secondary-button" type="button" (click)="respondToInvitation('declined')">
+            Rechazar invitación</button
+          ><button class="primary-button" type="button" (click)="respondToInvitation('accepted')">
+            Aceptar invitación
+          </button>
+        </div>
+        @if (invitationResponse) {
+        <div class="invitation-feedback">
+          <ion-icon name="information-circle-outline"></ion-icon>@if (invitationResponse === 'accepted') {
+          <span>La invitación requiere conexión con el servicio de datos para aceptar.</span> } @else {
+          <span>La invitación requiere conexión con el servicio de datos para responder.</span> }
+        </div>
+        }
+      </article>
+    </section>
+  </main>
+</ion-content>

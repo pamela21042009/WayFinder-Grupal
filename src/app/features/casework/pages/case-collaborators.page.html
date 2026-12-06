@@ -1,0 +1,136 @@
+<ion-content class="casework-content" [fullscreen]="true">
+  <main class="casework-page">
+    <app-casework-page-header [view]="'collaborators'" [state]="this"></app-casework-page-header>
+    <section class="content-section">
+      <button class="back-link" type="button" (click)="goBack(['/my-cases', caseId])">
+        <ion-icon name="arrow-back-outline"></ion-icon> Volver al expediente
+      </button>
+      <div class="detail-hero compact-hero">
+        <div class="case-avatar hero-avatar"><ion-icon name="people-outline"></ion-icon></div>
+        <div class="hero-copy">
+          <span class="eyebrow">CASO DE DATOS DE EJEMPLO · {{ caseId }}</span>
+          <h1>Colaboradores</h1>
+          <p>Accesos asignados a este expediente</p>
+        </div>
+      </div>
+      <nav class="case-nav" aria-label="Secciones del expediente">
+        <a [routerLink]="['/my-cases', caseId]">Resumen</a
+        ><a [routerLink]="['/my-cases', caseId, 'analysis']">Análisis</a
+        ><a [routerLink]="['/my-cases', caseId, 'timeline']">Cronología</a
+        ><a class="active" [routerLink]="['/my-cases', caseId, 'collaborators']">Equipo</a
+        ><a [routerLink]="['/my-cases', caseId, 'history']">Historial</a
+        ><a [routerLink]="['/my-cases', caseId, 'settings']">Ajustes</a>
+      </nav>
+      <div class="collaborator-layout">
+        <div class="panel-card">
+          <div class="panel-heading">
+            <div>
+              <span class="eyebrow">EQUIPO ACTUAL</span>
+              <h2>Personas con acceso</h2>
+            </div>
+            <span class="count-badge">{{ memberCount }}</span>
+          </div>
+          @for (member of members; track member.id) {
+            <article class="member-row team-member-row">
+              <span class="member-avatar" [class.owner-avatar]="member.role === 'Responsable'" [class.editor-avatar]="member.role === 'Editor'">{{ member.initials }}</span>
+              <span class="team-member-copy"><strong>{{ member.name }}</strong><small>{{ member.email }}</small></span>
+              <em class="role-pill" [class.owner-role]="member.role === 'Responsable'">{{ member.role }}</em>
+              @if (member.role === 'Editor') {
+                <div class="team-member-actions">
+                  <button class="team-menu-trigger" type="button" [attr.aria-label]="'Opciones de ' + member.name" [attr.aria-expanded]="openMenuId === member.id" (click)="toggleMenu(member.id, $event)">
+                    <ion-icon name="ellipsis-vertical" aria-hidden="true"></ion-icon>
+                  </button>
+                  @if (openMenuId === member.id) {
+                    <div class="team-options-menu" role="menu">
+                      <button type="button" role="menuitem" (click)="requestRemoveMember(member)"><ion-icon name="person-remove-outline" aria-hidden="true"></ion-icon>Quitar acceso</button>
+                    </div>
+                  }
+                </div>
+              }
+            </article>
+          } @empty {
+            <p class="team-empty-state">No hay colaboradores con acceso a este expediente.</p>
+          }
+          <p class="permission-note">
+            <ion-icon name="lock-closed-outline"></ion-icon> El Responsable administra el acceso. Los Editores colaboran
+            en el expediente y no ven los datos de contacto de informantes.
+          </p>
+          @if (invitations.length) {
+            <div class="team-invitations-heading"><span class="eyebrow">INVITACIONES PENDIENTES</span><span class="count-badge">{{ invitations.length }}</span></div>
+            @for (invitation of invitations; track invitation.id) {
+              <article class="member-row team-invitation-row">
+                <span class="member-avatar invitation-avatar"><ion-icon name="mail-outline" aria-hidden="true"></ion-icon></span>
+                <span class="team-member-copy"><strong>{{ invitation.email }}</strong><small>{{ invitation.id }} · Pendiente de respuesta</small></span>
+                <em class="role-pill">Pendiente</em>
+                <div class="team-invitation-actions">
+                  <button class="team-menu-trigger" type="button" [attr.aria-label]="'Opciones de invitación para ' + invitation.email" [attr.aria-expanded]="openMenuId === invitation.id" (click)="toggleMenu(invitation.id, $event)">
+                    <ion-icon name="ellipsis-vertical" aria-hidden="true"></ion-icon>
+                  </button>
+                  @if (openMenuId === invitation.id) {
+                    <div class="team-options-menu" role="menu">
+                      <button type="button" role="menuitem" class="danger-action" (click)="requestCancelInvitation(invitation)"><ion-icon name="close-outline" aria-hidden="true"></ion-icon>Cancelar invitación</button>
+                    </div>
+                  }
+                </div>
+              </article>
+            }
+          }
+        </div>
+        <form class="panel-card invite-card" #inviteForm="ngForm" (ngSubmit)="prepareInvitation()">
+          <span class="eyebrow">INVITAR A COLABORAR</span>
+          <h2>Invita a una persona</h2>
+          <p>La invitación pendiente aparecerá en el equipo de este expediente.</p>
+          <label
+            >Correo electrónico<input
+              name="inviteEmail"
+              [(ngModel)]="inviteEmail"
+              #inviteEmailControl="ngModel"
+              type="email"
+              email
+              maxlength="254"
+              required
+              autocomplete="email"
+              placeholder="persona@correo.com" />
+            @if (inviteEmailControl.invalid && (inviteEmailControl.touched || inviteForm.submitted)) {
+              <small class="team-form-error">Escribe un correo válido.</small>
+            }
+          </label
+          ><label
+            >Rol<select name="inviteRole">
+              <option>Editor</option>
+            </select></label
+          ><button class="primary-button" type="submit" [disabled]="inviteForm.invalid">
+            <ion-icon name="mail-outline"></ion-icon> Preparar invitación</button
+          >
+          @if (inviteSent) {
+            <small class="invite-feedback">La invitación quedó pendiente en esta demostración local; no se envió un correo.</small>
+          }
+          <a
+            class="text-link invitation-preview-link"
+            routerLink="/invitations/INV-EJEMPLO-01"
+            >Abrir pantalla de invitación <ion-icon name="chevron-forward-outline"></ion-icon
+          ></a>
+        </form>
+      </div>
+      @if (feedback) {
+        <p class="team-action-feedback" role="status">{{ feedback }} <button type="button" aria-label="Cerrar aviso" (click)="clearFeedback()"><ion-icon name="close-outline" aria-hidden="true"></ion-icon></button></p>
+      }
+    </section>
+  </main>
+</ion-content>
+
+@if (confirmation; as action) {
+  <div class="team-confirm-backdrop" (click)="confirmation = null">
+    <section class="team-confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="team-confirm-title" (click)="$event.stopPropagation()">
+      <span class="team-confirm-icon"><ion-icon [name]="action.kind === 'member' ? 'person-remove-outline' : 'close-outline'" aria-hidden="true"></ion-icon></span>
+      <span class="eyebrow">{{ action.kind === 'member' ? 'CAMBIO DE ACCESO' : 'INVITACIÓN PENDIENTE' }}</span>
+      <h2 id="team-confirm-title">{{ action.kind === 'member' ? '¿Quitar acceso al expediente?' : '¿Cancelar invitación?' }}</h2>
+      <p>{{ action.kind === 'member' ? action.name + ' ya no podrá consultar ni colaborar en este expediente.' : 'La invitación enviada a ' + action.name + ' se eliminará y ya no podrá aceptarse.' }}</p>
+      <p class="team-confirm-demo-note">Este cambio se guarda solo en este navegador para la demostración.</p>
+      <div class="team-confirm-actions">
+        <button type="button" class="team-cancel-button" (click)="confirmation = null">Conservar</button>
+        <button type="button" class="team-remove-button" (click)="confirmTeamAction()">{{ action.kind === 'member' ? 'Quitar acceso' : 'Cancelar invitación' }}</button>
+      </div>
+    </section>
+  </div>
+}

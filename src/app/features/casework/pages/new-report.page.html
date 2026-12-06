@@ -1,0 +1,155 @@
+<ion-content class="casework-content" [fullscreen]="true">
+  <main class="casework-page">
+    <app-casework-page-header [view]="'new-report'" [state]="this"></app-casework-page-header>
+    <section class="contribution-screen">
+      <div class="contribution-heading">
+        <h1>Tengo información</h1>
+        <p>Tu información puede hacer la diferencia <ion-icon name="heart-outline" aria-hidden="true"></ion-icon></p>
+      </div>
+
+      @if (reportCase; as targetCase) {
+      <article class="contribution-case-card" aria-label="Caso al que corresponde el aporte">
+        <img [src]="targetCase.photos[0]" [alt]="'Foto de ' + targetCase.personName" />
+        <div class="contribution-case-info">
+          <h2>{{ targetCase.personName }}</h2>
+          <span><ion-icon name="person-outline" aria-hidden="true"></ion-icon>{{ targetCase.age }} años</span>
+          <span><ion-icon name="location-outline" aria-hidden="true"></ion-icon>{{ targetCase.city }}</span>
+          <span><ion-icon name="calendar-clear-outline" aria-hidden="true"></ion-icon>{{ targetCase.reported }}</span>
+          <span class="contribution-status"
+            ><ion-icon name="warning-outline" aria-hidden="true"></ion-icon>{{ targetCase.status }}</span
+          >
+        </div>
+      </article>
+      }
+
+      <form class="contribution-form" (ngSubmit)="submitReport()" #reportForm="ngForm">
+        <label class="contribution-field details-field" for="report-details"
+          >¿Qué información tienes?<span class="required-mark">*</span></label
+        >
+        <textarea
+          id="report-details"
+          name="details"
+          [(ngModel)]="details"
+          #detailsControl="ngModel"
+          required
+          minlength="10"
+          maxlength="500"
+          rows="4"
+          placeholder="Cuéntanos qué ocurrió y cuándo. Si recuerdas el lugar, indica una zona general."
+        ></textarea>
+        <div class="field-meta">
+          <span
+            >@if (detailsControl.invalid && detailsControl.touched) { Describe la información con al menos 10
+            caracteres. }</span
+          ><span>{{ details.length }} / 500</span>
+        </div>
+
+        <div class="contact-section">
+          <h2><ion-icon name="phone-portrait-outline" aria-hidden="true"></ion-icon>¿Cómo podemos contactarte?</h2>
+          <label class="contribution-input-wrap"
+            ><ion-icon name="person-outline" aria-hidden="true"></ion-icon
+            ><input
+              name="fullName"
+              [(ngModel)]="fullName"
+              maxlength="100"
+              autocomplete="name"
+              spellcheck="false"
+              placeholder="Nombre (opcional)"
+              aria-label="Nombre, opcional"
+          /></label>
+          <label class="contribution-input-wrap"
+            ><ion-icon name="call-outline" aria-hidden="true"></ion-icon
+            ><input
+              name="contact"
+              [(ngModel)]="contactDetail"
+              maxlength="254"
+              autocomplete="off"
+              (ngModelChange)="validateContact()"
+              placeholder="Tu número o correo (opcional)"
+              aria-label="Número de teléfono o correo, opcional"
+          /></label>
+          @if (contactError) {
+          <p class="field-error" role="alert">{{ contactError }}</p>
+          }
+          <p class="field-hint">
+            Ambos datos son opcionales. Déjalos solo si quieres que el equipo pueda pedirte más detalles.
+          </p>
+        </div>
+
+        <label class="contribution-field source-label" for="report-source"
+          >¿Cómo obtuviste esta información? <span>Opcional</span></label
+        >
+        <select id="report-source" name="relationship" [(ngModel)]="relationship">
+          <option value="">Selecciona una opción</option>
+          <option value="observed">Lo vi personalmente</option>
+          <option value="reported">Me lo contó otra persona</option>
+          <option value="other">Otra fuente</option>
+        </select>
+
+        <div class="evidence-section">
+          <div class="evidence-heading">
+            <ion-icon name="image-outline" aria-hidden="true"></ion-icon
+            ><label class="contribution-field" for="report-photo">Adjunta fotos <span>Opcional</span></label>
+          </div>
+          <input
+            #reportPhotoInput
+            id="report-photo"
+            class="visually-hidden-file"
+            type="file"
+            accept="image/jpeg,image/png"
+            multiple
+            [disabled]="reportPhotos.length >= maxReportPhotos"
+            (change)="selectReportPhotos($event)"
+          />
+          <button
+            class="evidence-dropzone"
+            type="button"
+            [disabled]="reportPhotos.length >= maxReportPhotos"
+            (click)="reportPhotoInput.click()"
+          >
+            <ion-icon name="cloud-upload-outline" aria-hidden="true"></ion-icon
+            ><strong>{{ reportPhotos.length ? 'Añadir fotos' : 'Seleccionar fotos' }}</strong
+            ><span
+              >{{ reportPhotos.length }} de {{ maxReportPhotos }} · Puedes elegir varias juntas o agregarlas una por una
+              · JPG o PNG · Máximo 10 MB cada una</span
+            >
+          </button>
+          @if (reportPhotos.length) {
+          <div class="photo-preview-list" aria-label="Fotos seleccionadas">
+            @for (photo of reportPhotos; track photo.previewUrl; let index = $index) {
+            <div class="photo-preview-card">
+              <img [src]="photo.previewUrl" [alt]="'Vista previa de la foto ' + (index + 1)" />
+              <div><strong>{{ photo.file.name }}</strong><small>{{ formatFileSize(photo.file.size) }}</small></div>
+              <button type="button" [attr.aria-label]="'Quitar foto ' + (index + 1)" (click)="removeReportPhoto(index)">
+                <ion-icon name="close-circle-outline" aria-hidden="true"></ion-icon>
+              </button>
+            </div>
+            }
+          </div>
+          } @if (photoError) {
+          <p class="field-error" role="alert">{{ photoError }}</p>
+          } @if (photoNotice) {
+          <p class="field-hint" role="status">{{ photoNotice }}</p>
+          }
+        </div>
+
+        <label class="consent contribution-consent"
+          ><input name="consent" [(ngModel)]="consent" type="checkbox" required /><span
+            >Acepto que la información que envío sea compartida con el equipo autorizado del caso. <b>*</b></span
+          ></label
+        >
+        <button
+          class="primary-button contribution-submit"
+          type="submit"
+          [disabled]="!reportForm.valid || details.trim().length < 10 || !!contactError || !!photoError"
+        >
+          <ion-icon name="send-outline" aria-hidden="true"></ion-icon>Enviar información
+        </button>
+        <p class="safety-footnote">
+          <ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon>No acudas al lugar ni confrontes a
+          nadie. Si existe un peligro inmediato, comunícate con las autoridades locales.
+        </p>
+      </form>
+    </section>
+  </main>
+</ion-content>

@@ -1,0 +1,66 @@
+<ion-content class="casework-content" [fullscreen]="true">
+  <main class="casework-page">
+    <app-casework-page-header [view]="'app-states'" [state]="this"></app-casework-page-header>
+    <section class="content-section states-screen">
+      <div class="section-title">
+        <div>
+          <span class="eyebrow">ESTADOS COMPARTIDOS · DATOS DE EJEMPLO</span>
+          <h1>Estados de la aplicación</h1>
+          <p>Componentes visuales para carga, listas vacías, errores y permisos.</p>
+        </div>
+      </div>
+      <div class="states-grid">
+        <article class="panel-card state-card">
+          <span class="state-label">CARGANDO</span>
+          <div class="loading-illustration"><span></span><span></span><span></span></div>
+          <h2>Cargando expediente</h2>
+          <p>Estamos preparando la información autorizada.</p>
+          <div class="state-skeleton wide"></div>
+          <div class="state-skeleton"></div>
+        </article>
+        <article class="panel-card state-card">
+          <span class="state-label">LISTA VACÍA</span
+          ><span class="state-illustration empty-state"><ion-icon name="document-text-outline"></ion-icon></span>
+          <h2>Aún no hay reportes</h2>
+          <p>Cuando el equipo reciba un aporte, aparecerá aquí.</p>
+          <button class="secondary-button" type="button" disabled>Actualizar lista</button>
+        </article>
+        <article class="panel-card state-card">
+          <span class="state-label">ERROR DE CONEXIÓN</span
+          ><span class="state-illustration error-state"><ion-icon name="information-circle-outline"></ion-icon></span>
+          <h2>No se pudo cargar</h2>
+          <p>Revisa tu conexión e inténtalo de nuevo más tarde.</p>
+          <button class="secondary-button" type="button" disabled>Intentar de nuevo</button>
+        </article>
+        <article class="panel-card state-card">
+          <span class="state-label">SIN PERMISO</span
+          ><span class="state-illustration restricted-state"><ion-icon name="lock-closed-outline"></ion-icon></span>
+          <h2>Acceso restringido</h2>
+          <p>Tu cuenta no tiene acceso a este contenido del expediente.</p>
+          <a class="text-link" routerLink="/my-cases"
+            >Volver a mis expedientes <ion-icon name="chevron-forward-outline"></ion-icon
+          ></a>
+        </article>
+        <article class="panel-card state-card">
+          <span class="state-label">NO DISPONIBLE</span
+          ><span class="state-illustration unavailable-state"><ion-icon name="eye-outline"></ion-icon></span>
+          <h2>Contenido no disponible</h2>
+          <p>El enlace puede haber vencido o el contenido ya no está disponible.</p>
+          <a class="text-link" routerLink="/home"
+            >Volver al inicio <ion-icon name="chevron-forward-outline"></ion-icon
+          ></a>
+        </article>
+        <article class="panel-card state-card">
+          <span class="state-label">ACCIÓN COMPLETADA</span
+          ><span class="state-illustration success-state"><ion-icon name="checkmark-circle"></ion-icon></span>
+          <h2>Listo para continuar</h2>
+          <p>El mensaje de confirmación debe indicar con claridad qué ocurrió.</p>
+          <button class="secondary-button" type="button" disabled>Ver ejemplo</button>
+        </article>
+      </div>
+      <p class="history-footnote states-footnote">
+        Estos estados son muestras de interfaz; los mensajes concretos dependerán de la respuesta real del servicio.
+      </p>
+    </section>
+  </main>
+</ion-content>

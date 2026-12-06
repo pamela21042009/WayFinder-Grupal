@@ -1,0 +1,62 @@
+<ion-content class="casework-content" [fullscreen]="true">
+  <main class="casework-page">
+    <app-casework-page-header [view]="'report-location'" [state]="this"></app-casework-page-header>
+
+    <section class="report-location-screen" aria-labelledby="report-location-title">
+      <header class="report-location-heading">
+        <span class="eyebrow">EXPEDIENTE PRIVADO · {{ caseId }} · REPORTE {{ reportId }}</span>
+        <h1 id="report-location-title">Ubicación aproximada</h1>
+        <p>Referencia general compartida por la persona colaboradora para ayudar al equipo a revisar el reporte.</p>
+      </header>
+
+      <article class="report-location-map-card" aria-label="Mapa de referencia de ejemplo">
+        <div class="report-location-map-canvas">
+          <div
+            #reportLocationMap
+            class="report-location-map"
+            role="application"
+            aria-label="Mapa interactivo de OpenStreetMap centrado en una zona pública de Santo Domingo. El área marcada es solo de demostración."
+          ></div>
+          <div class="location-map-overlay">
+            <span class="location-map-label" aria-hidden="true">
+              <ion-icon name="location-outline"></ion-icon> Zona de ejemplo
+            </span>
+            @if (mapLoading) {
+            <span class="location-map-status" role="status">Cargando mapa…</span>
+            } @else if (mapLoadError) {
+            <span class="location-map-status" role="status">No se pudo cargar el mapa. Revisa tu conexión.</span>
+            }
+            <span class="location-map-disclaimer">Área de demostración · No corresponde al reporte</span>
+          </div>
+        </div>
+
+        <div class="report-location-reference">
+          <span class="report-location-reference-icon" aria-hidden="true">
+            <ion-icon name="location-outline"></ion-icon>
+          </span>
+          <div class="report-location-reference-copy">
+            <span class="eyebrow">REFERENCIA COMPARTIDA</span>
+            <h2>Santo Domingo · zona de muestra</h2>
+            <p>República Dominicana · Mapa real con un área genérica para esta demostración.</p>
+          </div>
+          <span class="location-precision">
+            <ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon> Solo demostración
+          </span>
+        </div>
+      </article>
+
+      <aside class="report-location-privacy" aria-label="Protección de la ubicación">
+        <span class="report-location-privacy-icon" aria-hidden="true">
+          <ion-icon name="shield-checkmark-outline"></ion-icon>
+        </span>
+        <div>
+          <h2>Esta no es la ubicación del reporte</h2>
+          <p>
+            El mapa usa OpenStreetMap y muestra un área pública genérica de Santo Domingo, no coordenadas de una pista.
+            En un caso real, la ubicación precisa debe quedar limitada a los roles autorizados del expediente.
+          </p>
+        </div>
+      </aside>
+    </section>
+  </main>
+</ion-content>

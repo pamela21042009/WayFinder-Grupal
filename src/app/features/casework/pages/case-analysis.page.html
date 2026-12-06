@@ -1,0 +1,73 @@
+<ion-content class="casework-content" [fullscreen]="true">
+  <main class="casework-page">
+    <app-casework-page-header [view]="'analysis'" [state]="this"></app-casework-page-header>
+    <section class="content-section">
+      <button class="back-link" type="button" (click)="goBack(['/my-cases', caseId])">
+        <ion-icon name="arrow-back-outline"></ion-icon> Volver al expediente
+      </button>
+      <div class="detail-hero compact-hero">
+        <div class="case-avatar hero-avatar"><ion-icon name="sparkles-outline"></ion-icon></div>
+        <div class="hero-copy">
+          <span class="eyebrow">CASO DE DATOS DE EJEMPLO · {{ caseId }}</span>
+          <h1>Análisis de pistas</h1>
+          <p>Sugerencias para revisión humana · Datos ficticios</p>
+        </div>
+        <a class="primary-button compact" [routerLink]="['/my-cases', caseId, 'clues', 'new']">Agregar pista</a>
+      </div>
+      <nav class="case-nav" aria-label="Secciones del expediente">
+        <a [routerLink]="['/my-cases', caseId]">Resumen</a
+        ><a class="active" [routerLink]="['/my-cases', caseId, 'analysis']">Análisis</a
+        ><a [routerLink]="['/my-cases', caseId, 'timeline']">Cronología</a
+        ><a [routerLink]="['/my-cases', caseId, 'collaborators']">Equipo</a
+        ><a [routerLink]="['/my-cases', caseId, 'history']">Historial</a
+        ><a [routerLink]="['/my-cases', caseId, 'settings']">Ajustes</a>
+      </nav>
+      <div class="analysis-banner">
+        <ion-icon name="information-circle-outline"></ion-icon>
+        <p>
+          Estas coincidencias son sugerencias automáticas de ejemplo. No verifican identidades ni constituyen evidencia.
+          Revisa siempre la información original.
+        </p>
+      </div>
+      <div class="analysis-summary">
+        <div>
+          <span class="eyebrow">SUGERENCIAS DISPONIBLES</span><strong>02</strong><span>pendientes de revisión</span>
+        </div>
+        <span class="analysis-status">Último análisis · hoy, 10:42 a. m.</span>
+      </div>
+      <div class="suggestion-list">
+        <article class="suggestion-card">
+          <div class="suggestion-top">
+            <span class="suggestion-tag">POSIBLE SIMILITUD</span
+            ><span class="match-score">Coincidencia sugerida <strong>74%</strong></span>
+          </div>
+          <h2>Reporte REP-EJEMPLO-01</h2>
+          <p>Algunos detalles generales del reporte se parecen a otros datos del expediente de ejemplo.</p>
+          <div class="suggestion-reason">
+            <strong>Factores señalados</strong><span>Descripción general · Fecha aproximada</span
+            ><small>No se analizaron datos sensibles en este ejemplo.</small>
+          </div>
+          <div class="suggestion-actions">
+            <a class="secondary-button" [routerLink]="['/my-cases', caseId, 'reports', 'REP-EJEMPLO-01']">Ver reporte</a
+            ><button class="primary-button" type="button" disabled>Revisar sugerencia</button>
+          </div>
+        </article>
+        <article class="suggestion-card">
+          <div class="suggestion-top">
+            <span class="suggestion-tag neutral">INFORMACIÓN INCOMPLETA</span><span class="review-flag">Pendiente</span>
+          </div>
+          <h2>Reporte REP-EJEMPLO-02</h2>
+          <p>El reporte de ejemplo podría necesitar más contexto para que el equipo lo revise.</p>
+          <div class="suggestion-reason">
+            <strong>Dato por aclarar</strong><span>Referencia temporal aproximada</span
+            ><small>La sugerencia no modifica el contenido del reporte original.</small>
+          </div>
+          <div class="suggestion-actions">
+            <a class="secondary-button" [routerLink]="['/my-cases', caseId, 'reports', 'REP-EJEMPLO-02']">Ver reporte</a
+            ><button class="primary-button" type="button" disabled>Revisar sugerencia</button>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+</ion-content>

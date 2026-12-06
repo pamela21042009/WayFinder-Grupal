@@ -1,0 +1,137 @@
+<ion-content class="casework-content" [fullscreen]="true">
+  <main class="casework-page">
+    <app-casework-page-header [view]="'case-list'" [state]="this"></app-casework-page-header>
+    <section class="case-list-screen" aria-labelledby="case-list-title">
+      <div class="case-list-heading">
+        <div>
+          <h1 id="case-list-title">Mis expedientes</h1>
+          <p>Aquí puedes ver y gestionar los casos que tienes a tu cargo.</p>
+        </div>
+        <a class="case-create-button" routerLink="/cases/new"
+          ><ion-icon name="add-outline" aria-hidden="true"></ion-icon><span>Crear caso</span></a
+        >
+      </div>
+
+      <div class="case-list-tabs" role="tablist" aria-label="Filtrar expedientes por estado">
+        <button
+          type="button"
+          role="tab"
+          [attr.aria-selected]="caseListFilter === 'all'"
+          [class.active]="caseListFilter === 'all'"
+          (click)="caseListFilter = 'all'"
+        >
+          <ion-icon name="document-text-outline" aria-hidden="true"></ion-icon><span>Todos</span
+          ><b>{{ allCasesCount }}</b>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          [attr.aria-selected]="caseListFilter === 'active'"
+          [class.active]="caseListFilter === 'active'"
+          (click)="caseListFilter = 'active'"
+        >
+          <ion-icon name="time-outline" aria-hidden="true"></ion-icon><span>Activos</span><b>{{ activeCasesCount }}</b>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          [attr.aria-selected]="caseListFilter === 'closed'"
+          [class.active]="caseListFilter === 'closed'"
+          (click)="caseListFilter = 'closed'"
+        >
+          <ion-icon name="checkmark-circle" aria-hidden="true"></ion-icon><span>Cerrados</span
+          ><b>{{ closedCasesCount }}</b>
+        </button>
+      </div>
+
+      <div class="managed-case-list">
+        @for (item of filteredManagedCases; track item.privateId) {
+        <article class="managed-case-card">
+          <a
+            class="managed-case-photo"
+            [routerLink]="['/my-cases', item.privateId]"
+            [attr.aria-label]="'Abrir expediente de ' + item.publicCase.personName"
+            ><img [src]="item.publicCase.photos[0]" [alt]="'Foto de ' + item.publicCase.personName" /><span
+              class="managed-case-status"
+              [class.closed]="item.closed"
+              ><span></span>{{ item.closed ? 'Cerrado' : 'Activo' }}</span
+            ></a
+          >
+          <div class="managed-case-details">
+            <div class="managed-case-title-row">
+              <span class="managed-case-dot" [class.closed]="item.closed"></span>
+              <h2>{{ item.publicCase.personName }}</h2>
+              <button
+                type="button"
+                class="managed-case-more"
+                [attr.aria-expanded]="activeCaseMenuId === item.publicCase.id"
+                [attr.aria-label]="'Más opciones para ' + item.publicCase.personName"
+                title="Más opciones"
+                (click)="toggleCaseMenu(item.publicCase.id)"
+              >
+                <span></span><span></span><span></span>
+              </button>
+              @if (activeCaseMenuId === item.publicCase.id) {
+              <div class="managed-case-menu">
+                <a [routerLink]="['/my-cases', item.privateId]" (click)="activeCaseMenuId = null">Abrir expediente</a
+                ><a [routerLink]="['/cases', item.publicCase.id, 'edit']" (click)="activeCaseMenuId = null"
+                  >Editar caso público</a
+                >
+              </div>
+              }
+            </div>
+            <p><ion-icon name="location-outline" aria-hidden="true"></ion-icon>{{ item.publicCase.city }}, RD</p>
+            <p>
+              <ion-icon name="calendar-clear-outline" aria-hidden="true"></ion-icon>Desaparecida el {{
+              formatCaseDate(item.publicCase.disappearanceDate) }}
+            </p>
+            <div class="managed-case-metrics">
+              <span
+                ><ion-icon name="heart-outline" aria-hidden="true"></ion-icon>{{ item.publicCase.likes | number }} Me
+                gusta</span
+              ><i aria-hidden="true"></i
+              ><span
+                ><ion-icon name="document-text-outline" aria-hidden="true"></ion-icon>{{ item.publicCase.comments }}
+                comentarios</span
+              >
+            </div>
+          </div>
+          <div class="managed-case-actions">
+            <a class="managed-case-open" [routerLink]="['/my-cases', item.privateId]"
+              ><ion-icon name="briefcase-outline" aria-hidden="true"></ion-icon>Ver expediente</a
+            >
+            <a class="managed-case-edit" [routerLink]="['/cases', item.publicCase.id, 'edit']"
+              ><ion-icon name="create-outline" aria-hidden="true"></ion-icon>Editar caso</a
+            >
+          </div>
+        </article>
+        } @if (filteredManagedCases.length === 0) {
+        <div class="managed-cases-empty">
+          <span
+            ><ion-icon
+              [name]="caseListFilter === 'closed' ? 'checkmark-circle' : 'briefcase-outline'"
+              aria-hidden="true"
+            ></ion-icon></span
+          ><strong
+            >{{ caseListFilter === 'closed' ? 'No hay expedientes cerrados' : 'Aún no tienes expedientes' }}</strong
+          >
+          <p>
+            {{ caseListFilter === 'closed' ? 'Los casos que cierres aparecerán aquí.' : 'Al crear un caso público, su
+            expediente aparecerá aquí.' }}
+          </p>
+          @if (caseListFilter === 'all') { <a routerLink="/cases/new">Registrar un caso</a> }
+        </div>
+        }
+      </div>
+
+      <aside class="case-list-note">
+        <ion-icon name="megaphone-outline" aria-hidden="true"></ion-icon>
+        <div>
+          <strong>Tus casos, en un solo lugar</strong>
+          <p>Mantén el seguimiento, organiza los aportes y prepara actualizaciones de cada expediente.</p>
+        </div>
+      </aside>
+    </section>
+    <app-bottom-navigation activeSection="profile"></app-bottom-navigation>
+  </main>
+</ion-content>

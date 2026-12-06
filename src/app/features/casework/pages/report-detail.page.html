@@ -1,0 +1,151 @@
+<ion-content class="casework-content" [fullscreen]="true">
+  <main class="casework-page">
+    <app-casework-page-header [view]="'report-detail'" [state]="this"></app-casework-page-header>
+    <section class="report-detail-screen" aria-labelledby="report-detail-title">
+      <div class="report-detail-heading">
+        <div>
+          <span class="eyebrow">EXPEDIENTE PRIVADO · {{ caseId }}</span>
+          <h1 id="report-detail-title">Detalle del reporte</h1>
+          <p>Información enviada por una persona colaboradora</p>
+        </div>
+        <span class="private-badge"
+          ><ion-icon name="lock-closed-outline" aria-hidden="true"></ion-icon> Solo equipo autorizado</span
+        >
+      </div>
+      <article class="report-detail-card report-overview-card">
+        <div class="report-overview-avatar"><ion-icon name="person-outline" aria-hidden="true"></ion-icon></div>
+        <div class="report-overview-copy">
+          <span class="eyebrow">{{ reportId }} · DATOS DE MUESTRA</span>
+          <h2>{{ report.type }}</h2>
+          <div class="report-overview-meta">
+            <span class="anonymous-report-badge"
+              ><ion-icon name="eye-off-outline" aria-hidden="true"></ion-icon> Reporte privado</span
+            ><span><ion-icon name="calendar-clear-outline" aria-hidden="true"></ion-icon>{{ report.date }}</span>
+          </div>
+        </div>
+        <span class="status-pill pending">{{ report.status }}</span>
+      </article>
+      <article class="report-detail-card report-message-card">
+        <div class="report-section-heading">
+          <span class="report-section-icon"
+            ><ion-icon name="chatbubble-ellipses-outline" aria-hidden="true"></ion-icon
+          ></span>
+          <div>
+            <span class="eyebrow">APORTE RECIBIDO</span>
+            <h2>Mensaje de la persona colaboradora</h2>
+          </div>
+        </div>
+        <blockquote class="report-message-quote">{{ report.details }}</blockquote>
+        <p class="report-privacy-copy">
+          <ion-icon name="lock-closed-outline" aria-hidden="true"></ion-icon>Este contenido es privado y solo debe
+          revisarlo el equipo autorizado del expediente.
+        </p>
+      </article>
+      <section class="report-detail-card report-location-card" aria-label="Referencia de ubicación del reporte">
+        <div class="report-section-heading">
+          <span class="report-section-icon"><ion-icon name="location-outline" aria-hidden="true"></ion-icon></span>
+          <div>
+            <span class="eyebrow">UBICACIÓN</span>
+            <h2>Referencia del reporte</h2>
+            <p>La ubicación precisa requiere permisos autorizados.</p>
+          </div>
+        </div>
+        <a class="location-preview-link" [routerLink]="['/my-cases', caseId, 'reports', reportId, 'location']"
+          ><span
+            ><strong>Consultar ubicación aproximada</strong
+            ><small>Abre la vista privada de referencia geográfica</small></span
+          ><ion-icon class="row-chevron" name="chevron-forward-outline" aria-hidden="true"></ion-icon
+        ></a>
+      </section>
+      <article class="report-detail-card report-review-card">
+        <span class="report-review-shield"
+          ><ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon
+        ></span>
+        <div>
+          <span class="eyebrow">ESTADO DEL REPORTE</span>
+          <h2>{{ report.status }}</h2>
+          <p>La información está disponible para revisión. No representa una verificación de los hechos.</p>
+        </div>
+      </article>
+      <section class="report-detail-card report-internal-notes" aria-labelledby="internal-notes-title">
+        <div class="report-section-heading">
+          <span class="report-section-icon"><ion-icon name="lock-closed-outline" aria-hidden="true"></ion-icon></span>
+          <div>
+            <span class="eyebrow">SOLO EQUIPO AUTORIZADO</span>
+            <h2 id="internal-notes-title">Notas internas</h2>
+          </div>
+        </div>
+        @for (note of internalNotes; track note.id) {
+          <article class="internal-note-item">
+            <p>{{ note.text }}</p>
+            <small>Nota de muestra · {{ formatInternalNoteDate(note.createdAt) }}</small>
+          </article>
+        } @empty {
+          <p class="internal-notes-empty">Todavía no hay notas para este reporte.</p>
+        }
+        <p class="internal-notes-demo-notice">Las notas de esta vista de muestra se guardan únicamente en este navegador.</p>
+      </section>
+      <div class="report-detail-actions">
+        <button class="secondary-button" type="button" disabled>
+          <ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>Marcar como revisado</button
+        ><button class="primary-button" type="button" (click)="openInternalNoteModal()">
+          <ion-icon name="create-outline" aria-hidden="true"></ion-icon>Agregar nota interna
+        </button>
+      </div>
+    </section>
+  </main>
+</ion-content>
+
+@if (internalNoteModalOpen) {
+  <div class="internal-note-backdrop" (click)="closeInternalNoteModal()">
+    <section
+      class="internal-note-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="internal-note-dialog-title"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="internal-note-dialog-heading">
+        <div>
+          <span class="eyebrow">{{ caseId }} · {{ reportId }}</span>
+          <h2 id="internal-note-dialog-title">Agregar nota interna</h2>
+        </div>
+        <button type="button" class="internal-note-close" aria-label="Cerrar" (click)="closeInternalNoteModal()">
+          <ion-icon name="close-outline" aria-hidden="true"></ion-icon>
+        </button>
+      </header>
+      <p class="internal-note-dialog-copy">Deja una observación para el equipo que revisa este aporte.</p>
+      <form (ngSubmit)="saveInternalNote()">
+        <label for="internal-note-text">Nota <span>*</span></label>
+        <textarea
+          id="internal-note-text"
+          name="internalNoteText"
+          [(ngModel)]="internalNoteDraft"
+          (ngModelChange)="internalNoteError = ''"
+          maxlength="500"
+          rows="5"
+          autofocus
+          placeholder="Escribe una nota para el equipo..."
+          [attr.aria-invalid]="!!internalNoteError"
+          [attr.aria-describedby]="internalNoteError ? 'internal-note-help internal-note-error' : 'internal-note-help'"
+        ></textarea>
+        <div class="internal-note-meta">
+          <small id="internal-note-help">Mínimo 5 y máximo 500 caracteres.</small>
+          <small>{{ internalNoteDraft.length }} / 500</small>
+        </div>
+        @if (internalNoteError) {
+          <p class="internal-note-error" id="internal-note-error" role="alert">{{ internalNoteError }}</p>
+        }
+        <p class="internal-note-local-warning">
+          Demostración: la nota se guarda solo en este navegador; no se comparte con otros miembros.
+        </p>
+        <div class="internal-note-dialog-actions">
+          <button type="button" class="internal-note-cancel" (click)="closeInternalNoteModal()">Cancelar</button>
+          <button type="submit" class="internal-note-save" [disabled]="internalNoteDraft.trim().length < 5">
+            Guardar nota
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+}

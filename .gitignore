@@ -24,6 +24,9 @@ docs/*
 /.sourcemaps
 /.versions
 /coverage
+/backups/
+/outputs/
+/src/app/tests/
 
 # Ionic
 /.ionic

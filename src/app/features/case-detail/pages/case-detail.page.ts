@@ -1,5 +1,5 @@
 import { Location } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, ElementRef, QueryList, ViewChildren, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { IonContent, IonIcon, IonToast } from '@ionic/angular';
 import { addIcons } from 'ionicons';
@@ -12,6 +12,7 @@ import {
   flagOutline,
   heart,
   heartOutline,
+  ellipsisVertical,
   informationCircleOutline,
   imagesOutline,
   locationOutline,
@@ -37,6 +38,7 @@ addIcons({
   chevronBackOutline,
   chevronForwardOutline,
   flagOutline,
+  ellipsisVertical,
   heart,
   heartOutline,
   informationCircleOutline,
@@ -58,7 +60,8 @@ addIcons({
 export class CaseDetailPage {
   readonly restrictions = inject(AccountRestrictionService);
   readonly caseDetail: PublicCaseDetail | undefined;
-  photoIndex = 0;
+  readonly photoIndex = signal(0);
+  @ViewChildren('photoThumbnail') private photoThumbnails!: QueryList<ElementRef<HTMLButtonElement>>;
   liked = false;
   following = false;
   saved = false;
@@ -66,6 +69,7 @@ export class CaseDetailPage {
   toastMessage = '';
   shareLinkOpen = false;
   shareLinkUrl = '';
+  optionsOpen = false;
 
   constructor(
     private readonly route: ActivatedRoute,
@@ -89,7 +93,7 @@ export class CaseDetailPage {
   }
 
   get currentPhoto(): string | undefined {
-    return this.caseDetail?.photos[this.photoIndex];
+    return this.caseDetail?.photos[this.photoIndex()];
   }
 
   formatCount(count: number, reacted = false): string {
@@ -99,7 +103,23 @@ export class CaseDetailPage {
 
   changePhoto(direction: -1 | 1): void {
     const photoCount = this.caseDetail?.photos.length ?? 0;
-    if (photoCount > 1) this.photoIndex = (this.photoIndex + direction + photoCount) % photoCount;
+    if (photoCount > 1) this.selectPhoto((this.photoIndex() + direction + photoCount) % photoCount);
+  }
+
+  selectPhoto(index: number): void {
+    const photoCount = this.caseDetail?.photos.length ?? 0;
+    if (index < 0 || index >= photoCount) return;
+
+    this.photoIndex.set(index);
+    if (typeof window !== 'undefined') {
+      requestAnimationFrame(() => {
+        this.photoThumbnails?.get(index)?.nativeElement.scrollIntoView({
+          behavior: 'smooth',
+          block: 'nearest',
+          inline: 'center',
+        });
+      });
+    }
   }
 
   toggleSaved(): void {
@@ -112,6 +132,27 @@ export class CaseDetailPage {
     if (!this.caseDetail) return;
     this.following = this.savedContent.toggleFollowing(this.caseDetail.publisherUsername);
     this.showToast(this.following ? `Ahora sigues a ${this.caseDetail.publisher}.` : `Dejaste de seguir a ${this.caseDetail.publisher}.`);
+  }
+
+  requestPrivacyReview(): void {
+    if (!this.caseDetail) return;
+    this.optionsOpen = false;
+    void this.router.navigate(['/protection/request'], {
+      queryParams: { targetType: 'case', targetId: this.caseDetail.id },
+    });
+  }
+
+  shareCaseFromMenu(): void {
+    this.optionsOpen = false;
+    void this.shareCase();
+  }
+
+  reportCase(): void {
+    if (!this.caseDetail) return;
+    this.optionsOpen = false;
+    void this.router.navigate(['/reports/complaint/new'], {
+      queryParams: { caseId: this.caseDetail.id },
+    });
   }
 
   async shareCase(): Promise<void> {

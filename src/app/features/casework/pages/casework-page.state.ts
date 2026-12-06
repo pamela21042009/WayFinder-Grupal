@@ -1,18 +1,8 @@
-import { AsyncPipe, DecimalPipe, Location } from '@angular/common';
-import { Component, HostListener, inject, OnDestroy } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { IonContent, IonIcon } from '@ionic/angular';
+import { Location } from '@angular/common';
+import type { OnDestroy } from '@angular/core';
+import { Directive, HostListener, inject } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
 import { addIcons } from 'ionicons';
-import { BottomNavigationComponent } from '../../../shared/components/bottom-navigation/bottom-navigation.component';
-import { publicCaseDetails, type PublicCaseDetail } from '../../case-detail/data/case-detail.mock';
-import { BackButtonComponent } from '../../../shared/components/back-button/back-button.component';
-import { BrandMarkComponent } from '../../../shared/components/brand-mark/brand-mark.component';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
-import { DateTimePickerComponent } from '../../../shared/components/date-time-picker/date-time-picker.component';
-import { SupportRequestsService, type SupportTopic } from '../../../core/services/support-requests.service';
-import { AccountRestrictionService, type RestrictionAction } from '../../../core/services/account-restriction.service';
-import { NotificationsStore } from '../../notifications/data/notifications.store';
 import {
   arrowBackOutline,
   addOutline,
@@ -46,6 +36,13 @@ import {
   timeOutline,
   warningOutline,
 } from 'ionicons/icons';
+
+import { AccountRestrictionService, type RestrictionAction } from '../../../core/services/account-restriction.service';
+import { ContentComplaintsService } from '../../../core/services/content-complaints.service';
+import { SupportRequestsService, type SupportTopic } from '../../../core/services/support-requests.service';
+import { publicCaseDetails, type PublicCaseDetail } from '../../case-detail/data/case-detail.mock';
+import { NotificationsStore } from '../../notifications/data/notifications.store';
+import { publicProfiles } from '../../profile/data/public-profiles.mock';
 
 addIcons({
   arrowBackOutline,
@@ -95,19 +92,15 @@ interface ReportPhotoAttachment {
   previewUrl: string;
 }
 
-@Component({
-  selector: 'app-casework',
-  templateUrl: './casework.page.html',
-  imports: [AsyncPipe, BackButtonComponent, BottomNavigationComponent, BrandMarkComponent, DateTimePickerComponent, DecimalPipe, FormsModule, IonContent, IonIcon, PageHeaderComponent, RouterLink],
-})
-export class CaseworkPage implements OnDestroy {
+@Directive()
+export abstract class CaseworkPageState implements OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly location = inject(Location);
   readonly supportRequests = inject(SupportRequestsService);
+  readonly contentComplaints = inject(ContentComplaintsService);
   private readonly accountRestriction = inject(AccountRestrictionService);
   private readonly notifications = inject(NotificationsStore);
-  readonly view$ = this.route.data;
   readonly caseId = this.route.snapshot.paramMap.get('caseId') ?? 'WF-EJEMPLO-01';
   readonly reportId = this.route.snapshot.paramMap.get('reportId') ?? 'REP-EJEMPLO-01';
   readonly publicCaseId = this.route.snapshot.queryParamMap.get('caseId');
@@ -117,6 +110,24 @@ export class CaseworkPage implements OnDestroy {
   readonly complaintCase: PublicCaseDetail | undefined = this.publicCaseId
     ? publicCaseDetails.find((item) => item.id === this.publicCaseId)
     : undefined;
+  readonly isProfileComplaint = this.route.snapshot.queryParamMap.get('targetType') === 'profile';
+  readonly complaintProfile = this.isProfileComplaint
+    ? publicProfiles[this.route.snapshot.queryParamMap.get('targetId') ?? '']
+    : undefined;
+  readonly protectionTargetType = this.route.snapshot.queryParamMap.get('targetType');
+  readonly protectionTargetId = this.route.snapshot.queryParamMap.get('targetId') ?? '';
+  readonly protectionTargetInfo = this.protectionTargetType === 'profile'
+    ? (() => {
+        const profile = publicProfiles[this.protectionTargetId];
+        return profile ? { name: profile.displayName, reference: `@${profile.username}` } : undefined;
+      })()
+    : this.protectionTargetType === 'case'
+      ? (() => {
+          const caseDetail = publicCaseDetails.find((item) => item.id === this.protectionTargetId);
+          return caseDetail ? { name: caseDetail.personName, reference: `${caseDetail.city} · ${caseDetail.id}` } : undefined;
+        })()
+      : undefined;
+  protectionReference = this.protectionTargetInfo ? this.protectionTargetId : '';
 
   fullName = '';
   contactDetail = '';
@@ -151,8 +162,11 @@ export class CaseworkPage implements OnDestroy {
   caseSettingsSaved = false;
   actionSaved = false;
   complaintReason = '';
-  complaintContentType = 'Publicación de un caso';
+  complaintContentType = this.isProfileComplaint ? 'Perfil público' : 'Publicación de un caso';
   complaintDetails = '';
+  complaintEmail = '';
+  complaintFormError = '';
+  complaintSentId = '';
   protectionType = '';
   protectionDetails = '';
   moderationDecision = '';
@@ -162,11 +176,17 @@ export class CaseworkPage implements OnDestroy {
   selectedRestrictionActions: RestrictionAction[] = [];
   restrictionFormError = '';
   readonly complaintId = this.route.snapshot.paramMap.get('complaintId') ?? 'DEN-EJEMPLO-01';
+  get selectedComplaint(): ReturnType<ContentComplaintsService['getById']> {
+    return this.contentComplaints.getById(this.complaintId);
+  }
   readonly supportRequestId = this.route.snapshot.paramMap.get('requestId') ?? '';
-  get selectedSupportRequest() { return this.supportRequests.getById(this.supportRequestId); }
+  get selectedSupportRequest(): ReturnType<SupportRequestsService['getById']> {
+    return this.supportRequests.getById(this.supportRequestId);
+  }
   readonly invitationId = this.route.snapshot.paramMap.get('invitationId') ?? 'INV-EJEMPLO-01';
   readonly commentId = this.route.snapshot.paramMap.get('commentId') ?? 'COM-EJEMPLO-01';
   withdrawalReference = '';
+  withdrawalLocation = '';
   withdrawalDetails = '';
   withdrawalEmail = '';
   invitationResponse = '';
@@ -178,10 +198,16 @@ export class CaseworkPage implements OnDestroy {
   activeCaseMenuId: string | null = null;
   readonly managedCases: ManagedCaseListItem[] = publicCaseDetails
     .filter((item) => item.publisherUsername === 'maria-fernandez')
-    .map((publicCase, index) => ({ privateId: index === 0 ? 'WF-EJEMPLO-01' : `WF-${publicCase.id}`, publicCase, closed: publicCase.status.toLocaleLowerCase().includes('cerrado') }));
+    .map((publicCase, index) => ({
+      privateId: index === 0 ? 'WF-EJEMPLO-01' : `WF-${publicCase.id}`,
+      publicCase,
+      closed: publicCase.status.toLocaleLowerCase().includes('cerrado'),
+    }));
 
   get entryCase(): PublicCaseDetail | undefined {
-    return this.managedCases.find((item) => item.privateId === this.caseId)?.publicCase ?? this.managedCases[0]?.publicCase;
+    return (
+      this.managedCases.find((item) => item.privateId === this.caseId)?.publicCase ?? this.managedCases[0]?.publicCase
+    );
   }
 
   get eventBackLink(): string[] {
@@ -206,7 +232,7 @@ export class CaseworkPage implements OnDestroy {
 
   private panelReturnTab(): CasePanelTab {
     const tab = this.route.snapshot.queryParamMap.get('tab');
-    return tab === 'timeline' || tab === 'analysis' ? tab : 'summary';
+    return tab === 'timeline' || tab === 'analysis' || tab === 'team' || tab === 'settings' ? tab : 'summary';
   }
 
   get filteredManagedCases(): ManagedCaseListItem[] {
@@ -215,9 +241,15 @@ export class CaseworkPage implements OnDestroy {
     return this.managedCases;
   }
 
-  get allCasesCount(): number { return this.managedCases.length; }
-  get activeCasesCount(): number { return this.managedCases.filter((item) => !item.closed).length; }
-  get closedCasesCount(): number { return this.managedCases.filter((item) => item.closed).length; }
+  get allCasesCount(): number {
+    return this.managedCases.length;
+  }
+  get activeCasesCount(): number {
+    return this.managedCases.filter((item) => !item.closed).length;
+  }
+  get closedCasesCount(): number {
+    return this.managedCases.filter((item) => item.closed).length;
+  }
 
   toggleCaseMenu(caseId: string): void {
     this.activeCaseMenuId = this.activeCaseMenuId === caseId ? null : caseId;
@@ -232,7 +264,9 @@ export class CaseworkPage implements OnDestroy {
   }
 
   formatCaseDate(date: string): string {
-    return new Intl.DateTimeFormat('es-DO', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(`${date}T12:00:00`));
+    return new Intl.DateTimeFormat('es-DO', { day: 'numeric', month: 'short', year: 'numeric' }).format(
+      new Date(`${date}T12:00:00`),
+    );
   }
 
   formatSupportDate(date: string): string {
@@ -240,7 +274,13 @@ export class CaseworkPage implements OnDestroy {
   }
 
   supportTopicLabel(topic: SupportTopic): string {
-    return ({ account: 'Mi cuenta', technical: 'Problema técnico', privacy: 'Privacidad o seguridad', 'restriction-review': 'Revisión de restricción', other: 'Otro tema' })[topic];
+    return {
+      account: 'Mi cuenta',
+      technical: 'Problema técnico',
+      privacy: 'Privacidad o seguridad',
+      'restriction-review': 'Revisión de restricción',
+      other: 'Otro tema',
+    }[topic];
   }
 
   goBack(fallbackUrl: string | (string | number)[] = '/my-cases'): void {
@@ -310,8 +350,9 @@ export class CaseworkPage implements OnDestroy {
         this.photoError = `${file.name} supera el límite de 10 MB.`;
         continue;
       }
-      const duplicate = this.reportPhotos.some(({ file: selected }) =>
-        selected.name === file.name && selected.size === file.size && selected.lastModified === file.lastModified,
+      const duplicate = this.reportPhotos.some(
+        ({ file: selected }) =>
+          selected.name === file.name && selected.size === file.size && selected.lastModified === file.lastModified,
       );
       if (!duplicate) additions.push({ file, previewUrl: URL.createObjectURL(file) });
     }
@@ -331,7 +372,9 @@ export class CaseworkPage implements OnDestroy {
   }
 
   formatFileSize(size: number): string {
-    return size < 1024 * 1024 ? `${Math.max(1, Math.round(size / 1024))} KB` : `${(size / (1024 * 1024)).toFixed(1)} MB`;
+    return size < 1024 * 1024
+      ? `${Math.max(1, Math.round(size / 1024))} KB`
+      : `${(size / (1024 * 1024)).toFixed(1)} MB`;
   }
 
   ngOnDestroy(): void {
@@ -356,10 +399,39 @@ export class CaseworkPage implements OnDestroy {
   }
 
   submitSafetyRequest(): void {
-    this.actionSaved = true;
+    if (!this.complaintProfile && !this.complaintCase) {
+      this.complaintFormError = 'No se encontró el perfil o la publicación que intentas denunciar.';
+      return;
+    }
+    if (!this.complaintReason || this.complaintDetails.trim().length < 15) {
+      this.complaintFormError = 'Selecciona un motivo y explica la situación con al menos 15 caracteres.';
+      return;
+    }
+    if (this.complaintEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(this.complaintEmail.trim())) {
+      this.complaintFormError = 'Escribe un correo válido o deja el campo vacío.';
+      return;
+    }
+    const targetProfile = this.complaintProfile;
+    const targetCase = this.complaintCase;
+    const report = this.contentComplaints.submit({
+      targetType: targetProfile ? 'profile' : 'case',
+      targetId: targetProfile?.username ?? targetCase!.id,
+      targetName: targetProfile?.displayName ?? targetCase!.personName,
+      targetUsername: targetProfile?.username ?? targetCase!.publisherUsername,
+      reason: this.complaintReason,
+      details: this.complaintDetails,
+      contactEmail: this.complaintEmail,
+    });
+    if (!report) {
+      this.complaintFormError = 'Revisa los datos ingresados y vuelve a intentarlo.';
+      return;
+    }
+    this.complaintFormError = '';
+    this.complaintSentId = report.id;
   }
 
   saveModeration(): void {
+    const complaint = this.selectedComplaint;
     if (this.moderationDecision === 'Aplicar restricción temporal') {
       if (!this.restrictionEndDate || new Date(`${this.restrictionEndDate}T23:59:59`).getTime() <= Date.now()) {
         this.restrictionFormError = 'Selecciona una fecha futura para finalizar la restricción.';
@@ -369,13 +441,17 @@ export class CaseworkPage implements OnDestroy {
         this.restrictionFormError = 'Selecciona al menos una función que quedará limitada.';
         return;
       }
-      const restriction = this.accountRestriction.applyTemporaryRestriction(
-        this.moderationNote || 'Revisión de moderación pendiente',
-        this.restrictionEndDate,
-        this.selectedRestrictionActions,
-      );
-      this.notifications.addAccountRestrictionNotice(restriction.id);
+      if (!complaint) {
+        const restriction = this.accountRestriction.applyTemporaryRestriction(
+          this.moderationNote || 'Revisión de moderación pendiente',
+          this.restrictionEndDate,
+          this.selectedRestrictionActions,
+        );
+        this.notifications.addAccountRestrictionNotice(restriction.id);
+      }
     }
+    if (complaint)
+      this.contentComplaints.recordDecision(this.complaintId, this.moderationDecision, this.moderationNote);
     this.restrictionFormError = '';
     this.moderationSaved = true;
   }
@@ -388,7 +464,7 @@ export class CaseworkPage implements OnDestroy {
     this.restrictionFormError = '';
   }
 
-  private defaultRestrictionEndDate(): string {
+  defaultRestrictionEndDate(): string {
     const date = new Date();
     date.setDate(date.getDate() + 7);
     const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
@@ -410,5 +486,4 @@ export class CaseworkPage implements OnDestroy {
   convertComment(): void {
     this.conversionSaved = true;
   }
-
 }

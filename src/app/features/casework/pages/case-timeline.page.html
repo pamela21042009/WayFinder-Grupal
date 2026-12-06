@@ -1,0 +1,67 @@
+<ion-content class="casework-content" [fullscreen]="true">
+  <main class="casework-page">
+    <app-casework-page-header [view]="'timeline'" [state]="this"></app-casework-page-header>
+    <section class="content-section">
+      <button class="back-link" type="button" (click)="goBack(['/my-cases', caseId])">
+        <ion-icon name="arrow-back-outline"></ion-icon> Volver al expediente
+      </button>
+      <div class="detail-hero compact-hero">
+        <div class="case-avatar hero-avatar"><ion-icon name="calendar-clear-outline"></ion-icon></div>
+        <div class="hero-copy">
+          <span class="eyebrow">CASO DE DATOS DE EJEMPLO · {{ caseId }}</span>
+          <h1>Línea de tiempo</h1>
+          <p>Eventos privados del expediente · Datos ficticios</p>
+        </div>
+        <a class="primary-button compact" [routerLink]="['/my-cases', caseId, 'events', 'new']">+ Agregar evento</a>
+      </div>
+      <nav class="case-nav" aria-label="Secciones del expediente">
+        <a [routerLink]="['/my-cases', caseId]">Resumen</a
+        ><a [routerLink]="['/my-cases', caseId, 'analysis']">Análisis</a
+        ><a class="active" [routerLink]="['/my-cases', caseId, 'timeline']">Cronología</a
+        ><a [routerLink]="['/my-cases', caseId, 'collaborators']">Equipo</a
+        ><a [routerLink]="['/my-cases', caseId, 'history']">Historial</a
+        ><a [routerLink]="['/my-cases', caseId, 'settings']">Ajustes</a>
+      </nav>
+      <div class="timeline-toolbar">
+        <div>
+          <strong>Actividad del expediente</strong><span>Los eventos son visibles para el equipo autorizado.</span>
+        </div>
+        <span class="private-badge"><ion-icon name="lock-closed-outline"></ion-icon> Privado</span>
+      </div>
+      <div class="event-list">
+        <div class="event-date">HOY · 17 DE NOVIEMBRE</div>
+        <article class="event-item">
+          <span class="event-dot green-dot"></span>
+          <div>
+            <span class="event-kind">REPORTE RECIBIDO</span>
+            <h2>Se agregó un aporte de ejemplo</h2>
+            <p>El aporte está pendiente de revisión por el equipo.</p>
+            <small>10:42 a. m. · Sistema</small>
+          </div>
+          <span class="event-mark">Privado</span>
+        </article>
+        <article class="event-item">
+          <span class="event-dot gold-dot"></span>
+          <div>
+            <span class="event-kind">SUGERENCIA GENERADA</span>
+            <h2>Análisis de muestra disponible</h2>
+            <p>Se generaron sugerencias que requieren revisión humana.</p>
+            <small>10:43 a. m. · Sistema</small>
+          </div>
+          <span class="event-mark">Privado</span>
+        </article>
+        <div class="event-date">16 DE NOVIEMBRE</div>
+        <article class="event-item">
+          <span class="event-dot green-dot"></span>
+          <div>
+            <span class="event-kind">EXPEDIENTE CREADO</span>
+            <h2>Se abrió el espacio de trabajo</h2>
+            <p>Este registro ficticio ilustra el inicio de la cronología del caso.</p>
+            <small>4:15 p. m. · Responsable (ejemplo)</small>
+          </div>
+          <span class="event-mark">Privado</span>
+        </article>
+      </div>
+    </section>
+  </main>
+</ion-content>

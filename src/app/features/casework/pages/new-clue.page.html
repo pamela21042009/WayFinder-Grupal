@@ -1,0 +1,100 @@
+<ion-content class="casework-content" [fullscreen]="true">
+  <main class="casework-page">
+    <app-casework-page-header [view]="'new-clue'" [state]="this"></app-casework-page-header>
+    <section class="content-section form-screen">
+      <div class="clue-create-screen">
+        <div class="clue-create-heading">
+          <span class="eyebrow">ANÁLISIS DEL EXPEDIENTE · {{ caseId }}</span>
+          <h1>Agregar pista</h1>
+          <p>Registra un dato que el equipo autorizado pueda revisar y contrastar con la información del caso.</p>
+        </div>
+        @if (entryCase; as clueCase) {
+        <article class="event-case-context clue-case-context">
+          <img [src]="clueCase.photos[0]" [alt]="'Foto de ' + clueCase.personName" />
+          <div>
+            <span class="eyebrow">CASO DEL EXPEDIENTE</span>
+            <h2>{{ clueCase.personName }}</h2>
+            <p>
+              <ion-icon name="calendar-clear-outline" aria-hidden="true"></ion-icon>Desaparecida el {{
+              formatCaseDate(clueCase.disappearanceDate) }}
+            </p>
+          </div>
+          <span class="private-badge"><ion-icon name="lock-closed-outline" aria-hidden="true"></ion-icon> Privado</span>
+        </article>
+        }
+        <form class="clue-create-form panel-card" (ngSubmit)="saveEntry()">
+          <div class="clue-form-intro">
+            <span class="event-form-icon"><ion-icon name="document-text-outline" aria-hidden="true"></ion-icon></span>
+            <div>
+              <span class="eyebrow">NUEVO DATO</span>
+              <h2>Documenta la información</h2>
+              <p>Describe lo que se recibió u observó sin presentarlo como un hecho verificado.</p>
+            </div>
+          </div>
+          <label class="event-field"
+            >Título de la pista <span>*</span
+            ><input
+              name="clueTitle"
+              [(ngModel)]="clueTitle"
+              required
+              placeholder="Ej. Información recibida por el equipo"
+          /></label>
+          <div class="clue-form-row">
+            <label class="event-field"
+              >Tipo de información<select name="clueType" [(ngModel)]="clueType">
+                <option>Observación</option>
+                <option>Documento</option>
+                <option>Otro dato</option>
+              </select></label
+            >
+            <label class="event-field"
+              >Fecha aproximada <small>Opcional</small
+              ><app-date-time-picker
+                [(value)]="clueDate"
+                presentation="date"
+                placeholder="Selecciona una fecha"
+                ariaLabel="Seleccionar fecha aproximada de la pista"
+                title="Fecha aproximada"
+            /></label>
+          </div>
+          <label class="event-field"
+            >Descripción <span>*</span
+            ><textarea
+              name="clueDescription"
+              [(ngModel)]="clueDescription"
+              required
+              rows="5"
+              placeholder="Describe el dato y su contexto. Indica qué detalles requieren confirmación."
+            ></textarea>
+          </label>
+          <label class="clue-private-consent"
+            ><input type="checkbox" required /><span
+              >Confirmo que esta nota se manejará dentro del expediente privado. <b>*</b></span
+            ></label
+          >
+          <aside class="event-privacy event-privacy-card">
+            <ion-icon name="lock-closed-outline" aria-hidden="true"></ion-icon>
+            <div>
+              <strong>Solo para el equipo autorizado</strong
+              ><span
+                >La pista no se publica en el feed. Mantén privados los datos de contacto y la ubicación exacta de quien
+                informa.</span
+              >
+            </div>
+          </aside>
+          <div class="event-create-actions">
+            <a class="secondary-button" [routerLink]="clueBackLink" [queryParams]="clueBackQueryParams">Cancelar</a
+            ><button class="primary-button" type="submit">
+              <ion-icon name="document-text-outline" aria-hidden="true"></ion-icon>Guardar pista
+            </button>
+          </div>
+          @if (actionSaved) {
+          <p class="inline-success" role="status">
+            La pista está lista, pero requiere conexión con el servicio de datos para guardarse.
+          </p>
+          }
+        </form>
+      </div>
+    </section>
+  </main>
+</ion-content>

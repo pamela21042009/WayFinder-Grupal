@@ -14,34 +14,20 @@
 
     @if (caseDetail; as item) {
       <form class="update-form" (ngSubmit)="publish()" novalidate>
-        <button class="selected-case" type="button" (click)="showCasePicker = !showCasePicker" [attr.aria-expanded]="showCasePicker">
+        @if (draftSaved) { <p class="draft-status" role="status">Borrador guardado en este navegador para este caso.</p> }
+        <article class="selected-case" aria-label="Caso seleccionado para la actualización">
           <img [src]="item.photos[0]" [alt]="'Imagen pública del caso de ' + item.personName" />
           <span class="selected-case-copy">
             <span class="case-title">{{ item.personName }}</span>
             <span class="case-status">{{ item.status }}</span>
             <span class="case-fact"><ion-icon name="calendar-outline" aria-hidden="true"></ion-icon>{{ item.reported }}</span>
             <span class="case-fact"><ion-icon name="location-outline" aria-hidden="true"></ion-icon>{{ item.city }}</span>
-            <span class="sample-label">Caso de muestra</span>
           </span>
-          <ion-icon class="case-picker-icon" name="chevron-down-outline" aria-hidden="true"></ion-icon>
-        </button>
-
-        @if (showCasePicker) {
-          <section class="case-picker" aria-label="Elegir caso">
-            <h2>Selecciona un caso</h2>
-            @for (availableCase of cases; track availableCase.id) {
-              <button class="case-option" type="button" [class.active]="availableCase.id === item.id" (click)="selectCase(availableCase.id)">
-                <img [src]="availableCase.photos[0]" [alt]="''" />
-                <span><strong>{{ availableCase.personName }}</strong><small>{{ availableCase.city }} · {{ availableCase.status }}</small></span>
-                @if (availableCase.id === item.id) { <ion-icon name="checkmark-circle-outline" aria-label="Seleccionado"></ion-icon> }
-              </button>
-            }
-          </section>
-        }
+        </article>
 
         <section class="form-section message-section" aria-labelledby="message-heading">
           <label id="message-heading" class="section-label" for="update-message"><ion-icon name="chatbubble-ellipses-outline" aria-hidden="true"></ion-icon>¿Qué actualización deseas publicar?</label>
-          <textarea id="update-message" name="description" [(ngModel)]="description" maxlength="500" rows="5" placeholder="Escribe aquí la nueva información..." aria-describedby="update-guidance update-counter"></textarea>
+          <textarea id="update-message" name="description" [(ngModel)]="description" (ngModelChange)="markDraftEdited()" maxlength="500" rows="5" placeholder="Escribe aquí la nueva información..." aria-describedby="update-guidance update-counter"></textarea>
           <div class="field-meta"><span id="update-guidance">Comparte solo información autorizada, pública y útil para el caso.</span><span id="update-counter" [class.counter-warning]="description.length > 450">{{ description.length }} / 500</span></div>
           @if (description.trim().length > 0 && description.trim().length < 10) { <p class="field-error" role="status">Añade un poco más de contexto (mínimo 10 caracteres).</p> }
         </section>
@@ -72,17 +58,17 @@
 
         <label class="notify-control">
           <span class="toggle-copy"><ion-icon name="notifications-outline" aria-hidden="true"></ion-icon><span><strong>Avisar a quienes siguen el caso</strong><small>Quienes activaron los avisos podrán recibir esta novedad.</small></span></span>
-          <input type="checkbox" name="notifyFollowers" [(ngModel)]="notifyFollowers" />
+          <input type="checkbox" name="notifyFollowers" [(ngModel)]="notifyFollowers" (ngModelChange)="markDraftEdited()" />
         </label>
 
         <aside class="public-safety-note"><ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon><div><strong>Información para compartir</strong><p>Evita incluir teléfonos, direcciones exactas, pistas privadas o datos que puedan poner a alguien en riesgo. Las aportaciones confidenciales se envían por el canal privado del caso.</p></div></aside>
         <aside class="role-note"><ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon><p>El Responsable del caso puede publicar la actualización. Un Editor puede preparar un borrador para su revisión.</p></aside>
 
-        <label class="sharing-confirmation"><input type="checkbox" name="sharingConfirmed" [(ngModel)]="sharingConfirmed" /><span>Confirmo que tengo autorización para compartir esta información públicamente.</span></label>
+        <label class="sharing-confirmation"><input type="checkbox" name="sharingConfirmed" [(ngModel)]="sharingConfirmed" (ngModelChange)="markDraftEdited()" /><span>Confirmo que tengo autorización para compartir esta información públicamente.</span></label>
 
         <div class="form-actions">
           <button class="primary-action" type="submit" [disabled]="description.trim().length < 10 || !sharingConfirmed || submitting"><ion-icon name="send-outline" aria-hidden="true"></ion-icon>{{ submitting ? 'Preparando…' : 'Publicar actualización' }}</button>
-          <button class="secondary-action" type="button" [disabled]="!description.trim()" (click)="saveDraft()">Guardar borrador</button>
+          <button class="secondary-action" type="button" [disabled]="!description.trim() && !attachments.length" (click)="saveDraft()">Guardar borrador</button>
         </div>
       </form>
     } @else {

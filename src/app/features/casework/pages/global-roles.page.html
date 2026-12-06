@@ -1,0 +1,84 @@
+<ion-content class="casework-content" [fullscreen]="true">
+  <main class="casework-page">
+    <app-casework-page-header [view]="'global-roles'" [state]="this"></app-casework-page-header>
+    <section class="content-section moderation-screen">
+      <div class="moderation-title">
+        <div>
+          <span class="eyebrow">ADMINISTRACIÓN · VISTA DE DATOS DE EJEMPLO</span>
+          <h1>Roles globales</h1>
+          <p>Gestión de acceso para las funciones de moderación y administración.</p>
+        </div>
+        <span class="restricted-badge"
+          ><ion-icon name="lock-closed-outline"></ion-icon> Solo administradores autorizados</span
+        >
+      </div>
+      <div class="analysis-banner">
+        <ion-icon name="information-circle-outline"></ion-icon>
+        <p>
+          Esta pantalla no valida roles ni cambia permisos. En producción, el servidor debe comprobar la sesión y
+          registrar cada cambio.
+        </p>
+      </div>
+      <div class="role-summary">
+        <article><span>Administradores</span><strong>01</strong></article>
+        <article><span>Moderadores</span><strong>02</strong></article>
+        <article><span>Usuarios</span><strong>128</strong></article>
+      </div>
+      <div class="panel-card global-roles-panel">
+        <div class="inbox-heading">
+          <div>
+            <span class="eyebrow">CUENTAS DE MUESTRA</span>
+            <h2>Personas y roles actuales</h2>
+          </div>
+          <label class="role-filter"
+            >Filtrar rol<select aria-label="Filtrar usuarios por rol" [value]="roleFilter" (change)="roleFilter = $any($event.target).value">
+              <option>Todos los roles</option>
+              <option>Administrador</option>
+              <option>Moderador</option>
+              <option>Usuario</option>
+            </select></label
+          >
+        </div>
+        @for (account of filteredGlobalRoleAccounts; track account.id) {
+          <div class="global-role-row">
+            <span class="member-avatar" [class.owner-avatar]="account.role === 'Administrador'" [class.editor-avatar]="account.role === 'Moderador'">{{ account.initials }}</span>
+            <span class="global-role-person">
+              <strong>{{ account.name }}</strong><small>{{ account.email }} · Cuenta ficticia</small>
+            </span>
+            <span class="global-role-badge" [class.admin-badge]="account.role === 'Administrador'" [class.moderator-badge]="account.role === 'Moderador'" [class.user-badge]="account.role === 'Usuario'">{{ account.role }}</span>
+            <button type="button" class="role-action" (click)="openGlobalRoleEditor(account)">Cambiar rol</button>
+          </div>
+        } @empty {
+          <p class="global-roles-empty">No hay cuentas con ese rol.</p>
+        }
+        @if (globalRoleChangeSaved) {
+          <p class="global-role-change-success" role="status">El rol se actualizó en esta vista de muestra.</p>
+        }
+        @if (roleEditorAccount; as account) {
+          <div class="global-role-dialog-backdrop" (click)="closeGlobalRoleEditor()">
+            <section class="global-role-dialog" role="dialog" aria-modal="true" aria-labelledby="role-dialog-title" (click)="$event.stopPropagation()">
+              <span class="eyebrow">CAMBIO DE PERMISOS</span>
+              <h3 id="role-dialog-title">Cambiar rol</h3>
+              <p>{{ account.name }} <small>{{ account.email }}</small></p>
+              <label class="global-role-select-label" for="global-role-choice">Nuevo rol</label>
+              <select id="global-role-choice" [value]="draftGlobalRole" (change)="draftGlobalRole = $any($event.target).value">
+                <option value="Administrador">Administrador</option>
+                <option value="Moderador">Moderador</option>
+                <option value="Usuario">Usuario</option>
+              </select>
+              <p class="global-role-demo-note">Vista de muestra: el cambio solo se refleja en esta sesión. El servidor deberá verificar tu permiso y guardar la asignación.</p>
+              <div class="global-role-dialog-actions">
+                <button type="button" class="global-role-cancel" (click)="closeGlobalRoleEditor()">Cancelar</button>
+                <button type="button" class="global-role-save" (click)="saveGlobalRole()">Guardar cambio</button>
+              </div>
+            </section>
+          </div>
+        }
+        <p class="history-footnote">
+          Los roles globales no se asignan desde el registro. Los roles de Responsable y Editor se administran por
+          expediente y son independientes de estos permisos.
+        </p>
+      </div>
+    </section>
+  </main>
+</ion-content>

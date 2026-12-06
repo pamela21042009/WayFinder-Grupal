@@ -32,7 +32,7 @@
   pointer-events: none;
 }
 
-.hero-share {
+.hero-options-trigger {
   position: absolute;
   z-index: 1;
   top: calc(env(safe-area-inset-top) + 14px);
@@ -49,7 +49,12 @@
   font-size: 23px;
 }
 
-.hero-share { right: 18px; }
+.hero-options-trigger { right: 18px; font-size: 21px; }
+.case-options-backdrop { position: fixed; z-index: 20; inset: 0; border: 0; background: transparent; }
+.case-options-menu { position: fixed; z-index: 21; top: calc(env(safe-area-inset-top) + 68px); right: max(14px, calc((100vw - 900px) / 2 + 14px)); width: min(280px, calc(100vw - 28px)); padding: 7px; border: 1px solid #dfe9e0; border-radius: 16px; background: #fff; box-shadow: 0 12px 34px rgb(17 42 26 / 20%); }
+.case-options-menu button { display: flex; width: 100%; min-height: 46px; align-items: center; gap: 11px; padding: 10px 12px; border: 0; border-radius: 11px; background: transparent; color: #234735; cursor: pointer; font: 600 12px var(--ion-font-family, 'Poppins', sans-serif); text-align: left; }
+.case-options-menu button:focus-visible { outline: 3px solid rgb(47 112 71 / 24%); outline-offset: 1px; }
+.case-options-menu ion-icon { flex: 0 0 auto; color: #2f7047; font-size: 19px; }
 
 .case-status-badge {
   display: inline-flex;

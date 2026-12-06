@@ -1,0 +1,59 @@
+<ion-content class="casework-content" [fullscreen]="true">
+  <main class="casework-page">
+    <app-casework-page-header [view]="'support-request-detail'" [state]="this"></app-casework-page-header>
+    <section class="content-section moderation-screen">
+      @if (selectedSupportRequest; as request) {
+      <div class="moderation-title">
+        <div>
+          <span class="eyebrow">SOLICITUD DE SOPORTE · {{ request.id }}</span>
+          <h1>{{ request.subject }}</h1>
+          <p>{{ supportTopicLabel(request.topic) }} · Recibida {{ formatSupportDate(request.createdAt) }}</p>
+        </div>
+        <span class="review-flag">{{ request.status }}</span>
+      </div>
+      <div class="analysis-banner">
+        <ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon>
+        <p>
+          Revisa solo los datos necesarios para atender la consulta. No compartas la información de contacto fuera del
+          equipo autorizado.
+        </p>
+      </div>
+      <article class="panel-card support-request-detail-card">
+        <span class="eyebrow">MENSAJE RECIBIDO</span>
+        <p>{{ request.message }}</p>
+        @if (request.contactEmail) {
+        <div class="support-request-contact">
+          <ion-icon name="mail-outline" aria-hidden="true"></ion-icon
+          ><span><small>Correo para responder</small><strong>{{ request.contactEmail }}</strong></span>
+        </div>
+        } @else {
+        <p class="support-no-contact">La persona no dejó un correo de contacto.</p>
+        }
+      </article>
+      @if (request.topic === 'restriction-review' && request.status !== 'Atendida') {
+      <section class="panel-card moderation-decision">
+        <span class="eyebrow">REVISIÓN DE RESTRICCIÓN</span>
+        <h2>Resolver solicitud</h2>
+        <p>
+          Evalúa la solicitud y registra si corresponde levantar o mantener la medida. La decisión de muestra afecta
+          solo el estado local.
+        </p>
+        <div class="support-form-actions">
+          <button class="secondary-button" type="button" (click)="resolveRestrictionReview(false)">
+            Mantener restricción</button
+          ><button class="primary-button" type="button" (click)="resolveRestrictionReview(true)">
+            Levantar restricción
+          </button>
+        </div>
+      </section>
+      } } @else {
+      <div class="managed-cases-empty">
+        <span><ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon></span
+        ><strong>La solicitud no está disponible</strong>
+        <p>Puede que haya sido eliminada de este navegador.</p>
+        <a routerLink="/moderation">Volver a moderación</a>
+      </div>
+      }
+    </section>
+  </main>
+</ion-content>

@@ -1,0 +1,23 @@
+<ion-content class="casework-content" [fullscreen]="true">
+  <main class="casework-page">
+    <app-casework-page-header [view]="'report-sent'" [state]="this"></app-casework-page-header>
+    <section class="success-card">
+      <div class="success-icon"><ion-icon name="checkmark-circle"></ion-icon></div>
+      <span class="eyebrow">DATOS DE EJEMPLO</span>
+      <h1>Así se verá la confirmación</h1>
+      <p>
+        En la versión conectada, aquí se confirmará que el equipo recibió el aporte y se mostrará su número de
+        referencia.
+      </p>
+      <div class="reference-box">
+        <span>REFERENCIA DE EJEMPLO</span><strong>REP-EJEMPLO-01</strong
+        ><small>Este código es ficticio y no corresponde a un reporte real.</small>
+      </div>
+      <div class="success-actions">
+        <a class="primary-button" [routerLink]="['/cases', reportCase?.id ?? 'case-001']"
+          ><ion-icon name="eye-outline"></ion-icon> Volver al caso público</a
+        ><a class="secondary-button" routerLink="/home">Volver al inicio</a>
+      </div>
+    </section>
+  </main>
+</ion-content>

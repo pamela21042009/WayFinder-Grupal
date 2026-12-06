@@ -7,8 +7,6 @@ import { addIcons } from 'ionicons';
 import {
   calendarOutline,
   chatbubbleEllipsesOutline,
-  checkmarkCircleOutline,
-  chevronDownOutline,
   cloudUploadOutline,
   imageOutline,
   informationCircleOutline,
@@ -22,6 +20,7 @@ import {
 import { publicCaseDetails, type PublicCaseDetail } from '../../case-detail/data/case-detail.mock';
 import { BackButtonComponent } from '../../../shared/components/back-button/back-button.component';
 import { BrandMarkComponent } from '../../../shared/components/brand-mark/brand-mark.component';
+import { CaseUpdateDraftsService } from '../../../core/services/case-update-drafts.service';
 
 interface UpdateAttachment {
   file: File;
@@ -32,8 +31,6 @@ interface UpdateAttachment {
 addIcons({
   calendarOutline,
   chatbubbleEllipsesOutline,
-  checkmarkCircleOutline,
-  chevronDownOutline,
   cloudUploadOutline,
   imageOutline,
   informationCircleOutline,
@@ -54,6 +51,9 @@ export class CaseUpdatePage implements OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly location = inject(Location);
   private readonly router = inject(Router);
+  private readonly drafts = inject(CaseUpdateDraftsService);
+  private draftReady: Promise<void> = Promise.resolve();
+  private formEdited = false;
   readonly cases = publicCaseDetails;
   caseDetail: PublicCaseDetail | undefined;
   description = '';
@@ -62,25 +62,20 @@ export class CaseUpdatePage implements OnDestroy {
   attachments: UpdateAttachment[] = [];
   readonly maxAttachments = 5;
   attachmentError = '';
-  showCasePicker = false;
   toastOpen = false;
   toastMessage = '';
   submitting = false;
+  draftSaved = false;
 
   constructor() {
-    this.selectCase(this.route.snapshot.paramMap.get('id') ?? '');
+    this.caseDetail = this.cases.find((item) => item.id === (this.route.snapshot.paramMap.get('id') ?? ''));
+    if (this.caseDetail) {
+      this.draftReady = this.restoreDraft(this.caseDetail.id);
+    }
   }
 
   ngOnDestroy(): void {
     this.attachments.forEach(({ previewUrl }) => URL.revokeObjectURL(previewUrl));
-  }
-
-  selectCase(caseId: string): void {
-    this.caseDetail = this.cases.find((item) => item.id === caseId);
-    this.showCasePicker = false;
-    if (this.caseDetail && this.route.snapshot.paramMap.get('id') !== caseId) {
-      void this.router.navigate(['/cases', caseId, 'updates', 'new'], { replaceUrl: true });
-    }
   }
 
   goBack(): void {
@@ -122,6 +117,7 @@ export class CaseUpdatePage implements OnDestroy {
       if (!duplicate) additions.push({ file, previewUrl: URL.createObjectURL(file), kind: isImage ? 'image' : 'video' });
     }
     this.attachments = [...this.attachments, ...additions];
+    if (additions.length) this.markDraftEdited();
     if (files.length > slots) this.attachmentError = `Se añadieron archivos hasta completar el límite de ${this.maxAttachments}.`;
   }
 
@@ -130,18 +126,61 @@ export class CaseUpdatePage implements OnDestroy {
     if (removed) URL.revokeObjectURL(removed.previewUrl);
     this.attachments = [...this.attachments];
     this.attachmentError = '';
+    this.markDraftEdited();
   }
 
   formatSize(bytes: number): string {
     return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   }
 
-  saveDraft(): void {
-    if (!this.description.trim()) {
-      this.showToast('Escribe una actualización antes de guardar el borrador.');
+  async saveDraft(): Promise<void> {
+    if (!this.caseDetail || (!this.description.trim() && !this.attachments.length)) {
       return;
     }
-    this.showToast('El borrador sigue en pantalla, pero todavía no se ha guardado.');
+    try {
+      await this.draftReady;
+      await this.drafts.save({
+        caseId: this.caseDetail.id,
+        description: this.description,
+        notifyFollowers: this.notifyFollowers,
+        sharingConfirmed: this.sharingConfirmed,
+        updatedAt: Date.now(),
+        attachments: this.attachments.map(({ file }) => ({
+          name: file.name,
+          type: file.type,
+          lastModified: file.lastModified,
+          blob: file,
+        })),
+      });
+      this.draftSaved = true;
+      this.showToast('Borrador guardado en este navegador para este caso.');
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : 'Inténtalo de nuevo.';
+      this.showToast(`No se pudo guardar el borrador. ${reason}`);
+    }
+  }
+
+  markDraftEdited(): void {
+    this.formEdited = true;
+    this.draftSaved = false;
+  }
+
+  private async restoreDraft(caseId: string): Promise<void> {
+    try {
+      const draft = await this.drafts.load(caseId);
+      if (!draft || this.formEdited) return;
+      this.description = draft.description;
+      this.notifyFollowers = draft.notifyFollowers;
+      this.sharingConfirmed = draft.sharingConfirmed;
+      this.attachments = draft.attachments.map(({ name, type, lastModified, blob }) => {
+        const file = new File([blob], name, { type, lastModified });
+        return { file, previewUrl: URL.createObjectURL(file), kind: type.startsWith('video/') ? 'video' : 'image' };
+      });
+      this.draftSaved = true;
+      if (draft.description || draft.attachments.length) this.showToast('Se recuperó el borrador guardado para este caso.');
+    } catch {
+      // La pantalla sigue disponible aunque el almacenamiento local no responda.
+    }
   }
 
   publish(): void {

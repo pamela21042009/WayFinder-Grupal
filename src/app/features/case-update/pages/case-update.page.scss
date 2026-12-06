@@ -27,7 +27,7 @@
 .update-intro p { max-width: 420px; margin: 0 auto; color: #315247; font-size: clamp(15px, 4vw, 19px); line-height: 1.45; }
 
 .update-form { display: grid; gap: 22px; }
-.selected-case { display: grid; width: 100%; min-height: 138px; grid-template-columns: 104px minmax(0, 1fr) 22px; align-items: center; gap: 15px; padding: 12px; border: 1px solid #e7eee8; border-radius: 23px; background: var(--update-surface); box-shadow: 0 8px 22px rgb(24 63 39 / 8%); color: inherit; text-align: left; cursor: pointer; }
+.selected-case { display: grid; width: 100%; min-height: 138px; grid-template-columns: 104px minmax(0, 1fr); align-items: center; gap: 15px; padding: 12px; border: 1px solid #e7eee8; border-radius: 23px; background: var(--update-surface); box-shadow: 0 8px 22px rgb(24 63 39 / 8%); color: inherit; text-align: left; }
 .selected-case > img { width: 104px; height: 112px; border-radius: 16px; object-fit: cover; object-position: center 30%; }
 .selected-case-copy { display: grid; min-width: 0; gap: 5px; }
 .case-title { overflow: hidden; color: #1b2732; font-size: 18px; font-weight: 750; text-overflow: ellipsis; white-space: nowrap; }
@@ -35,19 +35,9 @@
 .case-fact { display: inline-flex; align-items: center; gap: 7px; color: #38463c; font-size: 12px; }
 .case-fact ion-icon { color: var(--update-green); font-size: 16px; }
 .sample-label { color: #748078; font-size: 10px; }
-.case-picker-icon { color: var(--update-green); font-size: 20px; }
-.case-picker { display: grid; gap: 8px; margin-top: -13px; padding: 14px; border: 1px solid var(--update-border); border-radius: 18px; background: #fbfdfb; }
-.case-picker h2 { margin: 0 0 3px; color: var(--update-deep); font-size: 14px; }
-.case-option { display: flex; min-width: 0; align-items: center; gap: 10px; padding: 8px; border: 1px solid transparent; border-radius: 13px; background: #fff; color: var(--update-ink); text-align: left; cursor: pointer; }
-.case-option.active { border-color: #a6cfad; background: #eef7ef; }
-.case-option img { width: 44px; height: 44px; border-radius: 11px; object-fit: cover; }
-.case-option span { display: grid; gap: 3px; min-width: 0; }
-.case-option strong,.case-option small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.case-option strong { font-size: 12px; }
-.case-option small { color: var(--update-muted); font-size: 10px; }
-.case-option ion-icon { margin-left: auto; color: var(--update-green); font-size: 20px; }
 
 .form-section { display: grid; gap: 9px; }
+.draft-status { margin: 0; padding: 10px 13px; border: 1px solid #cfe7d3; border-radius: 12px; background: #edf7ee; color: #286b40; font-size: 12px; font-weight: 600; }
 .section-label { display: flex; align-items: center; gap: 10px; margin: 0; color: #174c3a; font-size: 17px; font-weight: 730; line-height: 1.35; }
 .section-label > ion-icon { flex: 0 0 auto; color: var(--update-green); font-size: 23px; }
 .section-label span { color: #68766c; font-size: 13px; font-weight: 500; }
@@ -107,7 +97,7 @@ textarea:focus { border-color: #46865d; box-shadow: 0 0 0 3px rgb(55 125 76 / 13
 
 @media (min-width: 620px) {
   .case-update-page { margin: 22px auto; min-height: calc(100% - 44px); padding: 24px 40px 42px; border: 1px solid #e1eae2; border-radius: 28px; box-shadow: 0 16px 48px rgb(30 62 39 / 9%); }
-  .selected-case { grid-template-columns: 140px minmax(0, 1fr) 24px; padding: 14px; }
+  .selected-case { grid-template-columns: 140px minmax(0, 1fr); padding: 14px; }
   .selected-case > img { width: 140px; height: 145px; }
   .case-title { font-size: 21px; }
   .form-actions { grid-template-columns: minmax(0, 1.5fr) minmax(170px, .7fr); }

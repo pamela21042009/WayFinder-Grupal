@@ -1,0 +1,98 @@
+<ion-content class="casework-content" [fullscreen]="true">
+  <main class="casework-page">
+    <app-casework-page-header [view]="'data-boundaries'" [state]="this"></app-casework-page-header>
+
+    <section class="data-privacy-screen" aria-labelledby="privacy-title">
+      <header class="data-privacy-heading">
+        <div>
+          <span class="eyebrow">PRIVACIDAD DEL EXPEDIENTE · {{ caseId }}</span>
+          <h1 id="privacy-title">Datos sensibles y acceso</h1>
+          <p>Consulta qué información puede ver cada rol dentro de este expediente.</p>
+        </div>
+        <span class="privacy-heading-icon" aria-hidden="true">
+          <ion-icon name="shield-checkmark-outline"></ion-icon>
+        </span>
+      </header>
+
+      <aside class="data-privacy-notice" aria-label="Aviso de privacidad">
+        <span aria-hidden="true"><ion-icon name="information-circle-outline"></ion-icon></span>
+        <p>
+          Esta tabla explica el alcance esperado de cada rol. El acceso real debe protegerse con permisos del servidor y
+          del almacenamiento; ocultar información en la interfaz no es suficiente.
+        </p>
+      </aside>
+
+      <article class="panel-card data-boundary-card">
+        <div class="inbox-heading">
+          <div>
+            <span class="eyebrow">CLASIFICACIÓN DE INFORMACIÓN</span>
+            <h2>Acceso según el tipo de dato</h2>
+          </div>
+          <span class="restricted-badge"
+            ><ion-icon name="lock-closed-outline" aria-hidden="true"></ion-icon> Acceso limitado</span
+          >
+        </div>
+
+        <div class="boundary-table-wrap">
+          <table class="boundary-table" aria-label="Clasificación de datos y acceso de cada rol autorizado">
+            <thead>
+              <tr>
+                <th scope="col">Información</th>
+                <th scope="col">Clasificación</th>
+                <th scope="col">Responsable</th>
+                <th scope="col">Editor</th>
+                <th scope="col">Moderación</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td data-label="Información">
+                  <strong>Publicación visible</strong><small>Campos aprobados para difusión</small>
+                </td>
+                <td data-label="Clasificación"><span class="data-tag public-tag">Pública</span></td>
+                <td data-label="Responsable">Campos públicos</td>
+                <td data-label="Editor">Campos públicos</td>
+                <td data-label="Moderación">Solo por denuncia</td>
+              </tr>
+              <tr>
+                <td data-label="Información">
+                  <strong>Detalle del reporte</strong><small>Descripción y clasificación</small>
+                </td>
+                <td data-label="Clasificación"><span class="data-tag private-tag">Privada</span></td>
+                <td data-label="Responsable">Acceso del caso</td>
+                <td data-label="Editor">Acceso del caso</td>
+                <td data-label="Moderación">Solo tarea asignada</td>
+              </tr>
+              <tr>
+                <td data-label="Información">
+                  <strong>Contacto del informante</strong><small>Correo y teléfono</small>
+                </td>
+                <td data-label="Clasificación"><span class="data-tag sensitive-tag">Sensible</span></td>
+                <td data-label="Responsable">Solo responsable</td>
+                <td data-label="Editor"><span class="no-access">Sin acceso</span></td>
+                <td data-label="Moderación">Excepcional y auditado</td>
+              </tr>
+              <tr>
+                <td data-label="Información">
+                  <strong>Ubicación precisa</strong><small>Dirección o coordenadas</small>
+                </td>
+                <td data-label="Clasificación"><span class="data-tag sensitive-tag">Sensible</span></td>
+                <td data-label="Responsable">Según autorización</td>
+                <td data-label="Editor">Oculta por defecto</td>
+                <td data-label="Moderación">Solo tarea asignada</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="boundary-footer">
+          <ion-icon name="lock-closed-outline" aria-hidden="true"></ion-icon>
+          <p>
+            El contacto de quien reporta y la ubicación exacta no deben aparecer en enlaces, el feed, comentarios ni
+            notificaciones públicas.
+          </p>
+        </div>
+      </article>
+    </section>
+  </main>
+</ion-content>

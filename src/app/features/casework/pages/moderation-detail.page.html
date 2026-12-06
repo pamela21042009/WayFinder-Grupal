@@ -1,0 +1,168 @@
+<ion-content class="casework-content" [fullscreen]="true">
+  <main class="casework-page">
+    <app-casework-page-header [view]="'moderation-detail'" [state]="this"></app-casework-page-header>
+
+    <section class="content-section moderation-screen moderation-detail-screen">
+      <div class="moderation-title moderation-detail-title">
+        <div>
+          <span class="eyebrow"
+            >{{ selectedComplaint ? 'DENUNCIA RECIBIDA · ' + complaintId : 'DENUNCIA DE DATOS DE EJEMPLO · ' +
+            complaintId }}</span
+          >
+          <h1>Revisión de contenido</h1>
+          <p>Revisa el contexto y registra una decisión justificada.</p>
+        </div>
+        <span class="review-flag">{{ selectedComplaint?.status ?? 'Pendiente' }}</span>
+      </div>
+
+      <div class="moderation-detail-grid">
+        <article class="panel-card complaint-content">
+          @if (selectedComplaint; as complaint) {
+          <span class="eyebrow">CONTENIDO SEÑALADO</span>
+          <h2>{{ complaint.targetType === 'profile' ? 'Perfil público denunciado' : 'Contenido denunciado' }}</h2>
+          <p>
+            {{ complaint.targetName }} <span class="complaint-target-username">@{{ complaint.targetUsername }}</span>
+          </p>
+          <div class="complaint-reason-box">
+            <span>MOTIVO INDICADO</span><strong>{{ complaint.reason }}</strong
+            ><small>El reporte contiene una alegación pendiente de revisión; no confirma una infracción.</small>
+          </div>
+          <div class="complaint-submitted-details">
+            <span class="eyebrow">DESCRIPCIÓN ENVIADA</span>
+            <p>{{ complaint.details }}</p>
+          </div>
+          @if (complaint.contactEmail) {
+          <div class="complaint-contact-detail">
+            <ion-icon name="mail-outline" aria-hidden="true"></ion-icon
+            ><span><small>Correo para dar seguimiento</small><strong>{{ complaint.contactEmail }}</strong></span>
+          </div>
+          } @if (complaint.decision) {
+          <div class="complaint-previous-decision">
+            <strong>Decisión anterior: {{ complaint.decision }}</strong>
+            <p>{{ complaint.moderatorNote }}</p>
+          </div>
+          } } @else {
+          <span class="eyebrow">CONTENIDO DE EJEMPLO · {{ complaintId }}</span>
+          <h2>Publicación de caso · WF-PUB-EJEMPLO-01</h2>
+          <p>
+            Texto ilustrativo para mostrar la revisión de privacidad. No corresponde a una persona ni a un caso real.
+          </p>
+          <div class="complaint-reason-box">
+            <span>MOTIVO INDICADO</span><strong>Posible exposición de datos personales</strong
+            ><small>La denuncia no confirma que exista una infracción.</small>
+          </div>
+          }
+          <div class="moderator-context">
+            <strong>Contexto de revisión</strong>
+            <p>
+              Comprueba solo la información necesaria y evita copiar datos privados en comentarios o comunicaciones
+              públicas.
+            </p>
+          </div>
+        </article>
+
+        <form class="panel-card moderation-decision" (ngSubmit)="saveModeration()">
+          <span class="eyebrow">DECISIÓN DE REVISIÓN</span>
+          <h2>Registrar evaluación</h2>
+          <label
+            >Resultado <span>*</span
+            ><select name="moderationDecision" [(ngModel)]="moderationDecision" required>
+              <option value="" disabled>Selecciona una acción</option>
+              <option>Solicitar más contexto</option>
+              <option>Aplicar medida de protección</option>
+              @if (!selectedComplaint) {
+              <option>Aplicar restricción temporal</option>
+              }
+              <option>No se identifica infracción en esta revisión</option>
+            </select></label
+          >
+          @if (!selectedComplaint && moderationDecision === 'Aplicar restricción temporal') {
+          <section class="restriction-decision-fields" aria-label="Parámetros de la restricción temporal">
+            <label
+              >Fecha de finalización <span>*</span
+              ><app-date-time-picker
+                [(value)]="restrictionEndDate"
+                presentation="date"
+                [min]="defaultRestrictionEndDate()"
+                ariaLabel="Seleccionar fecha de finalización"
+                title="Fecha de finalización"
+            /></label>
+            <fieldset>
+              <legend>Funciones que quedarán limitadas <span>*</span></legend>
+              <label
+                ><input
+                  type="checkbox"
+                  [checked]="selectedRestrictionActions.includes('search')"
+                  (change)="toggleRestrictionAction('search', $event)"
+                />
+                Buscar personas y casos</label
+              >
+              <label
+                ><input
+                  type="checkbox"
+                  [checked]="selectedRestrictionActions.includes('publish-case')"
+                  (change)="toggleRestrictionAction('publish-case', $event)"
+                />
+                Registrar o editar casos</label
+              >
+              <label
+                ><input
+                  type="checkbox"
+                  [checked]="selectedRestrictionActions.includes('publish-update')"
+                  (change)="toggleRestrictionAction('publish-update', $event)"
+                />
+                Publicar actualizaciones</label
+              >
+              <label
+                ><input
+                  type="checkbox"
+                  [checked]="selectedRestrictionActions.includes('comment')"
+                  (change)="toggleRestrictionAction('comment', $event)"
+                />
+                Comentar publicaciones</label
+              >
+              <label
+                ><input
+                  type="checkbox"
+                  [checked]="selectedRestrictionActions.includes('message')"
+                  (change)="toggleRestrictionAction('message', $event)"
+                />
+                Enviar mensajes</label
+              >
+              <label
+                ><input
+                  type="checkbox"
+                  [checked]="selectedRestrictionActions.includes('like')"
+                  (change)="toggleRestrictionAction('like', $event)"
+                />
+                Dar Me gusta</label
+              >
+            </fieldset>
+            @if (restrictionFormError) {
+            <p class="restriction-validation-error" role="alert">{{ restrictionFormError }}</p>
+            }
+          </section>
+          }
+          <label
+            >Nota interna <span>*</span
+            ><textarea
+              name="moderationNote"
+              [(ngModel)]="moderationNote"
+              required
+              rows="5"
+              placeholder="Registra brevemente el motivo de la decisión."
+            ></textarea>
+          </label>
+          <p class="settings-warning">
+            <ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon> Esta decisión de muestra se
+            conserva en el navegador actual. Los controles reales deben validarse en el servidor.
+          </p>
+          <button class="primary-button" type="submit">Guardar decisión</button>
+          @if (moderationSaved) {
+          <p class="inline-success" role="status">La evaluación quedó registrada para esta denuncia.</p>
+          }
+        </form>
+      </div>
+    </section>
+  </main>
+</ion-content>

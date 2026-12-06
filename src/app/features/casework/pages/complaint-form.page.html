@@ -1,0 +1,179 @@
+<ion-content class="casework-content" [fullscreen]="true">
+  <main class="casework-page">
+    <app-casework-page-header [view]="'complaint-form'" [state]="this"></app-casework-page-header>
+
+    <section class="content-section complaint-screen" aria-labelledby="complaint-title">
+      <div class="complaint-intro">
+        <div class="complaint-title">
+          <span class="eyebrow">CENTRO DE PROTECCIÓN</span>
+          <h1 id="complaint-title">{{ complaintProfile ? 'Denunciar perfil' : 'Denunciar contenido' }}</h1>
+          <p>
+            Envía el contenido para que el equipo lo revise de forma confidencial. Una denuncia no determina por sí sola
+            que haya una infracción.
+          </p>
+        </div>
+        <aside class="complaint-privacy">
+          <span><ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon></span>
+          <div>
+            <strong>Tu reporte se revisará con privacidad</strong
+            ><small>Comparte solo el contexto necesario. No incluyas contraseñas ni datos sensibles.</small>
+          </div>
+        </aside>
+      </div>
+
+      @if (complaintProfile; as targetProfile) {
+      <article class="complaint-target">
+        <span class="complaint-target-icon"><ion-icon name="person-outline" aria-hidden="true"></ion-icon></span>
+        <div>
+          <small>PERFIL DENUNCIADO</small><strong>{{ targetProfile.displayName }}</strong
+          ><span>@{{ targetProfile.username }}</span>
+        </div>
+        <span class="complaint-target-badge">Perfil público</span>
+      </article>
+      } @else if (complaintCase; as targetCase) {
+      <article class="complaint-target">
+        <span class="complaint-target-icon"><ion-icon name="document-text-outline" aria-hidden="true"></ion-icon></span>
+        <div>
+          <small>PUBLICACIÓN DENUNCIADA</small><strong>{{ targetCase.personName }}</strong
+          ><span>{{ targetCase.city }} · {{ targetCase.id }}</span>
+        </div>
+        <span class="complaint-target-badge">Caso público</span>
+      </article>
+      } @if (complaintSentId) {
+      <article class="complaint-submitted-card" role="status">
+        <span class="complaint-submitted-icon"
+          ><ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon
+        ></span>
+        <span class="eyebrow">REPORTE ENVIADO</span>
+        <h2>Gracias por ayudarnos a cuidar la comunidad</h2>
+        <p>El reporte quedó en la cola de moderación para su revisión confidencial.</p>
+        <span class="complaint-reference">Referencia {{ complaintSentId }}</span>
+        <a
+          class="primary-button"
+          [routerLink]="complaintProfile ? ['/profile', complaintProfile.username] : complaintCase ? ['/cases', complaintCase.id] : ['/home']"
+          >Volver al contenido</a
+        >
+      </article>
+      } @else {
+      <div class="complaint-layout">
+        <form class="panel-card complaint-form" (ngSubmit)="submitSafetyRequest()">
+          <div class="form-heading">
+            <span class="step-badge">01</span>
+            <div>
+              <h2>Cuéntanos qué te preocupa</h2>
+              <p>Describe el motivo con claridad para facilitar la revisión.</p>
+            </div>
+          </div>
+
+          @if (complaintProfile) {
+          <div class="complaint-selected-type">
+            <ion-icon name="person-outline" aria-hidden="true"></ion-icon>Denuncia de perfil público
+          </div>
+          } @else {
+          <label>
+            <span class="field-label">Tipo de contenido <b>*</b></span>
+            <select name="contentType" [(ngModel)]="complaintContentType" required>
+              <option>Publicación de un caso</option>
+              <option>Comentario</option>
+              <option>Otro contenido</option>
+            </select>
+          </label>
+          }
+
+          <label>
+            <span class="field-label">Motivo de la denuncia <b>*</b></span>
+            <select name="complaintReason" [(ngModel)]="complaintReason" required>
+              <option value="" disabled>Selecciona el motivo</option>
+              @if (complaintProfile) {
+              <option>Suplantación de identidad</option>
+              <option>Acoso o amenazas</option>
+              <option>Información personal expuesta</option>
+              <option>Perfil o actividad engañosa</option>
+              <option>Contenido no autorizado</option>
+              <option>Otro motivo</option>
+              } @else {
+              <option>Información personal expuesta</option>
+              <option>Contenido posiblemente falso o dañino</option>
+              <option>Acoso o amenaza</option>
+              <option>Contenido no autorizado</option>
+              <option>Otro motivo</option>
+              }
+            </select>
+          </label>
+          <label>
+            <span class="field-label">Describe la situación <b>*</b></span>
+            <textarea
+              name="complaintDetails"
+              [(ngModel)]="complaintDetails"
+              required
+              minlength="15"
+              maxlength="1000"
+              rows="5"
+              placeholder="Explica qué debería revisar el equipo y por qué."
+              aria-describedby="complaint-counter"
+            ></textarea>
+            <small id="complaint-counter" class="complaint-counter">{{ complaintDetails.length }} / 1000</small>
+          </label>
+          <label>
+            <span class="field-label">Correo para recibir seguimiento <small>Opcional</small></span>
+            <input
+              name="complaintEmail"
+              [(ngModel)]="complaintEmail"
+              type="email"
+              email
+              placeholder="nombre@correo.com"
+            />
+          </label>
+          @if (complaintFormError) {
+          <p class="complaint-form-error" role="alert">{{ complaintFormError }}</p>
+          }
+          <p class="complaint-form-note">
+            <ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon
+            ><span
+              >El equipo revisará el contexto antes de tomar una medida. Enviar este reporte no elimina el contenido
+              automáticamente.</span
+            >
+          </p>
+          <div class="form-actions">
+            <button class="primary-button" type="submit">
+              <ion-icon name="send-outline" aria-hidden="true"></ion-icon>Enviar para revisión
+            </button>
+          </div>
+        </form>
+
+        <aside class="panel-card complaint-process">
+          <span class="eyebrow">¿QUÉ PASA DESPUÉS?</span>
+          <h2>Un equipo revisará el reporte</h2>
+          <ol>
+            <li>
+              <span>1</span>
+              <div><strong>Recibimos tu reporte</strong><small>Se agrega a la cola privada de moderación.</small></div>
+            </li>
+            <li>
+              <span>2</span>
+              <div>
+                <strong>Revisamos el contexto</strong
+                ><small>La persona moderadora evalúa la información y las normas.</small>
+              </div>
+            </li>
+            <li>
+              <span>3</span>
+              <div>
+                <strong>Tomamos una decisión</strong
+                ><small>Podrían solicitar más contexto o aplicar una medida adecuada.</small>
+              </div>
+            </li>
+          </ol>
+          <div class="panel-card complaint-help">
+            <ion-icon name="help-circle-outline" aria-hidden="true"></ion-icon>
+            <p>
+              <strong>¿Necesitas ayuda con tu cuenta?</strong><br />Usa el Centro de ayuda para enviar una consulta de
+              soporte.
+            </p>
+          </div>
+        </aside>
+      </div>
+      }
+    </section>
+  </main>
+</ion-content>

@@ -1,0 +1,123 @@
+<ion-content class="casework-content" [fullscreen]="true">
+  <main class="casework-page">
+    <app-casework-page-header [view]="'protection-request'" [state]="this"></app-casework-page-header>
+
+    <section class="content-section protection-request-screen" aria-labelledby="protection-title">
+      <header class="protection-intro">
+        <span class="protection-intro-icon"><ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon></span>
+        <div>
+          <span class="eyebrow">PRIVACIDAD Y SEGURIDAD</span>
+          <h1 id="protection-title">Solicitar revisión de privacidad</h1>
+          <p>Cuéntanos qué información o imagen te preocupa. El equipo revisará el contexto antes de tomar una medida.</p>
+        </div>
+      </header>
+
+      @if (protectionTargetInfo; as target) {
+        <article class="protection-target-card" aria-label="Contenido que se revisará">
+          <span class="protection-target-icon"><ion-icon [name]="protectionTargetType === 'profile' ? 'person-outline' : 'document-text-outline'" aria-hidden="true"></ion-icon></span>
+          <div>
+            <small>{{ protectionTargetType === 'profile' ? 'PERFIL SELECCIONADO' : 'CASO SELECCIONADO' }}</small>
+            <strong>{{ target.name }}</strong>
+            <span>{{ target.reference }}</span>
+          </div>
+          <span class="protection-target-private"><ion-icon name="lock-closed-outline" aria-hidden="true"></ion-icon>Confidencial</span>
+        </article>
+      }
+
+      <div class="protection-request-layout">
+        <form class="panel-card safety-form protection-form" (ngSubmit)="submitProtectionRequest()" novalidate>
+          <div class="protection-form-heading">
+            <span class="protection-step">01</span>
+            <div>
+              <h2>Cuéntanos qué necesitas revisar</h2>
+              <p>Incluye solo la información necesaria para localizar el contenido.</p>
+            </div>
+          </div>
+
+          <label class="protection-field">
+            <span>Tipo de solicitud <b>*</b></span>
+            <select name="protectionType" [(ngModel)]="protectionType" (ngModelChange)="actionSaved = false" required>
+              <option value="">Selecciona una opción</option>
+              <option>Información personal expuesta</option>
+              <option>Información sensible de un caso</option>
+              <option>Revisión de una imagen por privacidad</option>
+              <option>Otro problema de privacidad</option>
+            </select>
+          </label>
+
+          <label class="protection-field">
+            <span>Enlace o referencia <small>Opcional</small></span>
+            <input
+              name="contentReference"
+              [(ngModel)]="protectionReference"
+              (ngModelChange)="actionSaved = false"
+              [readonly]="!!protectionTargetInfo"
+              [placeholder]="protectionTargetInfo ? '' : 'Pega el enlace o código del contenido'"
+              autocomplete="url"
+            />
+            @if (protectionTargetInfo) { <small class="protection-field-hint">El contenido seleccionado desde la pantalla anterior queda vinculado automáticamente.</small> }
+          </label>
+
+          <label class="protection-field">
+            <span>Explica qué te preocupa <b>*</b></span>
+            <textarea
+              name="protectionDetails"
+              [(ngModel)]="protectionDetails"
+              (ngModelChange)="actionSaved = false"
+              required
+              minlength="15"
+              maxlength="1000"
+              rows="5"
+              placeholder="Indica dónde aparece la información y qué revisión solicitas. No copies aquí datos sensibles completos."
+              aria-describedby="protection-details-help protection-details-counter"
+            ></textarea>
+            <span class="protection-field-meta">
+              <small id="protection-details-help">Mínimo 15 caracteres. No incluyas contraseñas ni documentos de identidad.</small>
+              <small id="protection-details-counter">{{ protectionDetails.length }} / 1000</small>
+            </span>
+          </label>
+
+          <label class="protection-field">
+            <span>Correo para recibir respuesta <small>Opcional</small></span>
+            <input
+              name="protectionEmail"
+              [(ngModel)]="protectionEmail"
+              (ngModelChange)="actionSaved = false"
+              type="email"
+              autocomplete="email"
+              placeholder="nombre@correo.com"
+            />
+          </label>
+
+          <aside class="protection-review-note">
+            <ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon>
+            <p>Enviar esta solicitud no elimina el contenido automáticamente ni confirma que se hayan incumplido las normas.</p>
+          </aside>
+
+          @if (protectionRequestError) {
+            <p class="protection-form-error" role="alert">{{ protectionRequestError }}</p>
+          }
+          @if (actionSaved) {
+            <p class="protection-form-status" role="status">La solicitud está lista, pero todavía requiere conexión con el servicio de datos para llegar al equipo de revisión.</p>
+          }
+
+          <button class="primary-button protection-submit" type="submit">
+            <ion-icon name="send-outline" aria-hidden="true"></ion-icon>Enviar solicitud para revisión
+          </button>
+          <a class="protection-withdraw-link" routerLink="/protection/withdraw">Quiero solicitar el retiro de mi propia información <ion-icon name="chevron-forward-outline" aria-hidden="true"></ion-icon></a>
+        </form>
+
+        <aside class="protection-process-card">
+          <span class="eyebrow">¿QUÉ PASA DESPUÉS?</span>
+          <h2>Revisión confidencial</h2>
+          <ol>
+            <li><span>1</span><div><strong>Envías la solicitud</strong><small>Indicas qué dato o imagen quieres que revisen.</small></div></li>
+            <li><span>2</span><div><strong>El equipo revisa el contexto</strong><small>Se evalúa la información antes de decidir.</small></div></li>
+            <li><span>3</span><div><strong>Se define el siguiente paso</strong><small>Una medida requiere revisión; no se aplica automáticamente.</small></div></li>
+          </ol>
+          <div class="protection-process-footnote"><ion-icon name="lock-closed-outline" aria-hidden="true"></ion-icon><span>La solicitud se trata de forma privada. Comparte solo los detalles necesarios.</span></div>
+        </aside>
+      </div>
+    </section>
+  </main>
+</ion-content>
