@@ -168,6 +168,11 @@
   box-shadow: 0 0 0 3px rgb(47 112 71 / 12%);
 }
 
+.input-shell.input-shell-invalid {
+  border-color: #d6a7a1;
+  box-shadow: 0 0 0 2px rgb(163 61 52 / 6%);
+}
+
 .input-shell > ion-icon {
   flex: 0 0 auto;
   color: var(--ion-color-primary);
@@ -208,6 +213,13 @@
   font-size: 12px;
 }
 
+.compact-field-error {
+  margin: -3px 2px 0;
+  color: #8f514a;
+  font-size: 10px;
+  line-height: 1.35;
+}
+
 .form-notice,
 .form-success {
   margin: 18px 0;
@@ -231,6 +243,10 @@
   color: var(--app-text-muted);
   font-size: 12px;
   line-height: 1.5;
+}
+
+.consent-error {
+  margin: -9px 0 10px 27px;
 }
 
 .check-row {

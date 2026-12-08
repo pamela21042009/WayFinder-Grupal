@@ -2,10 +2,20 @@
   <main class="auth-layout"><section class="auth-card confirm-card" aria-labelledby="confirm-title">
     <app-brand-mark brandClass="brand" destination="/auth/login" [imageSize]="48"></app-brand-mark>
     <div class="auth-symbol" aria-hidden="true"><ion-icon name="checkmark-circle-outline"></ion-icon></div>
-    <p class="eyebrow">Confirmación de cuenta</p>
-    <h1 id="confirm-title">Confirma tu correo</h1>
-    <p class="intro">El callback visual está preparado. La validación de enlaces se añadirá junto con el nuevo sistema de autenticación.</p>
-    <p class="form-notice pending" role="status">No se está validando ningún enlace en esta versión.</p>
-    <ion-button class="submit-button" expand="block" routerLink="/auth/login">Ir al inicio de sesión</ion-button>
+    @if (status() === 'checking') {
+      <p class="eyebrow">Confirmación de cuenta</p>
+      <h1 id="confirm-title">Verificando tu correo</h1>
+      <p class="intro" role="status">Estamos comprobando el enlace de confirmación.</p>
+    } @else if (status() === 'confirmed') {
+      <p class="eyebrow">Confirmación de cuenta</p>
+      <h1 id="confirm-title">Correo confirmado</h1>
+      <p class="intro">Tu correo fue confirmado. Ahora inicia sesión con tu correo y contraseña.</p>
+      <ion-button class="submit-button" expand="block" (click)="goToLogin()">Ir al inicio de sesión</ion-button>
+    } @else {
+      <p class="eyebrow">Enlace de confirmación</p>
+      <h1 id="confirm-title">No pudimos validar el enlace</h1>
+      <p class="intro">{{ errorMessage() }}</p>
+      <ion-button class="submit-button" expand="block" (click)="goToLogin()">Ir al inicio de sesión</ion-button>
+    }
   </section></main>
 </ion-content>

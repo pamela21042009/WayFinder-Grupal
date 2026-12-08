@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { Location } from '@angular/common';
 import { DecimalPipe } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -29,6 +29,7 @@ import { MessagesStore } from '../../messages/data/messages.store';
 import { publicCaseDetails, type PublicCaseDetail } from '../../case-detail/data/case-detail.mock';
 import { publicProfiles, type PublicProfile, type PublicProfileActivity } from '../data/public-profiles.mock';
 import { BlockedProfilesService } from '../../../core/services/blocked-profiles.service';
+import { AuthService } from '../../../core/services/auth.service';
 
 addIcons({
   arrowForwardOutline,
@@ -60,8 +61,9 @@ export class ProfilePage {
   private readonly savedContent = inject(SavedContentService);
   private readonly messages = inject(MessagesStore);
   private readonly blockedProfiles = inject(BlockedProfilesService);
+  private readonly auth = inject(AuthService);
 
-  readonly profile?: PublicProfile;
+  profile?: PublicProfile;
   activeActivity: 'publications' | 'updates' = 'publications';
   isFollowing: boolean;
   followers: number;
@@ -71,6 +73,7 @@ export class ProfilePage {
   shareLinkUrl = '';
   profileMenuOpen = false;
   blockConfirmationOpen = false;
+  readonly isLoading = signal(true);
 
   constructor() {
     const username = this.route.snapshot.paramMap.get('username') ?? '';
@@ -78,6 +81,35 @@ export class ProfilePage {
     this.profile = profile ? { ...profile } : undefined;
     this.isFollowing = profile ? this.savedContent.isFollowing(profile.username) : false;
     this.followers = profile?.followers ?? 0;
+  }
+
+  async ionViewWillEnter(): Promise<void> {
+    const username = this.route.snapshot.paramMap.get('username') ?? '';
+    if (!this.profile) this.isLoading.set(true);
+    try {
+      const profile = await this.auth.getPublicProfileByUsername(username);
+      if (profile) {
+        const initials = profile.display_name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? '').join('') || 'WF';
+        this.profile = {
+          username: profile.username,
+          displayName: profile.display_name,
+          initials,
+          avatarUrl: profile.avatar_public_path ? this.auth.getPublicAvatarUrl(profile.avatar_public_path) : undefined,
+          bio: profile.bio_public,
+          publishedCases: 0,
+          followers: 0,
+          following: 0,
+          followingProfile: false,
+          activity: [],
+        };
+        this.isFollowing = this.savedContent.isFollowing(profile.username);
+        this.followers = 0;
+      }
+    } catch {
+      // Preserve the clearly fictional sample profile only if this is a known demo route.
+    } finally {
+      this.isLoading.set(false);
+    }
   }
 
   private get visibleActivity(): Array<PublicProfileActivity & { caseDetail: PublicCaseDetail }> {

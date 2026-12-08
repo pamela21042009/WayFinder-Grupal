@@ -1,5 +1,7 @@
 <ion-content class="profile-content" [fullscreen]="true">
-  @if (profile; as item) {
+  @if (isLoading()) {
+    <main class="profile-not-found" role="status"><span><ion-icon name="person-outline" aria-hidden="true"></ion-icon></span><h1>Cargando perfil</h1><p>Estamos consultando la información pública.</p></main>
+  } @else if (profile; as item) {
     <main class="profile-page">
       <header class="profile-topbar">
         <app-back-button ariaLabel="Volver al inicio" (pressed)="goBack()"></app-back-button>

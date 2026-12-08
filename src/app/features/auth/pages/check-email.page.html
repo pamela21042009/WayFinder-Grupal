@@ -4,8 +4,8 @@
     <div class="auth-symbol" aria-hidden="true"><ion-icon name="mail-outline"></ion-icon></div>
     <p class="eyebrow">Confirma tu correo</p>
     <h1 id="check-email-title">Revisa tu correo</h1>
-    <p class="intro">Te enviaremos un enlace para confirmar tu dirección y completar el registro.</p>
-    <p class="email-destination">Enviaremos el mensaje a <strong>{{ email || 'la dirección que registraste' }}</strong></p>
+    <p class="intro">Si el registro se completó, recibirás un enlace para confirmar tu dirección y terminar de crear la cuenta.</p>
+    <p class="email-destination">Revisa <strong>{{ email || 'el correo que registraste' }}</strong> y también la carpeta de correo no deseado.</p>
     @if (openMessage()) { <p class="form-notice pending" role="status">{{ openMessage() }}</p> }
     <ion-button class="submit-button" expand="block" (click)="openEmail()">Abrir correo <ion-icon name="arrow-forward" slot="end" aria-hidden="true"></ion-icon></ion-button>
     <p class="check-email-help">Cuando confirmes tu correo, vuelve a WayFinder desde el enlace recibido.</p>

@@ -24,12 +24,13 @@
         </div>
       </div>
       <p class="account-profile-bio">{{ profile.bio }}</p>
-      <small class="account-sample-note">Datos de ejemplo para la vista</small>
+      @if (isLoading()) { <small class="account-sample-note" role="status">Cargando tu perfil…</small> }
+      @else if (profileError()) { <small class="account-sample-note" role="alert">{{ profileError() }}</small> }
     </section>
 
     <div class="account-profile-actions" aria-label="Acciones del perfil">
       <a class="profile-action-button edit-profile-button" routerLink="/account/edit">Editar</a>
-      <button type="button" class="profile-action-button share-profile-button" (click)="shareProfile()">Compartir perfil</button>
+      <button type="button" class="profile-action-button share-profile-button" [disabled]="!profile.username" (click)="shareProfile()">Compartir perfil</button>
     </div>
 
     <a class="account-cases-shortcut" routerLink="/my-cases" aria-label="Abrir Mis expedientes">

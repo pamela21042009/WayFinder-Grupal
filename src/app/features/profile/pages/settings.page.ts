@@ -1,5 +1,5 @@
-import { Component } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Component, inject } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 import { IonContent, IonIcon, IonToast } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
@@ -24,6 +24,7 @@ import {
 import { BackButtonComponent } from '../../../shared/components/back-button/back-button.component';
 import { BrandMarkComponent } from '../../../shared/components/brand-mark/brand-mark.component';
 import { AppThemeService } from '../../../core/services/app-theme.service';
+import { AuthService } from '../../../core/services/auth.service';
 
 addIcons({
   albumsOutline,
@@ -63,12 +64,26 @@ type SettingsAction =
   imports: [BackButtonComponent, BrandMarkComponent, IonContent, IonIcon, IonToast, RouterLink],
 })
 export class SettingsPage {
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+
   constructor(readonly theme: AppThemeService) {}
 
   toastOpen = false;
   toastMessage = '';
 
-  selectAction(action: SettingsAction): void {
+  async selectAction(action: SettingsAction): Promise<void> {
+    if (action === 'sign-out') {
+      try {
+        await this.auth.signOut();
+        await this.router.navigateByUrl('/auth/login', { replaceUrl: true });
+      } catch (error) {
+        this.toastMessage = this.auth.toUserMessage(error, 'signin');
+        this.toastOpen = true;
+      }
+      return;
+    }
+
     const messages: Record<SettingsAction, string> = {
       privacy: 'Las opciones de privacidad y seguridad aún no están disponibles.',
       verification: 'La verificación de cuenta aún no está disponible.',
@@ -79,7 +94,7 @@ export class SettingsPage {
       about: 'La información de WayFinder aún no está disponible.',
       terms: 'Los términos y condiciones aún no están disponibles.',
       'privacy-policy': 'La política de privacidad aún no está disponible.',
-      'sign-out': 'No hay una sesión iniciada para cerrar.',
+      'sign-out': '',
     };
     this.toastMessage = messages[action];
     this.toastOpen = true;

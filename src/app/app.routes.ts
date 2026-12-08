@@ -1,8 +1,9 @@
 import type { Routes } from '@angular/router';
 
 import { accountRestrictionGuard } from './core/guards/account-restriction.guard';
+import { authGuard } from './core/guards/auth.guard';
 
-export const routes: Routes = [
+const appRoutes: Routes = [
   { path: 'auth/login', loadComponent: () => import('./features/auth/pages/login.page').then((m) => m.LoginPage) },
   {
     path: 'auth/register',
@@ -270,3 +271,21 @@ export const routes: Routes = [
     redirectTo: 'auth/login',
   },
 ];
+
+const publicAuthPaths = new Set([
+  'auth/login',
+  'auth/register',
+  'auth/forgot-password',
+  'auth/check-email',
+  'auth/confirm',
+  'auth/update-password',
+]);
+
+export const routes: Routes = appRoutes.map((route) => {
+  if (!route.path || route.path === '**' || publicAuthPaths.has(route.path) || route.redirectTo) return route;
+
+  return {
+    ...route,
+    canActivate: [authGuard, ...(route.canActivate ?? [])],
+  };
+});

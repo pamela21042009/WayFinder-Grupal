@@ -1,14 +1,15 @@
-import { Component } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { IonContent, IonIcon, IonToast } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { checkmarkCircleOutline, ellipseOutline, eyeOffOutline, eyeOutline, informationCircleOutline, lockClosedOutline, shieldCheckmarkOutline, syncOutline } from 'ionicons/icons';
+import { checkmarkCircleOutline, ellipseOutline, eyeOffOutline, eyeOutline, lockClosedOutline, shieldCheckmarkOutline, syncOutline } from 'ionicons/icons';
 import { isValidPassword } from '../../auth/utils/auth-validation';
 import { BackButtonComponent } from '../../../shared/components/back-button/back-button.component';
 import { BrandMarkComponent } from '../../../shared/components/brand-mark/brand-mark.component';
+import { AuthService } from '../../../core/services/auth.service';
 
-addIcons({ checkmarkCircleOutline, ellipseOutline, eyeOffOutline, eyeOutline, informationCircleOutline, lockClosedOutline, shieldCheckmarkOutline, syncOutline });
+addIcons({ checkmarkCircleOutline, ellipseOutline, eyeOffOutline, eyeOutline, lockClosedOutline, shieldCheckmarkOutline, syncOutline });
 
 @Component({
   selector: 'app-change-password',
@@ -16,6 +17,8 @@ addIcons({ checkmarkCircleOutline, ellipseOutline, eyeOffOutline, eyeOutline, in
   imports: [BackButtonComponent, BrandMarkComponent, FormsModule, IonContent, IonIcon, IonToast, RouterLink],
 })
 export class ChangePasswordPage {
+  private readonly auth = inject(AuthService);
+
   currentPassword = '';
   newPassword = '';
   confirmPassword = '';
@@ -23,6 +26,7 @@ export class ChangePasswordPage {
   showNewPassword = false;
   showConfirmPassword = false;
   submitted = false;
+  readonly isSaving = signal(false);
   toastOpen = false;
   toastMessage = '';
 
@@ -35,11 +39,26 @@ export class ChangePasswordPage {
   get passwordsMatch(): boolean { return this.confirmPassword.length > 0 && this.newPassword === this.confirmPassword; }
   get newPasswordIsDifferent(): boolean { return this.currentPassword !== this.newPassword; }
 
-  submit(form: NgForm): void {
+  async submit(form: NgForm): Promise<void> {
     this.submitted = true;
-    if (form.invalid || !this.isNewPasswordValid || !this.passwordsMatch || !this.newPasswordIsDifferent) return;
+    if (this.isSaving() || form.invalid || !this.isNewPasswordValid || !this.passwordsMatch || !this.newPasswordIsDifferent) return;
 
-    this.toastMessage = 'La contraseña no se cambió: el servicio de autenticación aún no está conectado.';
-    this.toastOpen = true;
+    this.isSaving.set(true);
+    try {
+      await this.auth.changePassword(this.currentPassword, this.newPassword);
+      form.resetForm();
+      this.currentPassword = '';
+      this.newPassword = '';
+      this.confirmPassword = '';
+      this.submitted = false;
+      this.toastMessage = 'Tu contraseña se actualizó correctamente.';
+    } catch (error) {
+      this.toastMessage = error instanceof Error
+        ? error.message
+        : this.auth.toUserMessage(error, 'update');
+    } finally {
+      this.isSaving.set(false);
+      this.toastOpen = true;
+    }
   }
 }
