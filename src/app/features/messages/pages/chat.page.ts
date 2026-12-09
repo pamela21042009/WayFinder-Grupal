@@ -1,8 +1,8 @@
 import { Location } from '@angular/common';
-import { Component, CUSTOM_ELEMENTS_SCHEMA, ViewChild, inject } from '@angular/core';
+import { Component, CUSTOM_ELEMENTS_SCHEMA, ViewChild, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { IonContent, IonFooter, IonIcon, IonModal, IonToast } from '@ionic/angular';
+import { IonContent, IonFooter, IonIcon, IonModal, IonSpinner, IonToast } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
   calendarClearOutline,
@@ -48,7 +48,7 @@ addIcons({
   selector: 'app-chat',
   templateUrl: './chat.page.html',
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
-  imports: [BackButtonComponent, BrandMarkComponent, FormsModule, IonContent, IonFooter, IonIcon, IonModal, IonToast, RouterLink],
+  imports: [BackButtonComponent, BrandMarkComponent, FormsModule, IonContent, IonFooter, IonIcon, IonModal, IonSpinner, IonToast, RouterLink],
 })
 export class ChatPage {
   private readonly route = inject(ActivatedRoute);
@@ -59,14 +59,19 @@ export class ChatPage {
   @ViewChild(IonContent) private content?: IonContent;
 
   readonly conversationId = this.route.snapshot.paramMap.get('id') ?? '';
-  readonly conversation?: Conversation = this.store.getConversation(this.conversationId);
-  readonly thread: ChatMessage[] = this.store.getThread(this.conversationId);
+  readonly conversation = signal<Conversation | undefined>(undefined);
+  readonly isLoading = signal(true);
+  readonly thread = signal<ChatMessage[]>([]);
   draft = '';
   muted = false;
   menuOpen = false;
   toastOpen = false;
   toastMessage = '';
   pendingImageUrl = '';
+  private pendingImageFile?: File;
+  private pollTimer?: ReturnType<typeof setInterval>;
+  private unsubscribeRealtime?: () => void;
+  private pollInFlight = false;
   emojiPickerOpen = false;
   imagePreviewUrl = '';
   imagePreviewAlt = '';
@@ -98,8 +103,55 @@ export class ChatPage {
     skinTonesLabel: 'Tonos de piel',
   };
 
-  constructor() {
-    this.store.markAsRead(this.conversationId);
+  ionViewWillEnter(): void {
+    void this.loadConversation();
+  }
+
+  ionViewWillLeave(): void {
+    if (this.pollTimer) clearInterval(this.pollTimer);
+    this.pollTimer = undefined;
+    this.unsubscribeRealtime?.();
+    this.unsubscribeRealtime = undefined;
+  }
+
+  private async loadConversation(): Promise<void> {
+    try {
+      // A request may have become active since the store's short-lived cache was loaded.
+      // Always refresh before deciding that a deep-linked conversation is unavailable.
+      await this.store.load(true);
+      const conversation = this.store.getConversation(this.conversationId);
+      this.conversation.set(conversation);
+      if (!conversation) return;
+      await this.store.loadThread(this.conversationId);
+      this.thread.set(this.store.getThread(this.conversationId));
+      this.startPolling();
+    } catch (error) {
+      console.error('No se pudo cargar la conversación.', error);
+      this.showToast('No se pudo cargar el chat. Revisa la conexión.');
+    } finally {
+      this.isLoading.set(false);
+    }
+  }
+
+  private startPolling(): void {
+    if (this.pollTimer) clearInterval(this.pollTimer);
+    this.unsubscribeRealtime?.();
+    this.unsubscribeRealtime = this.store.subscribeToMessages(this.conversationId, () => void this.refreshChat());
+    this.pollTimer = setInterval(() => void this.refreshChat(), 5000);
+  }
+
+  private async refreshChat(): Promise<void> {
+    if (this.pollInFlight || !this.conversation()) return;
+    this.pollInFlight = true;
+    try {
+      await Promise.all([this.store.load(true), this.store.refreshThread(this.conversationId)]);
+      this.conversation.set(this.store.getConversation(this.conversationId));
+      this.thread.set(this.store.getThread(this.conversationId));
+    } catch (error) {
+      console.error('No se pudieron actualizar los mensajes del chat.', error);
+    } finally {
+      this.pollInFlight = false;
+    }
   }
 
   get canSend(): boolean {
@@ -156,11 +208,13 @@ export class ChatPage {
     }
     if (this.pendingImageUrl) URL.revokeObjectURL(this.pendingImageUrl);
     this.pendingImageUrl = URL.createObjectURL(file);
+    this.pendingImageFile = file;
   }
 
   removePendingImage(): void {
     if (this.pendingImageUrl) URL.revokeObjectURL(this.pendingImageUrl);
     this.pendingImageUrl = '';
+    this.pendingImageFile = undefined;
   }
 
   sendOnEnter(event: Event): void {
@@ -169,13 +223,19 @@ export class ChatPage {
     this.sendMessage();
   }
 
-  sendMessage(): void {
+  async sendMessage(): Promise<void> {
     if (!this.restrictions.canUse('message')) return;
-    if (!this.conversation || !this.canSend) return;
-    this.store.send(this.conversationId, this.draft, this.pendingImageUrl || undefined);
-    this.draft = '';
-    this.pendingImageUrl = '';
-    requestAnimationFrame(() => void this.content?.scrollToBottom(180));
+    if (!this.conversation() || !this.canSend) return;
+    try {
+      await this.store.send(this.conversationId, this.draft, this.pendingImageFile);
+      this.draft = '';
+      this.removePendingImage();
+      this.thread.set(this.store.getThread(this.conversationId));
+      this.conversation.set(this.store.getConversation(this.conversationId));
+      requestAnimationFrame(() => void this.content?.scrollToBottom(180));
+    } catch (error) {
+      this.showToast(error instanceof Error ? error.message : 'No se pudo enviar el mensaje.');
+    }
   }
 
   showToast(message: string): void {

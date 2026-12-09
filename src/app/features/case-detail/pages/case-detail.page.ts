@@ -1,5 +1,5 @@
 import { Location } from '@angular/common';
-import { Component, ElementRef, QueryList, ViewChildren, inject, signal } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, QueryList, ViewChildren, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { IonContent, IonIcon, IonToast } from '@ionic/angular';
 import { addIcons } from 'ionicons';
@@ -30,6 +30,8 @@ import { PublicCaseShareService, type ShareCaseResult } from '../../../core/serv
 import { SavedContentService } from '../../../core/services/saved-content.service';
 import { AccountRestrictionService } from '../../../core/services/account-restriction.service';
 import { publicCaseDetails, type PublicCaseDetail } from '../data/case-detail.mock';
+import { PublicCasesService } from '../../../core/services/public-cases.service';
+import { SocialBackendService } from '../../../core/services/social-backend.service';
 
 addIcons({
   bookmarkOutline,
@@ -59,10 +61,12 @@ addIcons({
 })
 export class CaseDetailPage {
   readonly restrictions = inject(AccountRestrictionService);
-  readonly caseDetail: PublicCaseDetail | undefined;
+  caseDetail: PublicCaseDetail | undefined;
+  caseLoading = false;
   readonly photoIndex = signal(0);
   @ViewChildren('photoThumbnail') private photoThumbnails!: QueryList<ElementRef<HTMLButtonElement>>;
   liked = false;
+  reactionPending = false;
   following = false;
   saved = false;
   toastOpen = false;
@@ -70,6 +74,8 @@ export class CaseDetailPage {
   shareLinkOpen = false;
   shareLinkUrl = '';
   optionsOpen = false;
+  private socialRefreshTimer?: ReturnType<typeof setInterval>;
+  private socialRefreshPending = false;
 
   constructor(
     private readonly route: ActivatedRoute,
@@ -77,11 +83,84 @@ export class CaseDetailPage {
     private readonly router: Router,
     private readonly shareService: PublicCaseShareService,
     private readonly savedContent: SavedContentService,
+    private readonly publicCases: PublicCasesService,
+    private readonly social: SocialBackendService,
+    private readonly changeDetector: ChangeDetectorRef,
   ) {
     const caseId = this.route.snapshot.paramMap.get('id');
     this.caseDetail = publicCaseDetails.find((item) => item.id === caseId);
+    if (!this.caseDetail && caseId) void this.loadPublishedCase(caseId);
     this.saved = this.caseDetail ? this.savedContent.isCaseSaved(this.caseDetail.id) : false;
     this.following = this.caseDetail ? this.savedContent.isFollowing(this.caseDetail.publisherUsername) : false;
+    if (this.caseDetail) void this.refreshSocialState(this.caseDetail);
+  }
+
+  ionViewDidEnter(): void {
+    if (this.socialRefreshTimer) clearInterval(this.socialRefreshTimer);
+    if (this.caseDetail && !this.caseDetail.isSample) void this.refreshSocialState(this.caseDetail);
+    this.socialRefreshTimer = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState !== 'hidden') {
+        if (this.caseDetail && !this.caseDetail.isSample) void this.refreshSocialSummary(this.caseDetail);
+      }
+    }, 6000);
+  }
+
+  ionViewWillLeave(): void {
+    if (this.socialRefreshTimer) clearInterval(this.socialRefreshTimer);
+    this.socialRefreshTimer = undefined;
+  }
+
+  private async refreshSocialSummary(item: PublicCaseDetail): Promise<void> {
+    if (this.socialRefreshPending) return;
+    this.socialRefreshPending = true;
+    try {
+      const summary = await this.social.getCaseSummary(item.id);
+      if (summary) {
+        this.liked = summary.is_liked;
+        item.likes = summary.like_count;
+        item.comments = summary.comment_count;
+      }
+      this.changeDetector.markForCheck();
+    } catch {
+      // Preserve current values during brief network interruptions.
+    } finally {
+      this.socialRefreshPending = false;
+    }
+  }
+
+  private async loadPublishedCase(caseId: string): Promise<void> {
+    this.caseLoading = true;
+    this.changeDetector.markForCheck();
+    try {
+      this.caseDetail = await this.publicCases.getPublishedCase(caseId) as PublicCaseDetail | null ?? undefined;
+      this.saved = this.caseDetail ? this.savedContent.isCaseSaved(this.caseDetail.id) : false;
+      this.following = this.caseDetail ? this.savedContent.isFollowing(this.caseDetail.publisherUsername) : false;
+      if (this.caseDetail) void this.refreshSocialState(this.caseDetail);
+    } catch (error) {
+      console.error('No se pudo cargar el detalle del caso.', error);
+    } finally {
+      this.caseLoading = false;
+      this.changeDetector.markForCheck();
+    }
+  }
+
+  private async refreshSocialState(item: PublicCaseDetail): Promise<void> {
+    if (item.isSample) return;
+    try {
+      const [, summary] = await Promise.all([
+        this.savedContent.refreshFollow(item.publisherUsername),
+        this.social.getCaseSummary(item.id),
+      ]);
+      if (summary) this.savedContent.syncCaseSummary(item.id, summary);
+      this.saved = this.savedContent.isCaseSaved(item.id);
+      this.following = this.savedContent.isFollowing(item.publisherUsername);
+      if (summary) {
+        this.liked = summary.is_liked;
+        item.likes = summary.like_count;
+        item.comments = summary.comment_count;
+      }
+    } catch (error) { console.warn('No se pudo cargar el estado social del caso.', error); }
+    finally { this.changeDetector.markForCheck(); }
   }
 
   goBack(): void {
@@ -96,9 +175,13 @@ export class CaseDetailPage {
     return this.caseDetail?.photos[this.photoIndex()];
   }
 
-  formatCount(count: number, reacted = false): string {
-    const total = count + (reacted ? 1 : 0);
-    return total >= 1000 ? `${(total / 1000).toFixed(total % 1000 === 0 ? 0 : 1)}K` : `${total}`;
+  onPublisherAvatarError(item: PublicCaseDetail): void {
+    item.publisherAvatar = undefined;
+    this.changeDetector.markForCheck();
+  }
+
+  formatCount(count: number): string {
+    return count >= 1000 ? `${(count / 1000).toFixed(count % 1000 === 0 ? 0 : 1)}K` : `${count}`;
   }
 
   changePhoto(direction: -1 | 1): void {
@@ -122,16 +205,44 @@ export class CaseDetailPage {
     }
   }
 
-  toggleSaved(): void {
+  async toggleSaved(): Promise<void> {
     if (!this.caseDetail) return;
-    this.saved = this.savedContent.toggleSavedCase(this.caseDetail.id);
-    this.showToast(this.saved ? 'Caso agregado a Guardados.' : 'Caso quitado de Guardados.');
+    try {
+      this.saved = await this.savedContent.toggleSavedCase(this.caseDetail.id);
+      this.showToast(this.saved ? 'Caso agregado a Guardados.' : 'Caso quitado de Guardados.');
+    } catch { this.showToast('No se pudo actualizar Guardados. Inténtalo de nuevo.'); }
   }
 
-  toggleFollowing(): void {
+  async toggleFollowing(): Promise<void> {
     if (!this.caseDetail) return;
-    this.following = this.savedContent.toggleFollowing(this.caseDetail.publisherUsername);
-    this.showToast(this.following ? `Ahora sigues a ${this.caseDetail.publisher}.` : `Dejaste de seguir a ${this.caseDetail.publisher}.`);
+    try {
+      this.following = await this.savedContent.toggleFollowing(this.caseDetail.publisherUsername);
+      this.showToast(this.following ? `Ahora sigues a ${this.caseDetail.publisher}.` : `Dejaste de seguir a ${this.caseDetail.publisher}.`);
+    } catch { this.showToast('No se pudo actualizar el seguimiento. Inténtalo de nuevo.'); }
+  }
+
+  async toggleReaction(): Promise<void> {
+    if (!this.caseDetail || !this.restrictions.canUse('like') || this.reactionPending) return;
+    const nextLiked = !this.liked;
+    this.reactionPending = true;
+    this.changeDetector.markForCheck();
+    try {
+      if (this.caseDetail.isSample) {
+        this.liked = nextLiked;
+        this.caseDetail.likes = Math.max(0, this.caseDetail.likes + (nextLiked ? 1 : -1));
+      } else {
+        this.liked = await this.social.setCaseReaction(this.caseDetail.id, nextLiked);
+        this.caseDetail.likes = Math.max(0, this.caseDetail.likes + (this.liked ? 1 : -1));
+        try {
+          const summary = await this.social.getCaseSummary(this.caseDetail.id);
+          if (summary) { this.caseDetail.likes = summary.like_count; this.caseDetail.comments = summary.comment_count; }
+        } catch { /* Keep the confirmed reaction if refreshing totals fails. */ }
+      }
+    } catch { this.showToast('No se pudo actualizar el Me gusta. Inténtalo de nuevo.'); }
+    finally {
+      this.reactionPending = false;
+      this.changeDetector.markForCheck();
+    }
   }
 
   requestPrivacyReview(): void {

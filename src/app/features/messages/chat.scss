@@ -53,6 +53,8 @@
 .image-preview-close { position: absolute; z-index: 1; top: max(14px, env(safe-area-inset-top)); right: 16px; display: grid; width: 44px; height: 44px; place-items: center; border: 1px solid rgb(255 255 255 / 22%); border-radius: 50%; background: rgb(255 255 255 / 14%); color: #fff; cursor: pointer; }
 .image-preview-close ion-icon { font-size: 25px; }
 .chat-empty, .chat-not-found { display: grid; min-height: 250px; place-content: center; justify-items: center; padding: 20px; text-align: center; }
+.chat-loading { display: grid; min-height: 250px; place-content: center; justify-items: center; color: #2f7548; }
+.chat-loading ion-spinner { width: 30px; height: 30px; }
 .chat-empty > span, .chat-not-found > span { display: grid; width: 55px; height: 55px; place-items: center; border-radius: 19px; background: #e8f4e9; color: #34774a; }
 .chat-empty > span ion-icon, .chat-not-found > span ion-icon { font-size: 25px; }
 .chat-empty strong, .chat-not-found h1 { margin: 12px 0 2px; color: #203027; font-size: 16px; }

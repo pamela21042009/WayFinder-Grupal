@@ -10,6 +10,7 @@ import {
   checkmarkCircleOutline,
   ellipsisHorizontal,
   informationCircleOutline,
+  imageOutline,
   megaphoneOutline,
   personAddOutline,
   personOutline,
@@ -30,6 +31,8 @@ import { publicCaseDetails, type PublicCaseDetail } from '../../case-detail/data
 import { publicProfiles, type PublicProfile, type PublicProfileActivity } from '../data/public-profiles.mock';
 import { BlockedProfilesService } from '../../../core/services/blocked-profiles.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { PublicCasesService } from '../../../core/services/public-cases.service';
+import { SocialBackendService } from '../../../core/services/social-backend.service';
 
 addIcons({
   arrowForwardOutline,
@@ -37,6 +40,7 @@ addIcons({
   checkmarkCircleOutline,
   ellipsisHorizontal,
   informationCircleOutline,
+  imageOutline,
   megaphoneOutline,
   personAddOutline,
   personOutline,
@@ -62,11 +66,15 @@ export class ProfilePage {
   private readonly messages = inject(MessagesStore);
   private readonly blockedProfiles = inject(BlockedProfilesService);
   private readonly auth = inject(AuthService);
+  private readonly publicCasesService = inject(PublicCasesService);
+  private readonly socialBackend = inject(SocialBackendService);
+  private liveCaseDetails: PublicCaseDetail[] = [];
 
   profile?: PublicProfile;
   activeActivity: 'publications' | 'updates' = 'publications';
-  isFollowing: boolean;
-  followers: number;
+  readonly isFollowing = signal(false);
+  readonly followers = signal(0);
+  readonly followUpdating = signal(false);
   toastOpen = false;
   toastMessage = '';
   shareLinkOpen = false;
@@ -74,36 +82,53 @@ export class ProfilePage {
   profileMenuOpen = false;
   blockConfirmationOpen = false;
   readonly isLoading = signal(true);
+  readonly failedPublicationImages = signal<ReadonlySet<string>>(new Set());
 
   constructor() {
     const username = this.route.snapshot.paramMap.get('username') ?? '';
     const profile = publicProfiles[username];
     this.profile = profile ? { ...profile } : undefined;
-    this.isFollowing = profile ? this.savedContent.isFollowing(profile.username) : false;
-    this.followers = profile?.followers ?? 0;
+    this.isFollowing.set(profile ? this.savedContent.isFollowing(profile.username) : false);
+    this.followers.set(profile?.followers ?? 0);
   }
 
   async ionViewWillEnter(): Promise<void> {
+    try { await this.messages.load(); } catch { /* Mensajes muestran su propio error en su pantalla. */ }
     const username = this.route.snapshot.paramMap.get('username') ?? '';
     if (!this.profile) this.isLoading.set(true);
     try {
       const profile = await this.auth.getPublicProfileByUsername(username);
       if (profile) {
         const initials = profile.display_name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? '').join('') || 'WF';
+        this.liveCaseDetails = await this.publicCasesService.listPublishedByUsername(profile.username) as PublicCaseDetail[];
+        this.failedPublicationImages.set(new Set());
         this.profile = {
           username: profile.username,
           displayName: profile.display_name,
           initials,
           avatarUrl: profile.avatar_public_path ? this.auth.getPublicAvatarUrl(profile.avatar_public_path) : undefined,
           bio: profile.bio_public,
-          publishedCases: 0,
+          publishedCases: this.liveCaseDetails.length,
           followers: 0,
           following: 0,
           followingProfile: false,
-          activity: [],
+          activity: this.liveCaseDetails.map((item) => ({
+            id: `public-case-${item.id}`,
+            kind: 'case',
+            caseId: item.id,
+            title: 'Publicó un caso',
+            message: 'Consulta la publicación pública de este caso.',
+            published: item.published,
+          })),
         };
-        this.isFollowing = this.savedContent.isFollowing(profile.username);
-        this.followers = 0;
+        const summary = await this.socialBackend.getProfileSummary(profile.username);
+        this.isFollowing.set(summary?.viewer_follows ?? false);
+        this.profile.followingProfile = summary?.viewer_followed_by ?? false;
+        this.followers.set(summary?.follower_count ?? 0);
+        if (summary) this.profile.following = summary.following_count;
+        const blockedProfiles = await this.socialBackend.getBlockedProfiles();
+        const blocked = blockedProfiles.find((item) => item.username === profile.username);
+        if (blocked) this.blockedProfiles.block({ username: blocked.username, displayName: blocked.display_name, initials });
       }
     } catch {
       // Preserve the clearly fictional sample profile only if this is a known demo route.
@@ -113,8 +138,9 @@ export class ProfilePage {
   }
 
   private get visibleActivity(): Array<PublicProfileActivity & { caseDetail: PublicCaseDetail }> {
+    const availableCases = [...this.liveCaseDetails, ...publicCaseDetails];
     return (this.profile?.activity ?? [])
-      .map((activity) => ({ ...activity, caseDetail: publicCaseDetails.find((item) => item.id === activity.caseId) }))
+      .map((activity) => ({ ...activity, caseDetail: availableCases.find((item) => item.id === activity.caseId) }))
       .filter((activity): activity is PublicProfileActivity & { caseDetail: PublicCaseDetail } => Boolean(activity.caseDetail));
   }
 
@@ -136,21 +162,44 @@ export class ProfilePage {
     this.activeActivity = tab;
   }
 
-  toggleFollow(): void {
-    if (!this.profile || this.isBlocked) return;
-    this.isFollowing = this.savedContent.toggleFollowing(this.profile.username);
-    this.followers += this.isFollowing ? 1 : -1;
-    this.showToast(this.isFollowing ? `Ahora sigues a ${this.profile.displayName}.` : `Dejaste de seguir a ${this.profile.displayName}.`);
+  markPublicationImageFailed(caseId: string): void {
+    const failed = new Set(this.failedPublicationImages());
+    failed.add(caseId);
+    this.failedPublicationImages.set(failed);
   }
 
-  messageProfile(): void {
+  async toggleFollow(): Promise<void> {
+    if (!this.profile || this.isBlocked || this.followUpdating()) return;
+    const shouldFollow = !this.isFollowing();
+    this.followUpdating.set(true);
+    try {
+      this.isFollowing.set(await this.savedContent.setFollowing(this.profile.username, shouldFollow));
+      this.followers.update((count) => Math.max(0, count + (shouldFollow ? 1 : -1)));
+      try {
+        const summary = await this.socialBackend.getProfileSummary(this.profile.username);
+        if (summary) {
+          this.followers.set(Number(summary.follower_count));
+          this.profile.followingProfile = summary.viewer_followed_by;
+        }
+      } catch { /* Conserva el estado confirmado por la operación de seguimiento. */ }
+      this.showToast(shouldFollow ? `Ahora sigues a ${this.profile.displayName}.` : `Dejaste de seguir a ${this.profile.displayName}.`);
+    } catch {
+      this.showToast('No se pudo actualizar el seguimiento. Inténtalo de nuevo.');
+    } finally {
+      this.followUpdating.set(false);
+    }
+  }
+
+  async messageProfile(): Promise<void> {
     if (!this.profile || this.isBlocked) return;
 
     const profile = this.profile;
     const existingConversation = this.messages.getConversationForUsername(profile.username);
-    if ((this.isFollowing && profile.followingProfile) || existingConversation) {
-      const conversationId = this.messages.openConversationForProfile(profile);
-      void this.router.navigate(['/messages', conversationId]);
+    if ((this.isFollowing() && profile.followingProfile) || existingConversation) {
+      try {
+        const { id } = await this.messages.openConversationForProfile(profile);
+        void this.router.navigate(['/messages', id]);
+      } catch { this.showToast('No se pudo abrir la conversación. Inténtalo de nuevo.'); }
       return;
     }
 
@@ -159,12 +208,16 @@ export class ProfilePage {
       return;
     }
 
-    if (this.messages.sendRequestToProfile(profile)) {
+    try {
+      const result = await this.messages.openConversationForProfile(profile);
+      if (result.active) {
+        void this.router.navigate(['/messages', result.id]);
+        return;
+      }
       this.showToast(`Solicitud enviada a ${profile.displayName}. Te avisaremos cuando la acepte.`);
-      return;
+    } catch (error) {
+      this.showToast(error instanceof Error ? error.message : 'No se pudo enviar la solicitud. Inténtalo de nuevo.');
     }
-
-    this.showToast('No se pudo enviar la solicitud. Inténtalo de nuevo.');
   }
 
   reportProfile(): void {
@@ -183,26 +236,31 @@ export class ProfilePage {
     });
   }
 
-  confirmBlockProfile(): void {
+  async confirmBlockProfile(): Promise<void> {
     if (!this.profile) return;
+    try { await this.socialBackend.blockProfile(this.profile.username, true); }
+    catch { this.showToast('No se pudo bloquear este perfil. Inténtalo de nuevo.'); return; }
     this.blockedProfiles.block({ username: this.profile.username, displayName: this.profile.displayName, initials: this.profile.initials });
-    if (this.isFollowing) {
-      this.savedContent.toggleFollowing(this.profile.username);
-      this.isFollowing = false;
-      this.followers = Math.max(0, this.followers - 1);
+    if (this.isFollowing()) {
+      await this.savedContent.setFollowing(this.profile.username, false);
+      this.isFollowing.set(false);
+      this.followers.update((count) => Math.max(0, count - 1));
     }
     this.blockConfirmationOpen = false;
     this.profileMenuOpen = false;
     this.showToast(`Bloqueaste a ${this.profile.displayName}. Puedes desbloquear este perfil desde Seguidores y bloqueados.`);
   }
 
+
   openBlockConfirmation(): void {
     this.profileMenuOpen = false;
     this.blockConfirmationOpen = true;
   }
 
-  unblockCurrentProfile(): void {
+  async unblockCurrentProfile(): Promise<void> {
     if (!this.profile) return;
+    try { await this.socialBackend.blockProfile(this.profile.username, false); }
+    catch { this.showToast('No se pudo desbloquear este perfil.'); return; }
     this.blockedProfiles.unblock(this.profile.username);
     this.showToast(`Desbloqueaste a ${this.profile.displayName}.`);
   }

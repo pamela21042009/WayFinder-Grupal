@@ -43,13 +43,13 @@
 
         <div class="profile-stats" aria-label="Estadísticas públicas">
           <div><strong>{{ item.publishedCases | number }}</strong><span>Publicaciones</span></div>
-          <div><strong>{{ followers | number }}</strong><span>Seguidores</span></div>
+          <div><strong>{{ followers() | number }}</strong><span>Seguidores</span></div>
           <div><strong>{{ item.following | number }}</strong><span>Siguiendo</span></div>
         </div>
 
         <div class="profile-actions">
-          <button class="follow-profile-button" type="button" [class.following]="isFollowing" [attr.aria-pressed]="isFollowing" (click)="toggleFollow()">
-            <ion-icon [name]="isFollowing ? 'checkmark-circle-outline' : 'person-add-outline'" aria-hidden="true"></ion-icon>{{ isFollowing ? 'Siguiendo' : 'Seguir' }}
+          <button class="follow-profile-button" type="button" [class.following]="isFollowing()" [attr.aria-pressed]="isFollowing()" [disabled]="followUpdating()" (click)="toggleFollow()">
+            <ion-icon [name]="isFollowing() ? 'checkmark-circle-outline' : 'person-add-outline'" aria-hidden="true"></ion-icon>{{ isFollowing() ? 'Siguiendo' : 'Seguir' }}
           </button>
           <button class="profile-message" type="button" [class.request-pending]="hasPendingMessageRequest" [disabled]="hasPendingMessageRequest" [attr.aria-label]="hasPendingMessageRequest ? 'Solicitud de mensaje pendiente' : 'Enviar mensaje o solicitud de mensaje'" (click)="messageProfile()"><ion-icon name="chatbubble-outline" aria-hidden="true"></ion-icon>{{ hasPendingMessageRequest ? 'Solicitud enviada' : 'Mensaje' }}</button>
         </div>
@@ -66,7 +66,11 @@
             @for (entry of publicCases; track entry.id) {
               <article class="profile-publication-card">
                 <a class="publication-image" [routerLink]="['/cases', entry.caseDetail.id]" [attr.aria-label]="'Ver caso de ' + entry.caseDetail.personName">
-                  <img [src]="entry.caseDetail.photos[0]" [alt]="'Foto pública del caso de ' + entry.caseDetail.personName" loading="lazy" />
+                  @if (entry.caseDetail.photos[0] && !failedPublicationImages().has(entry.caseDetail.id)) {
+                    <img [src]="entry.caseDetail.photos[0]" [alt]="'Foto pública del caso de ' + entry.caseDetail.personName" loading="lazy" (error)="markPublicationImageFailed(entry.caseDetail.id)" />
+                  } @else {
+                    <span class="publication-image-placeholder"><ion-icon name="image-outline" aria-hidden="true"></ion-icon><small>Foto pública no disponible</small></span>
+                  }
                 </a>
                 <div class="publication-copy">
                   <div class="publication-meta"><span class="case-status-pill"><ion-icon name="warning-outline" aria-hidden="true"></ion-icon>{{ entry.caseDetail.status }}</span><small>{{ entry.published }}</small></div>

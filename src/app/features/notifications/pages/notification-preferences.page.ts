@@ -19,6 +19,7 @@ import {
 } from 'ionicons/icons';
 import { BackButtonComponent } from '../../../shared/components/back-button/back-button.component';
 import { BrandMarkComponent } from '../../../shared/components/brand-mark/brand-mark.component';
+import { SocialBackendService, type StoredNotificationPreference } from '../../../core/services/social-backend.service';
 
 addIcons({
   alertCircleOutline,
@@ -85,13 +86,27 @@ const DEFAULT_PREFERENCES: Preferences = {
   imports: [BackButtonComponent, BrandMarkComponent, IonContent, IonIcon, IonToast, RouterLink],
 })
 export class NotificationPreferencesPage {
-  private readonly storageKey = 'wayfinder.notification-preferences.v1';
   private readonly route = inject(ActivatedRoute);
+  private readonly social = inject(SocialBackendService);
   generalEnabled = true;
-  preferences: Preferences = this.loadPreferences();
+  preferences: Preferences = { ...DEFAULT_PREFERENCES };
   readonly backRoute = this.resolveBackRoute();
   toastOpen = false;
   toastMessage = '';
+
+  async ionViewWillEnter(): Promise<void> {
+    try {
+      const stored = await this.social.getNotificationPreferences();
+      this.generalEnabled = stored.general ?? true;
+      this.preferences = Object.fromEntries(Object.keys(DEFAULT_PREFERENCES).map((key) => [
+        key, stored[key as PreferenceKey] ?? true,
+      ])) as Preferences;
+    } catch (error) {
+      console.error('No se pudieron cargar las preferencias de avisos.', error);
+      this.toastMessage = 'No se pudieron cargar tus preferencias. Revisa la conexión.';
+      this.toastOpen = true;
+    }
+  }
 
   readonly groups: PreferenceGroup[] = [
     {
@@ -144,29 +159,15 @@ export class NotificationPreferencesPage {
     this.preferences = { ...this.preferences, [key]: !this.preferences[key] };
   }
 
-  savePreferences(): void {
+  async savePreferences(): Promise<void> {
     try {
-      if (typeof localStorage !== 'undefined') {
-        localStorage.setItem(this.storageKey, JSON.stringify({ generalEnabled: this.generalEnabled, preferences: this.preferences }));
-      }
-      this.toastMessage = 'Preferencias guardadas en este dispositivo.';
+      const values = { general: this.generalEnabled, ...this.preferences } as Record<StoredNotificationPreference, boolean>;
+      await this.social.saveNotificationPreferences(values);
+      this.toastMessage = 'Preferencias guardadas en tu cuenta.';
     } catch {
       this.toastMessage = 'No se pudieron guardar las preferencias. Inténtalo de nuevo.';
     }
     this.toastOpen = true;
-  }
-
-  private loadPreferences(): Preferences {
-    try {
-      if (typeof localStorage === 'undefined') return { ...DEFAULT_PREFERENCES };
-      const saved = localStorage.getItem(this.storageKey);
-      if (!saved) return { ...DEFAULT_PREFERENCES };
-      const parsed = JSON.parse(saved) as { preferences?: Partial<Preferences>; generalEnabled?: boolean };
-      this.generalEnabled = parsed.generalEnabled ?? true;
-      return { ...DEFAULT_PREFERENCES, ...parsed.preferences };
-    } catch {
-      return { ...DEFAULT_PREFERENCES };
-    }
   }
 
   private resolveBackRoute(): string {

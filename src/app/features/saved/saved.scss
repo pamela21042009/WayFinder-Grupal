@@ -27,6 +27,9 @@
 .saved-case-card { display: grid; grid-template-columns: minmax(0, 1fr) 94px; align-items: stretch; gap: 7px; min-height: 128px; padding: 9px; border: 1px solid #e8eee8; border-radius: 20px; background: #fff; box-shadow: 0 5px 16px rgb(31 65 43 / 6%); }
 .case-open { display: flex; min-width: 0; align-items: center; gap: 11px; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; text-align: left; }
 .case-open > img { width: 92px; height: 108px; flex: 0 0 auto; border-radius: 14px; object-fit: cover; object-position: center 30%; }
+.case-no-photo { display: grid; width: 92px; height: 108px; flex: 0 0 auto; align-content: center; justify-items: center; gap: 7px; border-radius: 14px; background: linear-gradient(145deg, #edf5ee, #dceade); color: #548261; text-align: center; }
+.case-no-photo ion-icon { font-size: 25px; }
+.case-no-photo small { max-width: 74px; color: #64776a; font-size: 8px; line-height: 1.3; }
 .case-copy { display: grid; min-width: 0; align-content: center; gap: 5px; }
 .case-copy > strong { overflow: hidden; color: #1c2731; font-size: 14px; font-weight: 740; letter-spacing: -.025em; text-overflow: ellipsis; white-space: nowrap; }
 .case-location,.case-date { display: flex; min-width: 0; align-items: center; gap: 5px; overflow: hidden; color: #657168; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
@@ -44,6 +47,7 @@
 .followed-person-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 7px; min-height: 75px; padding: 10px 11px; border: 1px solid #e8eee8; border-radius: 18px; background: #fff; box-shadow: 0 4px 14px rgb(31 65 43 / 5%); }
 .person-open { display: flex; min-width: 0; align-items: center; gap: 10px; color: inherit; text-decoration: none; }
 .person-avatar { display: grid; width: 48px; height: 48px; flex: 0 0 auto; place-items: center; border: 2px solid #e0eee1; border-radius: 50%; background: linear-gradient(145deg, #dcefe0, #9cc4a5); color: #24643b; font-size: 13px; font-weight: 800; }
+.person-open > img.person-avatar { object-fit: cover; }
 .person-copy { display: grid; min-width: 0; gap: 3px; }
 .person-copy strong { overflow: hidden; color: #202c24; font-size: 13px; font-weight: 720; text-overflow: ellipsis; white-space: nowrap; }
 .person-copy small { overflow: hidden; color: #78847a; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
@@ -62,6 +66,7 @@
   .saved-page { margin: 20px auto; min-height: calc(100% - 40px); padding: 22px 32px 112px; border: 1px solid #e1eae2; border-radius: 28px; background: rgb(250 252 250 / 62%); box-shadow: 0 16px 48px rgb(30 62 39 / 9%); }
   .saved-case-card { grid-template-columns: minmax(0, 1fr) 120px; }
   .case-open > img { width: 112px; }
+  .case-no-photo { width: 112px; }
   .case-copy > strong { font-size: 16px; }
 }
 
@@ -71,6 +76,7 @@
   .saved-case-card { grid-template-columns: minmax(0, 1fr) 70px; gap: 4px; padding: 7px; }
   .case-open { gap: 8px; }
   .case-open > img { width: 72px; height: 100px; }
+  .case-no-photo { width: 72px; height: 100px; }
   .case-copy > strong { font-size: 12px; }
   .saved-page .case-actions button { width: 31px; height: 32px; font-size: 15px; }
   .following-button { gap: 2px; padding: 0 7px; font-size: 9px; }

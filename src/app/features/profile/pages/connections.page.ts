@@ -1,14 +1,15 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { IonContent, IonIcon, IonToast } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { checkmarkOutline, closeCircleOutline, ellipsisVertical, informationCircleOutline, personAddOutline, personRemoveOutline, peopleOutline, searchOutline, shieldCheckmarkOutline } from 'ionicons/icons';
+import { checkmarkOutline, closeCircleOutline, ellipsisVertical, personAddOutline, personRemoveOutline, peopleOutline, searchOutline, shieldCheckmarkOutline } from 'ionicons/icons';
 import { BackButtonComponent } from '../../../shared/components/back-button/back-button.component';
 import { BrandMarkComponent } from '../../../shared/components/brand-mark/brand-mark.component';
 import { BlockedProfilesService } from '../../../core/services/blocked-profiles.service';
 import { SavedContentService } from '../../../core/services/saved-content.service';
+import { SocialBackendService } from '../../../core/services/social-backend.service';
 
-addIcons({ checkmarkOutline, closeCircleOutline, ellipsisVertical, informationCircleOutline, personAddOutline, personRemoveOutline, peopleOutline, searchOutline, shieldCheckmarkOutline });
+addIcons({ checkmarkOutline, closeCircleOutline, ellipsisVertical, personAddOutline, personRemoveOutline, peopleOutline, searchOutline, shieldCheckmarkOutline });
 
 type ConnectionsTab = 'followers' | 'following' | 'blocked';
 
@@ -28,41 +29,75 @@ interface ConnectionPerson {
 export class ConnectionsPage {
   private readonly blockedProfiles = inject(BlockedProfilesService);
   private readonly savedContent = inject(SavedContentService);
+  private readonly social = inject(SocialBackendService);
+  private readonly refreshRevision = signal(0);
   activeTab: ConnectionsTab = 'followers';
   searchTerm = '';
   openMenuId: string | null = null;
   toastOpen = false;
   toastMessage = '';
 
-  followers: ConnectionPerson[] = [
-    { id: 'valentina', name: 'Valentina Rodríguez', username: 'valentina_rdz', initials: 'VR', following: true },
-    { id: 'carlos', name: 'Carlos Méndez', username: 'carlosmendez_23', initials: 'CM', following: true },
-    { id: 'andreina', name: 'Andreina Pérez', username: 'andreina.perez', initials: 'AP' },
-    { id: 'luis', name: 'Luis Martínez', username: 'luismartinez_7', initials: 'LM' },
-    { id: 'daniela', name: 'Daniela Santos', username: 'daniela.santos', initials: 'DS' },
-  ];
+  followers: ConnectionPerson[] = [];
+  following: ConnectionPerson[] = [];
+  private serverBlocked: ConnectionPerson[] = [];
+  private refreshTimer?: ReturnType<typeof setInterval>;
+  private refreshInFlight = false;
+  private readonly pendingFollowIds = new Set<string>();
 
-  following: ConnectionPerson[] = [
-    { id: 'valentina', name: 'Valentina Rodríguez', username: 'valentina_rdz', initials: 'VR', following: true },
-    { id: 'carlos', name: 'Carlos Méndez', username: 'carlosmendez_23', initials: 'CM', following: true },
-    { id: 'maria', name: 'María López', username: 'maria.lopez', initials: 'ML', following: true },
-  ];
-
-  private sampleBlocked: ConnectionPerson[] = [
-    { id: 'juan', name: 'Juan Pérez', username: 'juanperez_99', initials: 'JP' },
-    { id: 'maria-gomez', name: 'María Gómez', username: 'mariagomez_', initials: 'MG' },
-    { id: 'diego', name: 'Diego Ramírez', username: 'diegoramirez_', initials: 'DR' },
-  ];
-
-  get blocked(): ConnectionPerson[] {
-    const stored = this.blockedProfiles.profiles.map((profile) => ({ id: `blocked:${profile.username}`, name: profile.displayName, username: profile.username, initials: profile.initials }));
-    return [...stored, ...this.sampleBlocked.filter((sample) => !this.blockedProfiles.isBlocked(sample.username))];
+  async ionViewWillEnter(): Promise<void> {
+    this.stopAutoRefresh();
+    await this.loadConnections(true);
+    this.refreshTimer = setInterval(() => {
+      if (document.visibilityState === 'visible') void this.loadConnections(false);
+    }, 5000);
   }
 
-  get followerCount(): number { return this.followers.filter((person) => !this.blockedProfiles.isBlocked(person.username)).length; }
-  get followingCount(): number { return this.following.filter((person) => !this.blockedProfiles.isBlocked(person.username)).length; }
+  ionViewWillLeave(): void {
+    this.stopAutoRefresh();
+  }
+
+  private async loadConnections(showError: boolean): Promise<void> {
+    if (this.refreshInFlight) return;
+    this.refreshInFlight = true;
+    try {
+      const [followerIds, followingIds, blocked] = await Promise.all([
+        this.social.getUserFollowsProfileIds('followers'),
+        this.social.getUserFollowsProfileIds('following'),
+        this.social.getBlockedProfiles(),
+      ]);
+      const [followerProfiles, followingProfiles] = await Promise.all([
+        this.social.getProfilesByIds(followerIds), this.social.getProfilesByIds(followingIds),
+      ]);
+      this.followers = followerProfiles.map((profile) => this.toPerson(profile, followingIds.includes(profile.user_id)));
+      this.following = followingProfiles.map((profile) => this.toPerson(profile, true));
+      this.serverBlocked = blocked.map((profile) => ({ id: `blocked:${profile.username}`, name: profile.display_name, username: profile.username, initials: this.initials(profile.display_name) }));
+      this.refreshRevision.update((revision) => revision + 1);
+    } catch (error) {
+      if (showError) {
+        console.error('No se pudieron cargar tus conexiones.', error);
+        this.notify('No se pudieron cargar tus conexiones. Revisa la conexión.');
+      }
+    } finally {
+      this.refreshInFlight = false;
+    }
+  }
+
+  private stopAutoRefresh(): void {
+    if (this.refreshTimer) clearInterval(this.refreshTimer);
+    this.refreshTimer = undefined;
+  }
+
+  get blocked(): ConnectionPerson[] {
+    this.refreshRevision();
+    const stored = this.blockedProfiles.profiles.map((profile) => ({ id: `blocked:${profile.username}`, name: profile.displayName, username: profile.username, initials: profile.initials }));
+    return [...this.serverBlocked, ...stored.filter((item) => !this.serverBlocked.some((serverItem) => serverItem.username === item.username))];
+  }
+
+  get followerCount(): number { this.refreshRevision(); return this.followers.filter((person) => !this.blockedProfiles.isBlocked(person.username)).length; }
+  get followingCount(): number { this.refreshRevision(); return this.following.filter((person) => !this.blockedProfiles.isBlocked(person.username)).length; }
 
   get people(): ConnectionPerson[] {
+    this.refreshRevision();
     const source = this.activeTab === 'followers' ? this.followers : this.activeTab === 'following' ? this.following : this.blocked;
     const visible = this.activeTab === 'blocked' ? source : source.filter((person) => !this.blockedProfiles.isBlocked(person.username));
     const term = this.searchTerm.trim().toLocaleLowerCase();
@@ -88,43 +123,72 @@ export class ConnectionsPage {
     this.openMenuId = null;
   }
 
-  toggleFollow(person: ConnectionPerson): void {
-    const shouldFollow = !person.following;
-    this.followers = this.followers.map((entry) => entry.id === person.id ? { ...entry, following: shouldFollow } : entry);
-    person.following = shouldFollow;
-    if (!shouldFollow) {
-      this.following = this.following.filter((entry) => entry.id !== person.id);
-      this.notify(`Dejaste de seguir a ${person.name}.`);
-    } else {
-      if (!this.following.some((entry) => entry.id === person.id)) this.following = [...this.following, { ...person }];
-      this.notify(`Ahora sigues a ${person.name}.`);
+  async toggleFollow(person: ConnectionPerson): Promise<void> {
+    if (this.pendingFollowIds.has(person.id)) return;
+    const shouldFollow = !Boolean(person.following);
+    this.pendingFollowIds.add(person.id);
+    this.refreshRevision.update((revision) => revision + 1);
+    try {
+      person.following = await this.savedContent.setFollowing(person.username, shouldFollow);
+      this.followers = this.followers.map((entry) => entry.id === person.id ? { ...entry, following: shouldFollow } : entry);
+      if (!shouldFollow) {
+        this.following = this.following.filter((entry) => entry.id !== person.id);
+        this.notify(`Dejaste de seguir a ${person.name}.`);
+      } else {
+        if (!this.following.some((entry) => entry.id === person.id)) this.following = [...this.following, { ...person, following: true }];
+        this.notify(`Ahora sigues a ${person.name}.`);
+      }
+    } catch {
+      this.notify('No se pudo actualizar el seguimiento.');
+    } finally {
+      this.pendingFollowIds.delete(person.id);
+      this.refreshRevision.update((revision) => revision + 1);
     }
   }
 
-  removeFollower(person: ConnectionPerson): void {
+  isFollowPending(personId: string): boolean { return this.pendingFollowIds.has(personId); }
+
+  async removeFollower(person: ConnectionPerson): Promise<void> {
+    try { await this.savedContent.removeFollower(person.username); }
+    catch { this.notify('No se pudo quitar a esta persona de tus seguidores.'); return; }
     this.followers = this.followers.filter((entry) => entry.id !== person.id);
     this.openMenuId = null;
+    this.refreshRevision.update((revision) => revision + 1);
     this.notify(`${person.name} ya no aparece entre tus seguidores.`);
   }
 
-  blockPerson(person: ConnectionPerson): void {
+  async blockPerson(person: ConnectionPerson): Promise<void> {
+    try { await this.social.blockProfile(person.username, true); }
+    catch { this.notify('No se pudo bloquear a esta persona.'); return; }
     this.followers = this.followers.filter((entry) => entry.id !== person.id);
     this.following = this.following.filter((entry) => entry.id !== person.id);
-    if (this.savedContent.isFollowing(person.username)) this.savedContent.toggleFollowing(person.username);
     this.blockedProfiles.block({ username: person.username, displayName: person.name, initials: person.initials });
+    this.serverBlocked = [...this.serverBlocked.filter((entry) => entry.username !== person.username), { id: `blocked:${person.username}`, name: person.name, username: person.username, initials: person.initials }];
     this.openMenuId = null;
-    this.notify(`Bloqueaste a ${person.name} en este navegador.`);
+    this.refreshRevision.update((revision) => revision + 1);
+    this.notify(`Bloqueaste a ${person.name}.`);
   }
 
-  unblockPerson(person: ConnectionPerson): void {
+  async unblockPerson(person: ConnectionPerson): Promise<void> {
+    try { await this.social.blockProfile(person.username, false); }
+    catch { this.notify('No se pudo desbloquear a esta persona.'); return; }
     this.blockedProfiles.unblock(person.username);
-    this.sampleBlocked = this.sampleBlocked.filter((entry) => entry.username !== person.username);
+    this.serverBlocked = this.serverBlocked.filter((entry) => entry.username !== person.username);
     this.openMenuId = null;
+    this.refreshRevision.update((revision) => revision + 1);
     this.notify(`Desbloqueaste a ${person.name}.`);
   }
 
   private notify(message: string): void {
     this.toastMessage = message;
     this.toastOpen = true;
+  }
+
+  private toPerson(profile: { user_id: string; username: string; display_name: string }, following: boolean): ConnectionPerson {
+    return { id: profile.user_id, name: profile.display_name, username: profile.username, initials: this.initials(profile.display_name), following };
+  }
+
+  private initials(name: string): string {
+    return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0] ?? '').join('').toUpperCase() || 'U';
   }
 }

@@ -1,4 +1,5 @@
-import { computed, Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
+import { SocialBackendService } from '../../../core/services/social-backend.service';
 
 export type NotificationCategory = 'case' | 'social' | 'system';
 
@@ -17,67 +18,102 @@ export interface AppNotification {
 
 @Injectable({ providedIn: 'root' })
 export class NotificationsStore {
-  readonly notifications: AppNotification[] = [
-    {
-      id: 'case-update-valeria', category: 'case', title: 'Nueva actualización en un caso',
-      description: 'Se compartió una nueva actualización pública del caso de Valeria Rodríguez.',
-      time: 'Hace 5 min', icon: 'megaphone-outline', tone: 'green',
-      image: 'assets/images/cases/case-valeria.webp', route: ['/cases', 'case-001'], unread: true,
-    },
-    {
-      id: 'like-daniel', category: 'social', title: 'A alguien le gustó tu publicación',
-      description: 'Tu publicación sobre Daniel Torres recibió un Me gusta.',
-      time: 'Hace 12 min', icon: 'heart-outline', tone: 'coral',
-      image: 'assets/images/cases/case-daniel.webp', route: ['/cases', 'case-002'], unread: true,
-    },
-    {
-      id: 'comment-valeria', category: 'social', title: 'Nuevo comentario',
-      description: 'Ana Torres comentó en un caso que sigues: «Espero que aparezca pronto».',
-      time: 'Hace 20 min', icon: 'chatbubble-ellipses-outline', tone: 'green',
-      route: ['/cases', 'case-001', 'comments'], unread: true,
-    },
-    {
-      id: 'follow-carlos', category: 'social', title: 'Alguien te comenzó a seguir',
-      description: 'Carlos M. Pérez comenzó a seguirte.',
-      time: 'Hace 2 h', icon: 'person-add-outline', tone: 'sage',
-      route: ['/profile/carlos-perez'], unread: false,
-    },
-    {
-      id: 'case-alert-daniel', category: 'case', title: 'Alerta en un caso que sigues',
-      description: 'Hay una nueva actualización pública del caso de Daniel Torres.',
-      time: 'Hace 3 h', icon: 'alert-circle-outline', tone: 'gold',
-      image: 'assets/images/cases/case-daniel.webp', route: ['/cases', 'case-002'], unread: false,
-    },
-    {
-      id: 'invite-example', category: 'system', title: 'Invitación para colaborar',
-      description: 'Tienes una invitación pendiente para colaborar en un expediente.',
-      time: 'Ayer', icon: 'shield-checkmark-outline', tone: 'sage',
-      route: ['/invitations', 'INV-EJEMPLO-01'], unread: false,
-    },
-    {
-      id: 'review-update', category: 'system', title: 'Aviso sobre una solicitud',
-      description: 'Hay una actualización sobre una solicitud que enviaste.',
-      time: 'Ayer', icon: 'refresh-outline', tone: 'green', unread: false,
-    },
-  ];
+  private readonly social = inject(SocialBackendService);
+  readonly notifications: AppNotification[] = [];
 
   private readonly unreadRevision = signal(0);
+  readonly revision = computed(() => this.unreadRevision());
   readonly unreadCount = computed(() => {
     this.unreadRevision();
     return this.notifications.filter((notification) => notification.unread).length;
   });
+  private liveRefreshTimer?: ReturnType<typeof setInterval>;
+  private liveRefreshInFlight = false;
+  private hasLoadedOnce = false;
 
-  markAsRead(id: string): void {
+  async loadFromServer(): Promise<boolean> {
+    const previousIds = new Set(this.notifications.map((notification) => notification.id));
+    const rows = await this.social.listNotifications();
+    const actorIds = [...new Set(rows.flatMap((row) => row.actor_user_id ? [row.actor_user_id] : []))];
+    const profiles = await this.social.getProfilesByIds(actorIds);
+    const actors = new Map(profiles.map((profile) => [profile.user_id, profile]));
+    const mapped = rows.map((row): AppNotification => {
+      const actor = row.actor_user_id ? actors.get(row.actor_user_id) : undefined;
+      const actorName = actor?.display_name ?? 'Una persona';
+      const caseRoute = row.case_id ? ['/cases', row.case_id] : undefined;
+      const event = row.event_type;
+      const definitions: Record<string, Pick<AppNotification, 'category' | 'title' | 'description' | 'icon' | 'tone'>> = {
+        new_follower: { category: 'social', title: 'Nuevo seguidor', description: `${actorName} comenzó a seguirte.`, icon: 'person-add-outline', tone: 'sage' },
+        case_followed_update: { category: 'case', title: 'Actualización en un caso que sigues', description: 'Se publicó una novedad en un caso que sigues.', icon: 'megaphone-outline', tone: 'green' },
+        case_comment: { category: 'social', title: 'Nuevo comentario', description: `${actorName} comentó en uno de tus casos.`, icon: 'chatbubble-ellipses-outline', tone: 'green' },
+        comment_reply: { category: 'social', title: 'Nueva respuesta', description: `${actorName} respondió a tu comentario.`, icon: 'chatbubble-ellipses-outline', tone: 'green' },
+        case_reaction: { category: 'social', title: 'Nueva reacción', description: `${actorName} reaccionó a una publicación tuya.`, icon: 'heart-outline', tone: 'coral' },
+        comment_reaction: { category: 'social', title: 'Nueva reacción', description: `${actorName} reaccionó a tu comentario.`, icon: 'heart-outline', tone: 'coral' },
+        message_request: { category: 'social', title: 'Solicitud de mensaje', description: `${actorName} quiere iniciar una conversación contigo.`, icon: 'chatbubble-ellipses-outline', tone: 'green' },
+        message_request_accepted: { category: 'social', title: 'Solicitud aceptada', description: `${actorName} aceptó tu solicitud. Ya pueden conversar.`, icon: 'chatbubble-ellipses-outline', tone: 'green' },
+        new_message: { category: 'social', title: 'Nuevo mensaje', description: `Recibiste un mensaje de ${actorName}.`, icon: 'chatbubble-ellipses-outline', tone: 'green' },
+      };
+      const definition = definitions[event] ?? { category: 'system' as const, title: 'Aviso', description: 'Tienes una notificación nueva.', icon: 'notifications-outline', tone: 'sage' as const };
+      let route = caseRoute;
+      if (['case_comment', 'comment_reply'].includes(event) && row.case_id) route = ['/cases', row.case_id, 'comments'];
+      if (event === 'new_follower' && actor?.username) route = ['/profile', actor.username];
+      if (row.conversation_id) route = event === 'message_request'
+        ? ['/messages']
+        : ['/messages', row.conversation_id];
+      return {
+        id: row.id, ...definition, time: this.relativeTime(row.created_at), route,
+        unread: !row.read_at,
+      };
+    });
+    this.notifications.splice(0, this.notifications.length, ...mapped);
+    this.unreadRevision.update((revision) => revision + 1);
+    const newMessageArrived = this.hasLoadedOnce && rows.some((row) => row.event_type === 'new_message' && !previousIds.has(row.id));
+    this.hasLoadedOnce = true;
+    return newMessageArrived;
+  }
+
+  startLiveUpdates(onNewMessage: () => Promise<void>): void {
+    if (this.liveRefreshTimer) return;
+    void this.refreshLiveData(onNewMessage);
+    this.liveRefreshTimer = setInterval(() => {
+      if (document.visibilityState === 'visible') void this.refreshLiveData(onNewMessage);
+    }, 5000);
+  }
+
+  private async refreshLiveData(onNewMessage: () => Promise<void>): Promise<void> {
+    if (this.liveRefreshInFlight) return;
+    this.liveRefreshInFlight = true;
+    try {
+      const newMessageArrived = await this.loadFromServer();
+      if (newMessageArrived) await onNewMessage();
+    } catch (error) {
+      console.warn('No se pudieron sincronizar los avisos en segundo plano.', error);
+    } finally {
+      this.liveRefreshInFlight = false;
+    }
+  }
+
+  async markAsRead(id: string): Promise<void> {
     const notification = this.notifications.find((item) => item.id === id);
     if (!notification?.unread) return;
+    await this.social.markNotificationRead(id);
     notification.unread = false;
     this.unreadRevision.update((revision) => revision + 1);
   }
 
-  markAllAsRead(): void {
+  async markAllAsRead(): Promise<void> {
     if (!this.unreadCount()) return;
+    await Promise.all(this.notifications.filter((item) => item.unread).map((item) => this.social.markNotificationRead(item.id)));
     this.notifications.forEach((notification) => notification.unread = false);
     this.unreadRevision.update((revision) => revision + 1);
+  }
+
+  private relativeTime(value: string): string {
+    const elapsed = (Date.now() - new Date(value).getTime()) / 1000;
+    const units: Array<[Intl.RelativeTimeFormatUnit, number]> = [['day', 86400], ['hour', 3600], ['minute', 60]];
+    const formatter = new Intl.RelativeTimeFormat('es', { numeric: 'auto' });
+    for (const [unit, seconds] of units) if (elapsed >= seconds) return formatter.format(-Math.round(elapsed / seconds), unit);
+    return 'Ahora';
   }
 
   addMessageRequestAccepted(name: string, conversationId: string): void {

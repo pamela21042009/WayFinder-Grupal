@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, ElementRef, inject, OnDestroy, ViewChild } from '@angular/core';
+import { Component, inject, OnDestroy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { IonContent, IonIcon, IonToast } from '@ionic/angular';
@@ -8,11 +8,9 @@ import {
   arrowForward,
   bookmarkOutline,
   calendarOutline,
-  ellipsisHorizontal,
   flameOutline,
   globeOutline,
   locationOutline,
-  mapOutline,
   megaphoneOutline,
   notificationsOutline,
   optionsOutline,
@@ -24,14 +22,12 @@ import {
   trendingUpOutline,
 } from 'ionicons/icons';
 import {
-  exploreCases,
   exploreCities,
   exploreDateRanges,
   exploreFilters,
-  exploreStatuses,
-  exploreUpdates,
   type ExploreCase,
   type ExploreFilter,
+  type ExploreProfile,
   type ExploreUpdate,
 } from '../data/explore.mock';
 import { BottomNavigationComponent } from '../../../shared/components/bottom-navigation/bottom-navigation.component';
@@ -39,18 +35,18 @@ import { ShareLinkDialogComponent } from '../../../shared/components/share-link-
 import { PublicCaseShareService, type ShareCaseResult } from '../../../core/services/public-case-share.service';
 import { BrandMarkComponent } from '../../../shared/components/brand-mark/brand-mark.component';
 import { NotificationsStore } from '../../notifications/data/notifications.store';
-import * as L from 'leaflet/dist/leaflet-src.esm.js';
+import { AuthService } from '../../../core/services/auth.service';
+import { PublicCasesService } from '../../../core/services/public-cases.service';
+import { SocialBackendService } from '../../../core/services/social-backend.service';
 
 addIcons({
   alertCircleOutline,
   arrowForward,
   bookmarkOutline,
   calendarOutline,
-  ellipsisHorizontal,
   flameOutline,
   globeOutline,
   locationOutline,
-  mapOutline,
   megaphoneOutline,
   notificationsOutline,
   optionsOutline,
@@ -67,23 +63,25 @@ addIcons({
   templateUrl: 'explore.page.html',
   imports: [BrandMarkComponent, BottomNavigationComponent, FormsModule, IonContent, IonIcon, IonToast, RouterLink, ShareLinkDialogComponent],
 })
-export class ExplorePage implements AfterViewInit, OnDestroy {
+export class ExplorePage implements OnDestroy {
   private readonly shareService = inject(PublicCaseShareService);
   private readonly notificationsStore = inject(NotificationsStore);
+  readonly authService = inject(AuthService);
+  private readonly publicCases = inject(PublicCasesService);
+  private readonly social = inject(SocialBackendService);
+  readonly profile = this.authService.currentProfile;
   searchTerm = '';
 
   get unreadNotificationsCount(): number { return this.notificationsStore.unreadCount(); }
   activeFilter: ExploreFilter = 'all';
   showFilters = false;
-  mapExpanded = false;
-  @ViewChild('exploreMap') private mapElement?: ElementRef<HTMLDivElement>;
-  selectedMapCase: ExploreCase | null = null;
-  private map?: L.Map;
-  private mapInitializationPending = false;
-  private markerLayer?: L.LayerGroup;
-  private mapResizeObserver?: ResizeObserver;
-  private visitorCoordinates: { latitude: number; longitude: number } | null = null;
+  private searchTimer?: ReturnType<typeof setTimeout>;
+  private searchRequestId = 0;
+  private hasLoadedContent = false;
+  loadingContent = false;
+  private readonly fallbackCities = exploreCities;
   selectedCity = 'Todas las ciudades';
+  selectedCountry = 'Todos los países';
   selectedDate = 'Cualquier fecha';
   selectedStatus = 'Todos los estados';
   toastOpen = false;
@@ -92,168 +90,187 @@ export class ExplorePage implements AfterViewInit, OnDestroy {
   shareLinkUrl = '';
 
   readonly filters = exploreFilters;
-  readonly cities = exploreCities;
+  get cities(): string[] {
+    return [...new Set([...this.fallbackCities, ...this.cases.map((item) => item.city).filter(Boolean)])];
+  }
+  get countries(): string[] {
+    return ['Todos los países', ...new Set(this.cases.map((item) => item.country).filter(Boolean))];
+  }
   readonly dateRanges = exploreDateRanges;
-  readonly statuses = exploreStatuses;
-  readonly cases: ExploreCase[] = exploreCases;
-  readonly updates: ExploreUpdate[] = exploreUpdates;
+  get statuses(): string[] {
+    return ['Todos los estados', ...new Set(this.cases.map((item) => item.status).filter(Boolean))];
+  }
+  cases: ExploreCase[] = [];
+  updates: ExploreUpdate[] = [];
+  profiles: ExploreProfile[] = [];
+  private readonly unavailableAvatarUrls = new Set<string>();
+
+  avatarAvailable(url: string | undefined): boolean {
+    return Boolean(url && !this.unavailableAvatarUrls.has(url));
+  }
+
+  markAvatarUnavailable(url: string | undefined): void {
+    if (url) this.unavailableAvatarUrls.add(url);
+  }
 
   get filteredCases(): ExploreCase[] {
     const query = this.searchTerm.trim().toLocaleLowerCase();
     return this.cases.filter((item) => {
-      const matchesQuery = !query || `${item.personName} ${item.city} ${item.country} ${item.description}`.toLocaleLowerCase().includes(query);
+      if (this.activeFilter === 'people' || this.activeFilter === 'updates') return false;
+      const matchesQuery = !query || `${item.personName} ${item.city} ${item.country} ${item.description} ${item.publisher ?? ''} ${item.publisherUsername ?? ''}`.toLocaleLowerCase().includes(query);
+      const matchesCountry = this.selectedCountry === 'Todos los países' || item.country === this.selectedCountry;
       const matchesCity = this.selectedCity === 'Todas las ciudades' || item.city === this.selectedCity;
       const matchesStatus = this.selectedStatus === 'Todos los estados' || item.status === this.selectedStatus;
       const matchesDate = this.selectedDate === 'Cualquier fecha' || (this.selectedDate === 'Últimos 7 días' ? item.publishedDaysAgo <= 7 : item.publishedDaysAgo <= 30);
-      const matchesFilter = this.activeFilter !== 'nearby' || (this.visitorCoordinates !== null && this.distanceKm(this.visitorCoordinates.latitude, this.visitorCoordinates.longitude, item.latitude, item.longitude) <= 50);
-      return matchesQuery && matchesCity && matchesStatus && matchesDate && matchesFilter;
+      return matchesQuery && matchesCountry && matchesCity && matchesStatus && matchesDate;
     });
   }
 
   get filteredUpdates(): ExploreUpdate[] {
     const query = this.searchTerm.trim().toLocaleLowerCase();
-    if (this.activeFilter === 'cases' || this.activeFilter === 'nearby') return [];
-    return this.updates.filter((item) => !query || `${item.author} ${item.caseName} ${item.message}`.toLocaleLowerCase().includes(query));
+    if (this.activeFilter === 'cases' || this.activeFilter === 'people') return [];
+    return this.updates.filter((item) => !query || `${item.author} ${item.authorUsername} ${item.caseName} ${item.message}`.toLocaleLowerCase().includes(query));
+  }
+
+  get filteredProfiles(): ExploreProfile[] {
+    if (this.activeFilter === 'cases' || this.activeFilter === 'updates') return [];
+    const query = this.searchTerm.trim().replace(/^@/, '').toLocaleLowerCase();
+    return this.profiles
+      .filter((profile) => !query || `${profile.displayName} ${profile.username} ${profile.bio}`.toLocaleLowerCase().includes(query))
+      .sort((left, right) => {
+        const leftValue = `${left.displayName} ${left.username}`.toLocaleLowerCase();
+        const rightValue = `${right.displayName} ${right.username}`.toLocaleLowerCase();
+        const leftRank = leftValue.startsWith(query) ? 0 : 1;
+        const rightRank = rightValue.startsWith(query) ? 0 : 1;
+        return leftRank - rightRank || left.displayName.localeCompare(right.displayName, 'es');
+      });
+  }
+
+  get searchProfileSuggestions(): ExploreProfile[] {
+    return this.filteredProfiles.slice(0, 5);
   }
 
   selectFilter(filter: ExploreFilter): void {
-    if (filter === 'nearby') {
-      this.selectNearbyFilter();
-      return;
-    }
     this.activeFilter = filter;
-    this.selectedMapCase = null;
-    if (this.map) this.updateMapMarkers();
-    if (filter === 'updates') this.destroyMap();
-    else if (!this.map) window.setTimeout(() => this.initializeMap(), 0);
-  }
-
-  ngAfterViewInit(): void {
-    this.initializeMap();
+    if (this.searchTimer) clearTimeout(this.searchTimer);
+    void this.loadExploreContent(this.searchTerm.trim());
   }
 
   ionViewDidEnter(): void {
-    if (!this.map) this.initializeMap();
-    this.scheduleMapResize();
+    void this.loadProfile();
+    if (!this.hasLoadedContent) void this.loadExploreContent('');
   }
 
   ngOnDestroy(): void {
-    this.destroyMap();
+    if (this.searchTimer) clearTimeout(this.searchTimer);
   }
 
-  toggleMapSize(): void {
-    this.mapExpanded = !this.mapExpanded;
-    window.setTimeout(() => this.map?.invalidateSize({ pan: false, debounceMoveend: true }), 240);
+  private async loadProfile(): Promise<void> {
+    try { await this.authService.getMyProfile(); } catch { /* The avatar falls back to initials if the session/profile is unavailable. */ }
   }
 
-  private initializeMap(): void {
-    const element = this.mapElement?.nativeElement;
-    if (!element || this.map || this.mapInitializationPending || this.activeFilter === 'updates') return;
-
-    // Ionic may still be finishing its page transition when Angular creates this view.
-    // Wait until the map has its final layout width before Leaflet requests tiles.
-    this.mapInitializationPending = true;
-    window.setTimeout(() => {
-      this.mapInitializationPending = false;
-      if (!element.isConnected || this.map || this.activeFilter === 'updates') return;
-      this.createMap(element);
-    }, 80);
+  searchExplore(value: string): void {
+    this.searchTerm = value;
+    this.profiles = [];
+    this.loadingContent = value.trim().replace(/^@/, '').length >= 2;
+    this.searchRequestId++;
+    if (this.searchTimer) clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => void this.loadExploreContent(value.trim()), 350);
   }
 
-  private createMap(element: HTMLDivElement): void {
-    this.map = L.map(element, {
-      zoomControl: false,
-      scrollWheelZoom: false,
-      attributionControl: true,
-    }).setView([18.9, -70.3], 7);
+  private async loadExploreContent(query: string): Promise<void> {
+    const requestId = ++this.searchRequestId;
+    this.loadingContent = true;
+    try {
+      const usernameLookup = query.startsWith('@');
+      const shouldLoadCases = !usernameLookup && (this.activeFilter === 'all' || this.activeFilter === 'cases');
+      const shouldLoadProfiles = this.activeFilter === 'all' || this.activeFilter === 'people';
+      const shouldLoadUpdates = !usernameLookup && (this.activeFilter === 'updates' || this.activeFilter === 'all');
+      const caseRowsPromise = shouldLoadCases
+        ? query.length >= 2 ? this.publicCases.searchPublished(query, 15) : this.publicCases.listPublished(18)
+        : Promise.resolve([]);
+      const profilesPromise = shouldLoadProfiles && query.length >= 2 ? this.social.searchPublicProfiles(query, 12) : Promise.resolve([]);
+      const updatesPromise = shouldLoadUpdates
+        ? this.social.searchPublicUpdates(query.length >= 2 ? query : '', 16)
+        : Promise.resolve(null);
+      const [caseRows, profileRows, updateRows] = await Promise.all([caseRowsPromise, profilesPromise, updatesPromise]);
+      if (requestId !== this.searchRequestId) return;
 
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
-    }).addTo(this.map);
-    L.control.zoom({ position: 'topright' }).addTo(this.map);
-    this.markerLayer = L.layerGroup().addTo(this.map);
-    this.updateMapMarkers();
-    this.mapResizeObserver = new ResizeObserver(() => this.scheduleMapResize());
-    this.mapResizeObserver.observe(element);
-    this.scheduleMapResize();
-    window.setTimeout(() => this.map?.invalidateSize({ pan: false }), 300);
-  }
+      const publicCaseItems = caseRows.length ? await this.publicCases.toPublicCases(caseRows, 'cover') : [];
+      const currentUpdates = updateRows ?? [];
+      const [caseNames, authorRows] = currentUpdates.length ? await Promise.all([
+        this.publicCases.getPublishedCaseNames([...new Set(currentUpdates.map((row) => row.case_id))]),
+        this.social.getProfilesByIds([...new Set(currentUpdates.map((row) => row.author_user_id))]),
+      ]) : [[], []];
+      if (requestId !== this.searchRequestId) return;
 
-  private scheduleMapResize(): void {
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => this.map?.invalidateSize({ pan: false }));
-    });
-  }
-
-  private updateMapMarkers(): void {
-    if (!this.map || !this.markerLayer) return;
-    this.markerLayer.clearLayers();
-    const mapCases = this.filteredCases;
-    for (const item of mapCases) {
-      const marker = L.marker([item.latitude, item.longitude], {
-        icon: L.divIcon({
-          className: 'explore-case-marker-wrap',
-          html: '<span class="explore-case-marker"><span></span></span>',
-          iconSize: [30, 38],
-          iconAnchor: [15, 34],
-        }),
-        title: `Caso en zona aproximada: ${item.city}`,
-        alt: `Caso en ${item.city}`,
+      if (shouldLoadCases) this.cases = publicCaseItems.map((item) => this.asExploreCase(item));
+      const authors = new Map(authorRows.map((row) => [row.user_id, row]));
+      if (updateRows !== null) this.updates = currentUpdates.flatMap((row) => {
+        const author = authors.get(row.author_user_id);
+        if (!author) return [];
+        return [{
+          id: row.id,
+          author: author.display_name,
+          authorUsername: author.username,
+          initials: this.initials(author.display_name),
+          avatar: this.authService.getPublicAvatarUrl(author.avatar_public_path) ?? '',
+          published: this.relativeTime(row.published_at),
+          caseName: (caseNames as Map<string, string>).get(row.case_id) ?? 'Caso público',
+          message: row.body_public,
+        }];
       });
-      marker.on('click', () => { this.selectedMapCase = item; });
-      marker.addTo(this.markerLayer);
-    }
-    if (mapCases.length > 1) {
-      this.map.fitBounds(L.latLngBounds(mapCases.map((item) => L.latLng(item.latitude, item.longitude))), { padding: [34, 34], maxZoom: 9 });
-    } else if (mapCases.length === 1) {
-      this.map.setView([mapCases[0].latitude, mapCases[0].longitude], 9);
+      if (shouldLoadProfiles) this.profiles = profileRows.map((row) => ({
+        id: row.user_id,
+        displayName: row.display_name,
+        username: row.username,
+        bio: row.bio_public ?? '',
+        initials: this.initials(row.display_name),
+        avatar: row.avatar_public_path ? this.authService.getPublicAvatarUrl(row.avatar_public_path) : '',
+      }));
+      this.hasLoadedContent = true;
+      if (this.selectedCountry !== 'Todos los países' && !this.countries.includes(this.selectedCountry)) this.selectedCountry = 'Todos los países';
+      if (this.selectedCity !== 'Todas las ciudades' && !this.cities.includes(this.selectedCity)) this.selectedCity = 'Todas las ciudades';
+      if (!this.statuses.includes(this.selectedStatus)) this.selectedStatus = 'Todos los estados';
+    } catch {
+      if (requestId === this.searchRequestId) this.showToast('No se pudo cargar Explorar. Revisa tu conexión e inténtalo de nuevo.');
+    } finally {
+      if (requestId === this.searchRequestId) this.loadingContent = false;
     }
   }
 
-  private destroyMap(): void {
-    this.map?.remove();
-    this.map = undefined;
-    this.mapInitializationPending = false;
-    this.markerLayer = undefined;
-    this.mapResizeObserver?.disconnect();
-    this.mapResizeObserver = undefined;
+  private asExploreCase(item: Awaited<ReturnType<PublicCasesService['toPublicCases']>>[number]): ExploreCase {
+    const publishedDaysAgo = item.publishedAt ? Math.max(0, Math.floor((Date.now() - new Date(item.publishedAt).getTime()) / 86_400_000)) : 9999;
+    return {
+      id: item.id,
+      personName: item.personName,
+      image: item.photos[0] ?? '',
+      city: item.city,
+      country: item.country,
+      reported: item.reported,
+      description: item.lastSeenDescription,
+      publishedDaysAgo,
+      status: item.status,
+      publisher: item.publisher,
+      publisherUsername: item.publisherUsername,
+      publisherInitials: item.publisherInitials,
+      publisherAvatar: item.publisherAvatar,
+    };
   }
 
-  refreshMap(): void {
-    if (this.selectedMapCase && !this.filteredCases.some((item) => item.id === this.selectedMapCase?.id)) {
-      this.selectedMapCase = null;
-    }
-    this.updateMapMarkers();
+  initials(name: string): string {
+    return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0] ?? '').join('').toUpperCase() || 'U';
   }
 
-  private selectNearbyFilter(): void {
-    if (!navigator.geolocation) {
-      this.showToast('Este dispositivo no permite consultar la ubicación. Puedes filtrar por ciudad.');
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        this.visitorCoordinates = { latitude: coords.latitude, longitude: coords.longitude };
-        this.activeFilter = 'nearby';
-        this.selectedMapCase = null;
-        if (!this.map) window.setTimeout(() => this.initializeMap(), 0);
-        else {
-          this.updateMapMarkers();
-          this.map.invalidateSize();
-        }
-      },
-      () => this.showToast('No se obtuvo tu ubicación. Puedes buscar por ciudad o volver a permitir el acceso.'),
-      { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 },
-    );
-  }
-
-  private distanceKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
-    const radians = (degrees: number) => degrees * Math.PI / 180;
-    const deltaLat = radians(lat2 - lat1);
-    const deltaLon = radians(lon2 - lon1);
-    const value = Math.sin(deltaLat / 2) ** 2 + Math.cos(radians(lat1)) * Math.cos(radians(lat2)) * Math.sin(deltaLon / 2) ** 2;
-    return 6371 * 2 * Math.atan2(Math.sqrt(value), Math.sqrt(1 - value));
+  private relativeTime(value: string): string {
+    const elapsed = Math.max(0, Date.now() - new Date(value).getTime());
+    const minutes = Math.floor(elapsed / 60_000);
+    if (minutes < 1) return 'Ahora';
+    if (minutes < 60) return `Hace ${minutes} min`;
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return `Hace ${hours} h`;
+    const days = Math.floor(hours / 24);
+    return days < 30 ? `Hace ${days} d` : new Date(value).toLocaleDateString('es-DO');
   }
 
   toggleFilters(): void {
@@ -286,11 +303,10 @@ export class ExplorePage implements AfterViewInit, OnDestroy {
   }
 
   resetFilters(): void {
+    this.selectedCountry = 'Todos los países';
     this.selectedCity = 'Todas las ciudades';
     this.selectedDate = 'Cualquier fecha';
     this.selectedStatus = 'Todos los estados';
     this.activeFilter = 'all';
-    this.selectedMapCase = null;
-    this.refreshMap();
   }
 }

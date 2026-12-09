@@ -1,5 +1,5 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { NotificationsStore } from '../../notifications/data/notifications.store';
+import { PrivateMessagesService, type PrivateConversation, type PrivateMessage } from '../../../core/services/private-messages.service';
 
 export interface Conversation {
   id: string;
@@ -34,175 +34,128 @@ export interface ChatMessage {
 
 @Injectable({ providedIn: 'root' })
 export class MessagesStore {
-  private readonly notifications = inject(NotificationsStore);
-  readonly conversations: Conversation[] = [
-    { id: 'valentina', name: 'Valentina Rodríguez', username: '@valentina_rdz', initials: 'VR', preview: 'Gracias por compartir el caso 🙏', time: '10:24 a. m.', unread: 2, online: true, image: 'assets/images/cases/case-valeria.webp' },
-    { id: 'daniel', name: 'Daniel Sánchez', username: '@danielsanchez', initials: 'DS', preview: '¿Puedes dar más información?', time: '9:32 a. m.', unread: 1, image: 'assets/images/cases/case-daniel.webp' },
-    { id: 'ana', name: 'Ana Torres', username: '@anatorres', initials: 'AT', preview: 'Perfecto, muchas gracias 😊', time: 'Ayer', unread: 0 },
-    { id: 'maria', name: 'María López', username: '@marialopez', initials: 'ML', preview: 'Te escribo cuando tenga novedades.', time: 'Ayer', unread: 0, image: 'assets/images/cases/case-valeria.webp' },
-    { id: 'jose', name: 'José Ramírez', username: '@joseramirez', initials: 'JR', preview: 'Te compartí una actualización.', time: 'Vie, 21 nov.', unread: 0, image: 'assets/images/cases/case-daniel.webp' },
-    { id: 'carlos', name: 'Carlos M. Pérez', username: '@carlosperez', initials: 'CP', preview: 'Gracias por estar pendiente.', time: 'Jue, 20 nov.', unread: 0 },
-  ];
-
+  private readonly backend = inject(PrivateMessagesService);
+  readonly conversations: Conversation[] = [];
+  pendingRequests: MessageRequest[] = [];
+  sentRequests: MessageRequest[] = [];
+  private readonly threads = new Map<string, ChatMessage[]>();
   private readonly unreadRevision = signal(0);
+  private currentUserId = '';
+  private lastLoadedAt = 0;
   readonly unreadMessageCount = computed(() => {
     this.unreadRevision();
     return this.conversations.reduce((total, conversation) => total + conversation.unread, 0);
   });
 
-  pendingRequests: MessageRequest[] = [
-    { id: 'laura', name: 'Laura Gómez', username: '@lauragomez', initials: 'LG', time: 'Hace 1 h' },
-    { id: 'marco', name: 'Marco Reyes', username: '@marcoreyes', initials: 'MR', time: 'Ayer' },
-  ];
-  sentRequests: MessageRequest[] = [];
-
-  private readonly threads: Record<string, ChatMessage[]> = {
-    valentina: [
-      { id: 'v1', sender: 'them', text: '¡Hola! Gracias por seguir el caso 🙏', time: '9:12 a. m.' },
-      { id: 'v2', sender: 'me', text: 'De nada, siempre estamos para ayudar 💚', time: '9:15 a. m.' },
-      { id: 'v3', sender: 'them', text: 'Si tienes alguna información adicional, me avisas por aquí.', time: '9:17 a. m.' },
-      { id: 'v4', sender: 'them', text: 'Este es el caso, cualquier dato puede ayudar mucho 🙏', time: '9:18 a. m.', caseId: 'case-001' },
-      { id: 'v5', sender: 'me', text: 'Claro, lo tendré en cuenta 💪', time: '9:20 a. m.' },
-      { id: 'v6', sender: 'them', text: 'Gracias de verdad 🙏 💚', time: '9:21 a. m.' },
-    ],
-    daniel: [
-      { id: 'd1', sender: 'them', text: 'Hola, ¿puedes dar más información sobre el caso?', time: '9:28 a. m.' },
-      { id: 'd2', sender: 'me', text: 'Claro, dime qué necesitas saber.', time: '9:30 a. m.' },
-      { id: 'd3', sender: 'them', text: '¿Puedes compartir la publicación para revisarla?', time: '9:32 a. m.', caseId: 'case-002' },
-    ],
-    ana: [
-      { id: 'a1', sender: 'me', text: 'Te compartí la actualización pública.', time: 'Ayer' },
-      { id: 'a2', sender: 'them', text: 'Perfecto, muchas gracias 😊', time: 'Ayer' },
-    ],
-    maria: [
-      { id: 'm1', sender: 'them', text: 'Te escribo cuando tenga novedades.', time: 'Ayer' },
-    ],
-    jose: [
-      { id: 'j1', sender: 'them', text: 'Te compartí una actualización.', time: 'Vie, 21 nov.' },
-    ],
-    carlos: [
-      { id: 'c1', sender: 'them', text: 'Gracias por estar pendiente.', time: 'Jue, 20 nov.' },
-    ],
-    laura: [
-      { id: 'l1', sender: 'them', text: 'Hola, gracias por aceptar mi solicitud.', time: 'Ahora' },
-    ],
-    marco: [
-      { id: 'r1', sender: 'them', text: 'Hola, quisiera conversar contigo.', time: 'Ayer' },
-    ],
-  };
-
-  getConversation(id: string): Conversation | undefined {
-    return this.conversations.find((conversation) => conversation.id === id);
+  async load(force = false): Promise<void> {
+    if (!force && Date.now() - this.lastLoadedAt < 15_000) return;
+    const [conversations, received, sent] = await Promise.all([
+      this.backend.listConversations(), this.backend.listRequests('received'), this.backend.listRequests('sent'),
+    ]);
+    this.conversations.splice(0, this.conversations.length, ...conversations.map((row) => this.toConversation(row)));
+    this.pendingRequests = received.map((row) => this.toRequest(row, 'incoming'));
+    this.sentRequests = sent.map((row) => this.toRequest(row, 'outgoing'));
+    this.lastLoadedAt = Date.now();
+    this.unreadRevision.update((revision) => revision + 1);
   }
 
+  getConversation(id: string): Conversation | undefined { return this.conversations.find((item) => item.id === id); }
   getConversationForUsername(username: string): Conversation | undefined {
-    const normalized = this.normalizeUsername(username);
-    return this.conversations.find((conversation) => this.normalizeUsername(conversation.username) === normalized);
+    const key = this.normalize(username);
+    return this.conversations.find((item) => this.normalize(item.username) === key);
+  }
+  getThread(id: string): ChatMessage[] { return this.threads.get(id) ?? []; }
+
+  async loadThread(id: string): Promise<void> {
+    this.currentUserId = await this.backend.getCurrentUserId();
+    const messages = await this.backend.listMessages(id);
+    this.threads.set(id, messages.map((message) => this.toChatMessage(message)));
+    await this.backend.markRead(id);
+    const conversation = this.getConversation(id);
+    if (conversation) conversation.unread = 0;
+    this.unreadRevision.update((revision) => revision + 1);
   }
 
-  openConversationForProfile(profile: { username: string; displayName: string; initials: string; avatarUrl?: string }): string {
-    const existing = this.getConversationForUsername(profile.username);
-    if (existing) return existing.id;
-
-    const id = this.normalizeUsername(profile.username) || `profile-${Date.now()}`;
-    this.conversations.unshift({
-      id,
-      name: profile.displayName,
-      username: `@${profile.username}`,
-      initials: profile.initials,
-      preview: 'Inicia la conversación.',
-      time: 'Ahora',
-      unread: 0,
-      image: profile.avatarUrl,
-    });
-    this.threads[id] = [];
-    return id;
+  async refreshThread(id: string): Promise<void> {
+    this.currentUserId = await this.backend.getCurrentUserId();
+    const messages = await this.backend.listMessages(id);
+    this.threads.set(id, messages.map((message) => this.toChatMessage(message)));
+    this.unreadRevision.update((revision) => revision + 1);
   }
 
-  sendRequestToProfile(profile: { username: string; displayName: string; initials: string; avatarUrl?: string }): boolean {
-    if (this.getConversationForUsername(profile.username)) return false;
-    const normalized = this.normalizeUsername(profile.username);
-    if (this.sentRequests.some((request) => this.normalizeUsername(request.username) === normalized)) return false;
+  subscribeToMessages(id: string, onMessage: () => void): () => void {
+    return this.backend.subscribeToMessages(id, onMessage);
+  }
 
-    this.sentRequests.unshift({
-      id: `outgoing-${normalized}`,
-      name: profile.displayName,
-      username: `@${profile.username}`,
-      initials: profile.initials,
-      time: 'Ahora',
-      image: profile.avatarUrl,
-      direction: 'outgoing',
-    });
-    return true;
+  async openConversationForProfile(profile: { username: string }): Promise<{ id: string; active: boolean }> {
+    const result = await this.backend.createRequest(profile.username);
+    await this.load(true);
+    return { id: result.conversationId, active: result.active };
   }
 
   hasPendingRequestTo(username: string): boolean {
-    const normalized = this.normalizeUsername(username);
-    return this.sentRequests.some((request) => this.normalizeUsername(request.username) === normalized);
+    return this.sentRequests.some((request) => this.normalize(request.username) === this.normalize(username));
   }
 
-  cancelSentRequest(id: string): void {
-    this.sentRequests = this.sentRequests.filter((request) => request.id !== id);
-  }
+  async acceptRequest(id: string): Promise<void> { await this.backend.acceptRequest(id); await this.load(true); }
+  async declineRequest(id: string): Promise<void> { await this.backend.declineRequest(id); await this.load(true); }
+  async cancelSentRequest(id: string): Promise<void> { await this.backend.cancelRequest(id); await this.load(true); }
 
-  /** Called when the messaging backend confirms the recipient accepted an outgoing request. */
-  handleOutgoingRequestAccepted(username: string): string | undefined {
-    const request = this.sentRequests.find((item) => this.normalizeUsername(item.username) === this.normalizeUsername(username));
-    if (!request) return undefined;
-
-    this.sentRequests = this.sentRequests.filter((item) => item.id !== request.id);
-    const id = this.openConversationForProfile({
-      username: request.username.replace(/^@/, ''),
-      displayName: request.name,
-      initials: request.initials,
-      avatarUrl: request.image,
-    });
-    this.notifications.addMessageRequestAccepted(request.name, id);
-    return id;
-  }
-
-  private normalizeUsername(username: string): string {
-    return username.replace(/^@/, '').toLocaleLowerCase().replace(/[^a-z0-9]/g, '');
-  }
-
-  getThread(id: string): ChatMessage[] {
-    return this.threads[id] ?? (this.threads[id] = []);
-  }
-
-  markAsRead(id: string): void {
+  async markAsRead(id: string): Promise<void> {
+    await this.backend.markRead(id);
     const conversation = this.getConversation(id);
-    if (conversation?.unread) {
-      conversation.unread = 0;
-      this.unreadRevision.update((revision) => revision + 1);
-    }
+    if (conversation) conversation.unread = 0;
+    this.unreadRevision.update((revision) => revision + 1);
   }
 
-  acceptRequest(id: string): boolean {
-    const request = this.pendingRequests.find((item) => item.id === id);
-    if (!request) return false;
-    this.pendingRequests = this.pendingRequests.filter((item) => item.id !== id);
-    this.conversations.unshift({
-      ...request,
-      preview: 'Ahora pueden conversar.',
-      time: 'Ahora',
-      unread: 0,
-    });
-    return true;
+  async send(id: string, text: string, image?: File): Promise<void> {
+    await this.backend.sendMessage(id, text, image);
+    await this.loadThread(id);
+    await this.load(true);
   }
 
-  declineRequest(id: string): void {
-    this.pendingRequests = this.pendingRequests.filter((item) => item.id !== id);
+  private toConversation(row: PrivateConversation): Conversation {
+    const latest = row.latest_message;
+    return {
+      id: row.id,
+      name: row.peer.display_name,
+      username: `@${row.peer.username}`,
+      initials: this.initials(row.peer.display_name),
+      preview: latest?.body || (latest?.attachment_path ? 'Imagen adjunta' : 'Inicia la conversación.'),
+      time: this.formatTime(latest?.created_at ?? row.updated_at),
+      unread: row.unread_count,
+      image: this.backend.getAvatarUrl(row.peer.avatar_public_path),
+    };
   }
 
-  send(id: string, text: string, imageUrl?: string): void {
-    const thread = this.getThread(id);
-    const time = new Intl.DateTimeFormat('es-DO', { hour: 'numeric', minute: '2-digit' }).format(new Date());
-    thread.push({ id: `${id}-${Date.now()}`, sender: 'me', text: text.trim(), time, imageUrl });
-    const conversation = this.getConversation(id);
-    if (conversation) {
-      conversation.preview = text.trim() || 'Imagen adjunta';
-      conversation.time = time;
-      conversation.unread = 0;
-    }
+  private toRequest(row: { id: string; created_at: string; peer: { username: string; display_name: string; avatar_public_path: string | null } }, direction: 'incoming' | 'outgoing'): MessageRequest {
+    return {
+      id: row.id,
+      name: row.peer.display_name,
+      username: `@${row.peer.username}`,
+      initials: this.initials(row.peer.display_name),
+      time: this.formatTime(row.created_at),
+      image: this.backend.getAvatarUrl(row.peer.avatar_public_path),
+      direction,
+    };
+  }
+
+  private toChatMessage(row: PrivateMessage): ChatMessage {
+    return {
+      id: row.id,
+      sender: row.sender_user_id === this.currentUserId ? 'me' : 'them',
+      text: row.body ?? '',
+      time: this.formatTime(row.created_at),
+      imageUrl: row.attachment_url,
+    };
+  }
+
+  private initials(name: string): string {
+    return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0] ?? '').join('').toUpperCase() || 'WF';
+  }
+
+  private normalize(username: string): string { return username.trim().replace(/^@/, '').toLowerCase(); }
+  private formatTime(value: string): string {
+    return new Intl.DateTimeFormat('es-DO', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value));
   }
 }

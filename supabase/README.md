@@ -91,6 +91,56 @@ Registrar cualquier ajuste en una nueva migración
 
 Antes de ejecutar SQL, confirmar que el Dashboard abierto corresponde a `WayFinder-Dev` y revisar especialmente operaciones que borren datos, cambien permisos o expongan información. No se necesita CLI ni Docker para este flujo.
 
+### Casos y publicaciones públicas
+
+`20261208000400_public_cases_and_publications.sql` prepara el bloque de casos públicos trabajado por Michael:
+
+- `cases` es el registro privado mínimo del caso y su Responsable.
+- `case_members` es el contrato compartido de pertenencia por caso. Esta migración crea la membresía del Responsable; Pamela podrá ampliar la gestión de Editores e invitaciones con nuevas migraciones.
+- `case_publications` contiene exclusivamente la proyección pública y sus estados. Las pistas, el contacto del informante, las ubicaciones exactas y el resto del expediente no pertenecen a esta tabla.
+- `create_case_draft`, `set_case_publication_images`, `publish_case` y `set_case_publication_status` validan identidad, correo confirmado, elegibilidad, pertenencia y límites. Los cambios de estado de moderación no se permiten desde la función del Responsable.
+- El bucket `case-public-images` es privado y acepta JPG/JPEG, PNG o WebP de hasta 5 MiB. Las rutas usan `<user_uuid>/<case_uuid>/<archivo>`; una publicación puede asociar hasta cinco fotos y una portada. El cliente solicita URLs firmadas; la política solo permite leerlas al Responsable, a integrantes activos o en casos publicados.
+- Si la persona del caso es menor, la proyección pública oculta nombre, edad exacta, fecha, zona precisa y ropa. Con la migración `006`, el Responsable adulto puede declarar que cuenta con autorización para mostrar una foto y rasgos generales; la declaración no constituye una verificación legal. Si la edad es desconocida, se ocultan también la descripción y las fotos. La V1 no permite cuentas de menores.
+
+#### Integración vinculada a Pamela
+
+1. No crear otra tabla de casos ni duplicar `cases` o `case_publications`. Las tablas privadas de su alcance deben relacionarse mediante `case_id uuid references public.cases(id)`.
+2. Ampliar `case_members` para invitaciones y membresías de Editor (`pending`, `active`, `revoked`), manteniendo una fila por `(case_id,user_id)`. La fila `owner` creada aquí no se reemplaza ni se puede degradar desde el cliente.
+3. Guardar reportes, fuentes privadas, adjuntos, pistas, eventos, historial, colaboración y moderación en tablas separadas con RLS independiente. Nunca añadir esos datos a `case_publications`.
+4. Las policies de miembro deben consultar `public.is_case_member(case_id)` o una función más específica. No confiar en roles enviados desde Angular. El contacto del informante queda reservado al Responsable conforme al modelo de datos.
+5. Compartir cualquier cambio de contrato en `cases`, `case_members`, funciones o RLS antes de ejecutarlo en `WayFinder-Dev`. Una vez aplicada esta migración, no editarla: preparar otra migración aditiva y coordinar el orden.
+6. El bloque público de Michael no depende de que Pamela termine las tablas privadas. El enlace queda establecido por `cases.id`; al completar sus migraciones, se integra la consulta del expediente y se validan juntos los permisos.
+
+**Estado de la migración 004:** Michael confirmó que las tablas, el bucket y las funciones aparecen en Supabase. No volver a ejecutarla ni editar este archivo aplicado.
+
+La migración `20261208000500_public_case_feed_and_edit.sql` agrega `case_public_feed`, una vista explícita que combina solo campos públicos con el nombre, usuario y avatar público del Responsable, además de `update_case_publication` para editar la publicación y su lista de fotos en una transacción. Es aditiva: no reemplaza ni edita la migración `004`.
+
+La migración `20261208000600_authorized_minor_public_details.sql` permite que el Responsable adulto habilite una publicación limitada de fotos y rasgos generales de un caso de menor. El nombre, edad exacta, fecha de desaparición, zona precisa y ropa descrita siguen ocultos; los casos sin edad indicada permanecen limitados y sin fotos públicas. La confirmación en la app es una declaración del Responsable y **no verifica tutela ni permiso legal**. Ejecutar esta migración después de `005`; no editar migraciones ya aplicadas.
+
+**Estado de conexión:** Michael confirmó que las migraciones `005` y `006` se ejecutaron en Supabase para probar la edición de casos. No repetir `004`, `005` ni `006`.
+
+### Trabajo de Michael: interacciones, mensajes y avisos
+
+Las migraciones `20261209000700_social_interactions_and_notifications.sql` y `20261209000800_private_messaging_and_requests.sql` amplían las tablas públicas existentes. No incluyen tablas de expedientes privados, reportes, colaboración ni moderación, que pertenecen a otra parte del reparto.
+
+**Orden para el SQL Editor de WayFinder-Dev (después de `001` a `006`):**
+
+1. `20261209000700_social_interactions_and_notifications.sql`
+   - Crea comentarios/respuestas públicos, reacciones, seguimiento de perfiles y casos, guardados, bloqueos, preferencias de avisos y notificaciones.
+   - Agrega actualizaciones públicas del caso y las funciones seguras para resumir actividad y guardar una actualización como Responsable.
+   - Activa RLS, limita las acciones a la cuenta autenticada y genera avisos desde la base de datos.
+2. `20261209000800_private_messaging_and_requests.sql`
+   - Crea conversaciones, integrantes y mensajes; incorpora solicitudes pendientes, aceptación/rechazo/cancelación y lectura de mensajes.
+   - Crea el bucket privado `message-media` para imágenes compartidas en chats, con acceso restringido a los participantes activos.
+   - Depende de `notifications`, `blocked_profiles` y `user_follows` creadas en `007`.
+3. `20261209000900_enable_private_message_realtime.sql`
+   - Agrega `messages` a la publicación `supabase_realtime` para que el chat reciba mensajes entrantes sin recargar.
+   - Es idempotente y conserva RLS; cada suscriptor solo recibe filas que sus políticas le permiten leer. La app mantiene un refresco periódico como respaldo.
+
+Michael confirmó previamente que las migraciones `005` y `006` se ejecutaron para corregir el flujo de edición de casos. Por tanto, ejecutar **solo `007` y luego `008`**, una por una, y confirmar que el editor sigue conectado a `WayFinder-Dev`. No volver a correr `001`–`006`.
+
+La app conecta comentarios, reacciones, seguimiento/guardados, conexiones, preferencias y avisos, solicitudes de mensaje y chat con estos contratos. Para recibir mensajes en tiempo real, ejecutar también `009` después de `008`. El proyecto se compila localmente; la validez en Supabase depende de ejecutar las migraciones en orden y comprobar las políticas y flujos con dos cuentas de prueba.
+
 ## Estado actual
 
-El equipo ya creó el proyecto alojado `WayFinder-Dev` y decidió crear y administrar las tablas desde su SQL Editor. La migración de perfiles y elegibilidad de cuenta ya fue ejecutada por el equipo. La migración de Storage para fotos de perfil debe ejecutarse desde el SQL Editor antes de probar la carga de imágenes.
+El equipo trabaja en `WayFinder-Dev` desde el SQL Editor. Michael confirmó la ejecución de las migraciones `005` y `006`; la ejecución de `007` y `008` queda pendiente siguiendo el orden indicado arriba. No volver a ejecutar migraciones ya aplicadas.

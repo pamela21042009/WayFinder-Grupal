@@ -1,9 +1,10 @@
 <article class="case-card">
   <header class="post-header">
-    <div class="author-avatar" aria-hidden="true">{{ post.authorInitials }}</div>
+    @if (authorAvatarAvailable) { <img class="author-avatar" [src]="post.authorAvatar" alt="" (error)="markAuthorAvatarUnavailable()" /> }
+    @else { <div class="author-avatar" aria-hidden="true">{{ post.authorInitials }}</div> }
     <div class="post-author">
       <a class="post-author-profile" [routerLink]="['/profile', post.authorUsername]">{{ post.author }}</a>
-      <span>{{ post.published }} <span aria-hidden="true">·</span> <ion-icon name="globe-outline" aria-label="Público"></ion-icon></span>
+      <span>{{ post.published }} <span aria-hidden="true">·</span> <ion-icon name="globe-outline" aria-label="Público"></ion-icon>@if (post.isSample) { <small class="sample-data-label">Datos de muestra</small> }</span>
     </div>
     <div class="post-menu-container">
       <button class="icon-action post-menu" type="button" [attr.aria-label]="'Más opciones para la publicación de ' + post.subject" aria-haspopup="menu" [attr.aria-expanded]="menuOpen" [attr.aria-controls]="'post-options-' + post.id" (click)="toggleMenu($event)">
@@ -31,7 +32,9 @@
   <div class="case-content">
     <div class="case-image-wrap">
       <a class="case-image-link" [routerLink]="['/cases', post.id]" [attr.aria-label]="'Ver el caso de ' + post.subject">
+        @if (post.image) {
         <img class="case-image" [src]="post.image" [alt]="'Fotografía de ' + post.subject" loading="lazy" />
+        } @else { <span class="case-image-placeholder" aria-label="Sin foto pública"><ion-icon name="information-circle" aria-hidden="true"></ion-icon></span> }
       </a>
     </div>
     <div class="case-details">
@@ -45,8 +48,8 @@
   </div>
 
   <div class="case-actions" aria-label="Interacciones de la publicación">
-    <button type="button" [disabled]="!restrictions.canUse('like')" [class.liked]="post.liked" [attr.aria-pressed]="post.liked" [attr.aria-label]="post.liked ? 'Quitar reacción' : 'Reaccionar'" (click)="reactionToggled.emit(post)">
-      <ion-icon [name]="post.liked ? 'heart' : 'heart-outline'" aria-hidden="true"></ion-icon><span>{{ formatCount(post.likes, post.liked) }}</span>
+    <button type="button" [disabled]="!restrictions.canUse('like') || post.reactionPending" [class.liked]="post.liked" [attr.aria-pressed]="post.liked" [attr.aria-label]="post.liked ? 'Quitar reacción' : 'Reaccionar'" [attr.aria-busy]="post.reactionPending" (click)="reactionToggled.emit(post)">
+      <ion-icon [name]="post.liked ? 'heart' : 'heart-outline'" aria-hidden="true"></ion-icon><span>{{ formatCount(post.likes) }}</span>
     </button>
     <button type="button" [attr.aria-label]="'Ver ' + post.comments + ' comentarios'" (click)="commentsRequested.emit(post)">
       <ion-icon name="chatbubble-outline" aria-hidden="true"></ion-icon><span>{{ post.comments }}</span>

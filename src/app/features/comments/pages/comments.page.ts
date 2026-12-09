@@ -1,4 +1,4 @@
-import { Component, ElementRef, ViewChild, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, ViewChild, inject } from '@angular/core';
 import { Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -19,6 +19,8 @@ import { BrandMarkComponent } from '../../../shared/components/brand-mark/brand-
 import { publicCaseDetails, type PublicCaseDetail } from '../../case-detail/data/case-detail.mock';
 import { publicCommentsByCase, type PublicComment, type PublicCommentReply } from '../data/public-comments.mock';
 import { AccountRestrictionService } from '../../../core/services/account-restriction.service';
+import { SocialBackendService, type SocialCommentRow } from '../../../core/services/social-backend.service';
+import { PublicCasesService } from '../../../core/services/public-cases.service';
 
 addIcons({
   chatbubbleEllipsesOutline,
@@ -41,21 +43,143 @@ export class CommentsPage {
   private readonly router = inject(Router);
   private readonly location = inject(Location);
   readonly restrictions = inject(AccountRestrictionService);
+  private readonly social = inject(SocialBackendService);
+  private readonly publicCases = inject(PublicCasesService);
+  private readonly changeDetector = inject(ChangeDetectorRef);
   @ViewChild('commentInput') private commentInput?: ElementRef<HTMLTextAreaElement>;
-  readonly caseDetail: PublicCaseDetail | undefined;
+  caseDetail: PublicCaseDetail | undefined;
   comments: PublicComment[] = [];
   readonly expandedCommentIds = new Set<string>();
   draft = '';
   replyTarget: PublicComment | null = null;
   toastOpen = false;
   toastMessage = '';
+  caseLoading = false;
+  commentLoading = false;
+  commentLoadError = false;
+  sendingComment = false;
+  private readonly caseId: string;
+  private readonly serverBacked: boolean;
+  private currentUserId = '';
+  private commentsRefreshTimer?: ReturnType<typeof setInterval>;
+  private commentsRefreshInProgress = false;
   constructor() {
-    const caseId = this.route.snapshot.paramMap.get('id') ?? '';
-    this.caseDetail = publicCaseDetails.find((item) => item.id === caseId);
-    this.comments = (publicCommentsByCase[caseId] ?? []).map((comment) => ({
+    this.caseId = this.route.snapshot.paramMap.get('id') ?? '';
+    this.serverBacked = /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(this.caseId);
+    this.caseDetail = publicCaseDetails.find((item) => item.id === this.caseId);
+    this.comments = (publicCommentsByCase[this.caseId] ?? []).map((comment) => ({
       ...comment,
       replies: comment.replies?.map((reply) => ({ ...reply })) ?? [],
     }));
+    if (this.serverBacked) {
+      this.caseLoading = true;
+      this.commentLoading = true;
+      void this.loadServerCaseAndComments();
+    }
+  }
+
+  ionViewDidEnter(): void {
+    if (!this.serverBacked) return;
+    if (!this.commentLoading) void this.loadServerComments(false);
+    this.commentsRefreshTimer = setInterval(() => {
+      if ((typeof document === 'undefined' || document.visibilityState !== 'hidden') && !this.commentLoading) {
+        void this.loadServerComments(false);
+      }
+    }, 6000);
+  }
+
+  ionViewWillLeave(): void {
+    if (this.commentsRefreshTimer) clearInterval(this.commentsRefreshTimer);
+    this.commentsRefreshTimer = undefined;
+  }
+
+  private async loadServerCaseAndComments(): Promise<void> {
+    try {
+      const caseDetail = await this.publicCases.getPublishedCase(this.caseId);
+      this.caseDetail = caseDetail as PublicCaseDetail | null ?? undefined;
+      if (!this.caseDetail) {
+        this.showToast('Esta publicación ya no está disponible.');
+        return;
+      }
+      try {
+        const [userId, rows] = await Promise.all([
+          this.social.getCurrentUserId(),
+          this.social.listComments(this.caseId),
+        ]);
+        this.currentUserId = userId;
+        this.comments = this.toCommentTree(rows);
+        this.commentLoadError = false;
+      } catch (error) {
+        console.error('No se pudieron cargar los comentarios públicos.', error);
+        this.commentLoadError = true;
+        this.showToast('No se pudieron cargar los comentarios. Revisa la conexión.');
+      }
+    } catch (error) {
+      console.error('No se pudieron cargar los comentarios públicos.', error);
+      this.showToast('No se pudieron cargar los comentarios. Revisa la conexión.');
+    } finally {
+      this.caseLoading = false;
+      this.commentLoading = false;
+      this.changeDetector.markForCheck();
+    }
+  }
+
+  private async loadServerComments(showError = true): Promise<boolean> {
+    if (this.commentsRefreshInProgress) return false;
+    this.commentsRefreshInProgress = true;
+    this.commentLoading = true;
+    try {
+      const [userId, rows] = await Promise.all([this.social.getCurrentUserId(), this.social.listComments(this.caseId)]);
+      this.currentUserId = userId;
+      this.comments = this.toCommentTree(rows);
+      this.commentLoadError = false;
+      return true;
+    } catch (error) {
+      console.error('No se pudieron cargar los comentarios públicos.', error);
+      this.commentLoadError = true;
+      if (showError) this.showToast('No se pudieron actualizar los comentarios. Revisa la conexión.');
+      return false;
+    } finally {
+      this.commentsRefreshInProgress = false;
+      this.commentLoading = false;
+      this.changeDetector.markForCheck();
+    }
+  }
+
+  retryServerComments(): void {
+    if (this.serverBacked && !this.commentLoading) void this.loadServerComments();
+  }
+
+  private toCommentTree(rows: SocialCommentRow[]): PublicComment[] {
+    const comments = new Map<string, PublicComment>();
+    const roots: PublicComment[] = [];
+    for (const row of rows) {
+      const name = row.author?.display_name ?? 'Usuario';
+      const item: PublicComment = {
+        id: row.id,
+        author: row.author_user_id === this.currentUserId ? 'Tú' : name,
+        username: row.author?.username,
+        initials: name.trim().split(/\s+/).slice(0, 2).map((part) => part[0] ?? '').join('').toUpperCase() || 'U',
+        avatarUrl: this.social.getAvatarUrl(row.author?.avatar_public_path ?? null),
+        published: this.relativeTime(row.created_at),
+        message: row.body,
+        likes: row.like_count ?? 0,
+        liked: row.viewer_liked ?? false,
+        replies: [],
+      };
+      comments.set(row.id, item);
+      if (row.parent_id) comments.get(row.parent_id)?.replies?.push(item);
+      else roots.push(item);
+    }
+    return roots;
+  }
+
+  private relativeTime(value: string): string {
+    const elapsed = (Date.now() - new Date(value).getTime()) / 1000;
+    const units: Array<[Intl.RelativeTimeFormatUnit, number]> = [['day', 86400], ['hour', 3600], ['minute', 60]];
+    const formatter = new Intl.RelativeTimeFormat('es', { numeric: 'auto' });
+    for (const [unit, seconds] of units) if (elapsed >= seconds) return formatter.format(-Math.round(elapsed / seconds), unit);
+    return 'Ahora';
   }
 
   get totalComments(): number {
@@ -74,10 +198,27 @@ export class CommentsPage {
     void this.router.navigateByUrl('/explore');
   }
 
-  toggleReaction(comment: PublicComment | PublicCommentReply): void {
-    if (!this.restrictions.canUse('like')) return;
-    comment.liked = !comment.liked;
+  async toggleReaction(comment: PublicComment | PublicCommentReply): Promise<void> {
+    if (!this.restrictions.canUse('like') || comment.reactionPending) return;
+    const nextLiked = !comment.liked;
+    comment.reactionPending = true;
+    this.changeDetector.markForCheck();
+    if (this.serverBacked) {
+      try {
+        comment.liked = await this.social.setCommentReaction(comment.id, nextLiked);
+        comment.likes = Math.max(0, comment.likes + (comment.liked ? 1 : -1));
+        await this.loadServerComments(false);
+      } catch { this.showToast('No se pudo actualizar la reacción. Inténtalo de nuevo.'); }
+      finally {
+        comment.reactionPending = false;
+        this.changeDetector.markForCheck();
+      }
+      return;
+    }
+    comment.liked = nextLiked;
     comment.likes += comment.liked ? 1 : -1;
+    comment.reactionPending = false;
+    this.changeDetector.markForCheck();
   }
 
   toggleReplies(comment: PublicComment): void {
@@ -100,14 +241,35 @@ export class CommentsPage {
     this.draft = '';
   }
 
-  submitComment(): void {
-    if (!this.restrictions.canUse('comment')) return;
+  async submitComment(): Promise<void> {
+    if (!this.restrictions.canUse('comment') || this.sendingComment) return;
     const message = this.draft.trim();
     if (!message || message.length > 500) return;
 
+    if (this.serverBacked) {
+      this.sendingComment = true;
+      this.changeDetector.markForCheck();
+      try {
+        await this.social.addComment(this.caseId, message, this.replyTarget?.id);
+        const wasReply = Boolean(this.replyTarget);
+        this.replyTarget = null;
+        this.draft = '';
+        const refreshed = await this.loadServerComments(false);
+        this.showToast(refreshed
+          ? (wasReply ? 'Respuesta añadida.' : 'Comentario añadido.')
+          : 'Se publicó, pero no se pudo actualizar la lista. Vuelve a intentarlo en un momento.');
+      } catch (error) {
+        this.showToast(error instanceof Error ? error.message : 'No se pudo publicar el comentario.');
+      } finally {
+        this.sendingComment = false;
+        this.changeDetector.markForCheck();
+      }
+      return;
+    }
     const newComment: PublicComment = {
       id: `local-${Date.now()}`,
       author: 'Tú',
+      username: undefined,
       initials: 'T',
       published: 'Ahora',
       message,
@@ -132,5 +294,6 @@ export class CommentsPage {
   showToast(message: string): void {
     this.toastMessage = message;
     this.toastOpen = true;
+    this.changeDetector.markForCheck();
   }
 }

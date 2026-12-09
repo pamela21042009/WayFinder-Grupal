@@ -13,6 +13,8 @@ export interface PublicCaseDetail {
   publisher: string;
   publisherUsername: string;
   publisherInitials: string;
+  publisherAvatar?: string;
+  isSample?: boolean;
   published: string;
   photos: string[];
   update?: string;
@@ -24,6 +26,7 @@ export interface PublicCaseDetail {
 export const publicCaseDetails: PublicCaseDetail[] = [
   {
     id: 'case-001',
+    isSample: true,
     personName: 'Valeria Rodríguez',
     age: 18,
     status: 'Búsqueda activa',
@@ -33,7 +36,7 @@ export const publicCaseDetails: PublicCaseDetail[] = [
     disappearanceDate: '2026-10-14',
     reported: '14 oct. 2026',
     lastSeenDescription: 'Vista por última vez en la zona norte. Cualquier información pública y responsable puede ayudar.',
-    clothingDescription: 'Sudadera oscura, jeans azules y tenis blancos.',
+    clothingDescription: 'Vista por última vez en la zona norte. Cualquier información pública y responsable puede ayudar.',
     publisher: 'María Fernández',
     publisherUsername: 'maria-fernandez',
     publisherInitials: 'MF',
@@ -49,6 +52,7 @@ export const publicCaseDetails: PublicCaseDetail[] = [
   },
   {
     id: 'case-002',
+    isSample: true,
     personName: 'Daniel Torres',
     age: 18,
     status: 'Búsqueda activa',
@@ -58,7 +62,7 @@ export const publicCaseDetails: PublicCaseDetail[] = [
     disappearanceDate: '2026-10-12',
     reported: '12 oct. 2026',
     lastSeenDescription: 'Fue visto por última vez en una zona pública de la ciudad. Cualquier información pública y responsable puede ayudar.',
-    clothingDescription: 'Sudadera gris.',
+    clothingDescription: 'Fue visto por última vez en una zona pública de la ciudad. Cualquier información pública y responsable puede ayudar.',
     publisher: 'Carlos M. Pérez',
     publisherUsername: 'carlos-perez',
     publisherInitials: 'CP',

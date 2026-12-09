@@ -111,6 +111,9 @@
 .profile-publication-card { overflow: hidden; border: 1px solid #e8eee8; border-radius: 19px; background: #fff; box-shadow: 0 5px 16px rgb(31 65 43 / 7%); }
 .publication-image { display: block; overflow: hidden; height: clamp(170px, 48vw, 245px); background: #e6eee6; }
 .publication-image img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.publication-image-placeholder { display: flex; width: 100%; height: 100%; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: linear-gradient(145deg, #edf5ee, #dfece1); color: #5c8066; }
+.publication-image-placeholder ion-icon { font-size: 30px; }
+.publication-image-placeholder small { font-size: 11px; font-weight: 600; }
 .publication-copy { padding: 13px 14px 14px; }
 .publication-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .case-status-pill { display: inline-flex; max-width: 70%; align-items: center; gap: 5px; padding: 6px 10px; border-radius: 16px; background: #e8f4e8; color: #2e7047; font-size: 10px; font-weight: 700; }

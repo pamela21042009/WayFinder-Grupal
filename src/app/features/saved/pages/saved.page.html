@@ -24,7 +24,8 @@
         @for (item of savedCases; track item.id) {
           <article class="saved-case-card">
             <button class="case-open" type="button" (click)="openCase(item.id)" [attr.aria-label]="'Abrir caso de ' + item.personName">
-              <img [src]="item.photos[0]" [alt]="'Fotografía pública del caso de ' + item.personName" />
+              @if (hasCasePhoto(item)) { <img [src]="item.photos[0]" [alt]="'Fotografía pública del caso de ' + item.personName" (error)="onCasePhotoError(item)" /> }
+              @else { <span class="case-no-photo" aria-label="Este caso no tiene fotografía pública"><ion-icon name="image-outline" aria-hidden="true"></ion-icon><small>Sin foto pública</small></span> }
               <span class="case-copy"><strong>{{ item.personName }}</strong><span class="case-location"><ion-icon name="location-outline" aria-hidden="true"></ion-icon>{{ item.city }}</span><span class="case-date"><ion-icon name="calendar-outline" aria-hidden="true"></ion-icon>{{ item.reported }}</span><span class="case-status" [class.review]="item.status !== 'Búsqueda activa'"><i aria-hidden="true"></i>{{ item.status }}</span><small>Caso de muestra</small></span>
             </button>
             <div class="case-actions">
@@ -40,7 +41,7 @@
         <div class="section-heading"><h2><ion-icon name="person-outline" aria-hidden="true"></ion-icon>Personas seguidas</h2><span>{{ followedPeople.length }} {{ followedPeople.length === 1 ? 'perfil' : 'perfiles' }}</span></div>
         @for (profile of followedPeople; track profile.username) {
           <article class="followed-person-card">
-            <a class="person-open" [routerLink]="['/profile', profile.username]"><span class="person-avatar" aria-hidden="true">{{ profile.initials }}</span><span class="person-copy"><strong>{{ profile.displayName }}</strong><small>@{{ profile.username }}</small></span><ion-icon class="person-chevron" name="chevron-forward-outline" aria-hidden="true"></ion-icon></a>
+            <a class="person-open" [routerLink]="['/profile', profile.username]">@if (profile.avatarUrl) { <img class="person-avatar" [src]="profile.avatarUrl" alt="" aria-hidden="true" /> } @else { <span class="person-avatar" aria-hidden="true">{{ profile.initials }}</span> }<span class="person-copy"><strong>{{ profile.displayName }}</strong><small>@{{ profile.username }}</small></span><ion-icon class="person-chevron" name="chevron-forward-outline" aria-hidden="true"></ion-icon></a>
             <button class="following-button" type="button" [attr.aria-label]="'Dejar de seguir a ' + profile.displayName" (click)="toggleFollow(profile)"><ion-icon name="checkmark-outline" aria-hidden="true"></ion-icon><span>Siguiendo</span></button>
           </article>
         } @empty {
@@ -49,7 +50,7 @@
       }
     </section>
 
-    <aside class="sample-note"><ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon><span>El contenido y los cambios mostrados son de muestra para esta sesión.</span></aside>
+    <aside class="sample-note"><ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon><span>Tus casos guardados y perfiles seguidos se sincronizan con tu cuenta.</span></aside>
   </main>
 </ion-content>
 

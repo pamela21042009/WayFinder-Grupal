@@ -55,8 +55,16 @@ export class NotificationsPage {
     { id: 'system', label: 'Alertas', icon: 'shield-checkmark-outline' },
   ];
 
+  async ionViewWillEnter(): Promise<void> {
+    try { await this.store.loadFromServer(); }
+    catch (error) {
+      console.error('No se pudieron cargar las notificaciones.', error);
+      this.showToast('No se pudieron cargar los avisos. Revisa la conexión.');
+    }
+  }
 
-  get notifications(): AppNotification[] { return this.store.notifications; }
+
+  get notifications(): AppNotification[] { this.store.revision(); return this.store.notifications; }
 
   get visibleNotifications(): AppNotification[] {
     return this.activeFilter === 'all'
@@ -72,14 +80,17 @@ export class NotificationsPage {
     this.activeFilter = filter;
   }
 
-  markAllAsRead(): void {
+  async markAllAsRead(): Promise<void> {
     if (!this.unreadCount) return;
-    this.store.markAllAsRead();
-    this.showToast('Todos los avisos quedaron marcados como leídos.');
+    try {
+      await this.store.markAllAsRead();
+      this.showToast('Todos los avisos quedaron marcados como leídos.');
+    } catch { this.showToast('No se pudieron actualizar los avisos. Inténtalo de nuevo.'); }
   }
 
-  openNotification(notification: AppNotification): void {
-    this.store.markAsRead(notification.id);
+  async openNotification(notification: AppNotification): Promise<void> {
+    try { await this.store.markAsRead(notification.id); }
+    catch { this.showToast('No se pudo actualizar el aviso, pero puedes abrir su contenido.'); }
     if (notification.route) {
       void this.router.navigate(notification.route);
       return;

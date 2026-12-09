@@ -1,5 +1,7 @@
 <ion-content class="case-detail-content" [fullscreen]="true">
-  @if (caseDetail; as item) {
+  @if (caseLoading) {
+    <main class="case-not-found" role="status" aria-live="polite"><div class="not-found-icon"><ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon></div><h1>Cargando caso</h1><p>Estamos recuperando la publicación pública.</p></main>
+  } @else if (caseDetail; as item) {
     <main class="case-detail-page">
       <section class="case-hero" aria-label="Fotografía principal del caso">
         @if (currentPhoto) {
@@ -21,7 +23,7 @@
       <article class="case-detail-card">
         <header class="case-title-block">
           <div>
-            <span class="eyebrow">CASO PÚBLICO · DATOS DE DEMOSTRACIÓN</span>
+            <span class="eyebrow">{{ item.isSample ? 'CASO PÚBLICO · DATOS DE MUESTRA' : 'CASO PÚBLICO' }}</span>
             <h1>{{ item.personName }}</h1>
             <span class="case-status-badge"><ion-icon name="warning-outline" aria-hidden="true"></ion-icon>{{ item.status }}</span>
           </div>
@@ -31,7 +33,7 @@
         </header>
 
         <div class="case-facts" aria-label="Datos públicos del caso">
-          <span><ion-icon name="person-outline" aria-hidden="true"></ion-icon>{{ item.age }} años</span>
+          @if (item.age > 0) { <span><ion-icon name="person-outline" aria-hidden="true"></ion-icon>{{ item.age }} años aprox.</span> }
           <span><ion-icon name="location-outline" aria-hidden="true"></ion-icon>{{ item.city }}</span>
           <span><ion-icon name="calendar-outline" aria-hidden="true"></ion-icon>{{ item.reported }}</span>
         </div>
@@ -43,6 +45,7 @@
           <p>La información de esta publicación no está verificada. Comparte datos con responsabilidad y no acudas a ubicaciones ni confrontes a nadie.</p>
         </aside>
 
+        @if (item.photos.length) {
         <section class="photo-section" aria-labelledby="photos-heading">
           <div class="section-heading">
             <h2 id="photos-heading"><ion-icon name="images-outline" aria-hidden="true"></ion-icon> Fotos del caso</h2>
@@ -60,24 +63,29 @@
             }
           </div>
         </section>
+        }
 
         <section class="additional-details" aria-labelledby="details-heading">
           <h2 id="details-heading"><ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon> Detalles compartidos</h2>
           <ul>
             <li><ion-icon name="calendar-outline" aria-hidden="true"></ion-icon><span>Fecha del reporte: {{ item.reported }}</span></li>
             <li><ion-icon name="location-outline" aria-hidden="true"></ion-icon><span>Referencia pública: {{ item.city }} ({{ item.area }})</span></li>
-            <li><ion-icon name="shirt-outline" aria-hidden="true"></ion-icon><span>Ropa descrita: {{ item.clothingDescription }}</span></li>
+            @if (item.clothingDescription) { <li><ion-icon name="shirt-outline" aria-hidden="true"></ion-icon><span>Ropa descrita: {{ item.clothingDescription }}</span></li> }
           </ul>
         </section>
 
         <section class="publisher-row" aria-label="Autor de la publicación">
-          <div class="publisher-avatar" aria-hidden="true">{{ item.publisherInitials }}</div>
+          @if (item.publisherAvatar) {
+            <img class="publisher-avatar" [src]="item.publisherAvatar" [alt]="'Foto de perfil de ' + item.publisher" (error)="onPublisherAvatarError(item)" />
+          } @else {
+            <div class="publisher-avatar" aria-hidden="true">{{ item.publisherInitials }}</div>
+          }
           <div class="publisher-copy"><span>Publicado por</span><a [routerLink]="['/profile', item.publisherUsername]">{{ item.publisher }}</a><small>{{ item.published }}</small></div>
           <button type="button" class="follow-button" [class.following]="following" [attr.aria-pressed]="following" (click)="toggleFollowing()">{{ following ? 'Siguiendo' : 'Seguir' }}</button>
         </section>
 
         <section class="case-detail-actions" aria-label="Acciones del caso">
-          <button type="button" class="reaction-button" [disabled]="!restrictions.canUse('like')" [class.liked]="liked" [attr.aria-pressed]="liked" [attr.aria-label]="liked ? 'Quitar reacción' : 'Reaccionar'" (click)="liked = !liked"><ion-icon [name]="liked ? 'heart' : 'heart-outline'" aria-hidden="true"></ion-icon><span>{{ formatCount(item.likes, liked) }}</span></button>
+          <button type="button" class="reaction-button" [disabled]="!restrictions.canUse('like') || reactionPending" [class.liked]="liked" [attr.aria-pressed]="liked" [attr.aria-label]="liked ? 'Quitar reacción' : 'Reaccionar'" [attr.aria-busy]="reactionPending" (click)="toggleReaction()"><ion-icon [name]="liked ? 'heart' : 'heart-outline'" aria-hidden="true"></ion-icon><span>{{ formatCount(item.likes) }}</span></button>
           <a class="comments-button" [routerLink]="['/cases', item.id, 'comments']"><ion-icon name="chatbubble-outline" aria-hidden="true"></ion-icon><span>{{ item.comments }} comentarios</span></a>
           <a class="information-button" [routerLink]="['/reports/new']" [queryParams]="{ caseId: item.id }"><ion-icon name="chatbubble-outline" aria-hidden="true"></ion-icon><span>Tengo información</span></a>
         </section>

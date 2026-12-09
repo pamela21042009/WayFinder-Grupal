@@ -6,9 +6,12 @@
       <span class="header-spacer" aria-hidden="true"></span>
     </header>
 
-    @if (caseDetail; as item) {
+    @if (caseLoading) {
+      <section class="comments-not-found" role="status" aria-live="polite"><span><ion-icon name="chatbubble-ellipses-outline" aria-hidden="true"></ion-icon></span><h1>Cargando publicación</h1><p>Estamos cargando el caso y sus comentarios.</p></section>
+    } @else if (caseDetail; as item) {
       <section class="comments-case-context" aria-label="Publicación">
-        <img [src]="item.photos[0]" [alt]="'Foto del caso de ' + item.personName" />
+        @if (item.photos[0]) { <img [src]="item.photos[0]" [alt]="'Foto del caso de ' + item.personName" /> }
+        @else { <span class="comment-avatar" aria-hidden="true"><ion-icon name="information-circle-outline"></ion-icon></span> }
         <div>
           <span>CONVERSACIÓN PÚBLICA</span>
           <strong>{{ item.personName }}</strong>
@@ -32,14 +35,20 @@
       </aside>
 
       <section class="comments-list" aria-label="Comentarios recientes">
+        @if (commentLoading && !comments.length) {
+          <div class="comments-empty" role="status" aria-live="polite"><span><ion-icon name="chatbubble-ellipses-outline" aria-hidden="true"></ion-icon></span><h2>Cargando comentarios</h2><p>Un momento, estamos actualizando esta conversación.</p></div>
+        } @else if (commentLoadError) {
+          <div class="comments-empty" role="alert"><span><ion-icon name="warning-outline" aria-hidden="true"></ion-icon></span><h2>No se pudieron cargar</h2><p>Revisa tu conexión y vuelve a intentarlo.</p><button type="button" (click)="retryServerComments()">Reintentar</button></div>
+        } @else {
         @for (comment of comments; track comment.id) {
           <article class="comment-card">
-            <div class="comment-avatar" aria-hidden="true">{{ comment.initials }}</div>
+            @if (comment.avatarUrl) { <img class="comment-avatar" [src]="comment.avatarUrl" alt="" aria-hidden="true" /> }
+            @else { <div class="comment-avatar" aria-hidden="true">{{ comment.initials }}</div> }
             <div class="comment-body">
-              <header class="comment-author-row"><strong>{{ comment.author }}</strong><span>{{ comment.published }}</span></header>
+              <header class="comment-author-row"><strong>{{ comment.author }}</strong>@if (comment.username) { <small class="comment-username">@{{ comment.username }}</small> }<span class="comment-time">{{ comment.published }}</span></header>
               <p>{{ comment.message }}</p>
               <div class="comment-actions">
-                <button type="button" [disabled]="!restrictions.canUse('like')" [class.reacted]="comment.liked" [attr.aria-pressed]="comment.liked" [attr.aria-label]="comment.liked ? 'Quitar reacción al comentario' : 'Reaccionar al comentario'" (click)="toggleReaction(comment)">
+                <button type="button" [disabled]="!restrictions.canUse('like') || comment.reactionPending" [class.reacted]="comment.liked" [attr.aria-pressed]="comment.liked" [attr.aria-label]="comment.liked ? 'Quitar reacción al comentario' : 'Reaccionar al comentario'" [attr.aria-busy]="comment.reactionPending" (click)="toggleReaction(comment)">
                   <ion-icon [name]="comment.liked ? 'heart' : 'heart-outline'" aria-hidden="true"></ion-icon><span>{{ comment.likes }}</span>
                 </button>
                 <button type="button" [disabled]="!restrictions.canUse('comment')" (click)="respondTo(comment)">Responder</button>
@@ -59,12 +68,13 @@
                 <div class="comment-replies" aria-label="Respuestas a este comentario">
                   @for (reply of comment.replies; track reply.id) {
                     <article class="comment-reply">
-                      <div class="comment-avatar reply-avatar" aria-hidden="true">{{ reply.initials }}</div>
+                      @if (reply.avatarUrl) { <img class="comment-avatar reply-avatar" [src]="reply.avatarUrl" alt="" aria-hidden="true" /> }
+                      @else { <div class="comment-avatar reply-avatar" aria-hidden="true">{{ reply.initials }}</div> }
                       <div class="reply-body">
-                        <header class="comment-author-row"><strong>{{ reply.author }}</strong><span>{{ reply.published }}</span></header>
+                        <header class="comment-author-row"><strong>{{ reply.author }}</strong>@if (reply.username) { <small class="comment-username">@{{ reply.username }}</small> }<span class="comment-time">{{ reply.published }}</span></header>
                         <p>{{ reply.message }}</p>
                         <div class="comment-actions">
-                          <button type="button" [disabled]="!restrictions.canUse('like')" [class.reacted]="reply.liked" [attr.aria-pressed]="reply.liked" [attr.aria-label]="reply.liked ? 'Quitar reacción a la respuesta' : 'Reaccionar a la respuesta'" (click)="toggleReaction(reply)">
+                          <button type="button" [disabled]="!restrictions.canUse('like') || reply.reactionPending" [class.reacted]="reply.liked" [attr.aria-pressed]="reply.liked" [attr.aria-label]="reply.liked ? 'Quitar reacción a la respuesta' : 'Reaccionar a la respuesta'" [attr.aria-busy]="reply.reactionPending" (click)="toggleReaction(reply)">
                             <ion-icon [name]="reply.liked ? 'heart' : 'heart-outline'" aria-hidden="true"></ion-icon><span>{{ reply.likes }}</span>
                           </button>
                         </div>
@@ -87,6 +97,7 @@
         } @empty {
           <div class="comments-empty"><span><ion-icon name="chatbubble-ellipses-outline" aria-hidden="true"></ion-icon></span><h2>Aún no hay comentarios</h2><p>Inicia una conversación respetuosa sobre esta publicación.</p></div>
         }
+        }
       </section>
 
     } @else {
@@ -103,9 +114,9 @@
     <div class="composer-row">
       <span class="composer-avatar" aria-hidden="true"><ion-icon name="person-outline"></ion-icon></span>
       <label class="visually-hidden" for="comment-input">Escribe un comentario</label>
-      <textarea #commentInput id="comment-input" name="comment" [(ngModel)]="draft" [disabled]="!restrictions.canUse('comment')" required maxlength="500" rows="1" [placeholder]="restrictions.canUse('comment') ? (replyTarget ? 'Escribe una respuesta...' : 'Agrega un comentario...') : 'Comentar no está disponible para esta cuenta'" aria-label="Escribe un comentario"></textarea>
+      <textarea #commentInput id="comment-input" name="comment" [(ngModel)]="draft" [disabled]="!restrictions.canUse('comment') || sendingComment" required maxlength="500" rows="1" [placeholder]="restrictions.canUse('comment') ? (replyTarget ? 'Escribe una respuesta...' : 'Agrega un comentario...') : 'Comentar no está disponible para esta cuenta'" aria-label="Escribe un comentario"></textarea>
       @if (draft.trim().length > 0) {
-        <button class="send-comment-button" type="submit" [disabled]="draft.length > 500" aria-label="Enviar comentario"><ion-icon name="send-outline" aria-hidden="true"></ion-icon></button>
+      <button class="send-comment-button" type="submit" [disabled]="draft.length > 500 || sendingComment" [attr.aria-busy]="sendingComment" aria-label="Enviar comentario"><ion-icon name="send-outline" aria-hidden="true"></ion-icon></button>
       }
     </div>
   </form>

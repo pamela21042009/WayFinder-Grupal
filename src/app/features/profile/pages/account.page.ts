@@ -18,6 +18,8 @@ import { BottomNavigationComponent } from '../../../shared/components/bottom-nav
 import { BrandMarkComponent } from '../../../shared/components/brand-mark/brand-mark.component';
 import { ShareLinkDialogComponent } from '../../../shared/components/share-link-dialog/share-link-dialog.component';
 import type { PublicCaseDetail } from '../../case-detail/data/case-detail.mock';
+import { PublicCasesService } from '../../../core/services/public-cases.service';
+import { SocialBackendService } from '../../../core/services/social-backend.service';
 
 addIcons({
   briefcaseOutline,
@@ -37,15 +39,20 @@ addIcons({
 export class AccountPage {
   private readonly shareService = inject(PublicCaseShareService);
   private readonly auth = inject(AuthService);
+  private readonly casesService = inject(PublicCasesService);
+  private readonly social = inject(SocialBackendService);
 
-  readonly publicCases: PublicCaseDetail[] = [];
+  publicCases: PublicCaseDetail[] = [];
   readonly isLoading = signal(true);
   readonly profileError = signal('');
+  readonly socialCounts = signal({ followers: 0, following: 0 });
 
   toastOpen = false;
   toastMessage = '';
   shareLinkOpen = false;
   shareLinkUrl = '';
+  private socialPollTimer?: ReturnType<typeof setInterval>;
+  private socialPollInFlight = false;
 
   get profile() {
     const profile = this.auth.currentProfile();
@@ -55,21 +62,75 @@ export class AccountPage {
       initials: profile?.display_name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? '').join('') || 'WF',
       avatarUrl: profile?.avatar_public_path ? this.auth.getPublicAvatarUrl(profile.avatar_public_path) : undefined,
       bio: profile?.bio_public ?? '',
-      publishedCases: 0,
-      followers: 0,
-      following: 0,
+      publishedCases: this.publicCases.length,
+      followers: this.socialCounts().followers,
+      following: this.socialCounts().following,
     };
   }
 
   async ionViewWillEnter(): Promise<void> {
+    this.stopSocialPolling();
     if (!this.auth.currentProfile()) this.isLoading.set(true);
     this.profileError.set('');
     try {
-      await this.auth.getMyProfile();
+      const profile = await this.auth.getMyProfile();
+      const [casesResult, socialResult] = await Promise.allSettled([
+        this.casesService.listPublishedByUsername(profile.username),
+        this.social.getProfileSummary(profile.username),
+      ]);
+
+      if (casesResult.status === 'fulfilled') {
+        this.publicCases = casesResult.value as PublicCaseDetail[];
+      } else {
+        throw casesResult.reason;
+      }
+
+      if (socialResult.status === 'fulfilled') {
+        this.socialCounts.set({
+          followers: Number(socialResult.value?.follower_count ?? 0),
+          following: Number(socialResult.value?.following_count ?? 0),
+        });
+      } else {
+        console.error('No se pudieron cargar los contadores sociales del perfil.', socialResult.reason);
+        this.profileError.set('No se pudieron actualizar los contadores de seguidores.');
+      }
     } catch {
       this.profileError.set('No se pudo cargar tu perfil. Intenta recargar la pantalla.');
     } finally {
       this.isLoading.set(false);
+      this.startSocialPolling();
+    }
+  }
+
+  ionViewWillLeave(): void {
+    this.stopSocialPolling();
+  }
+
+  private startSocialPolling(): void {
+    const username = this.auth.currentProfile()?.username;
+    if (!username) return;
+    this.socialPollTimer = setInterval(() => void this.refreshSocialCounts(username), 5000);
+  }
+
+  private stopSocialPolling(): void {
+    if (this.socialPollTimer) clearInterval(this.socialPollTimer);
+    this.socialPollTimer = undefined;
+  }
+
+  private async refreshSocialCounts(username: string): Promise<void> {
+    if (this.socialPollInFlight) return;
+    this.socialPollInFlight = true;
+    try {
+      const summary = await this.social.getProfileSummary(username);
+      if (!summary) return;
+      this.socialCounts.set({
+        followers: Number(summary.follower_count),
+        following: Number(summary.following_count),
+      });
+    } catch {
+      // Mantiene la última cifra visible si hay una interrupción momentánea de red.
+    } finally {
+      this.socialPollInFlight = false;
     }
   }
 
