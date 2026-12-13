@@ -1,6 +1,10 @@
 <ion-content class="chat-content" [fullscreen]="true">
   <main class="chat-page">
-    @if (conversation; as peer) {
+    @if (isLoading()) {
+      <section class="chat-loading" role="status" aria-label="Cargando conversación">
+        <ion-spinner name="crescent"></ion-spinner>
+      </section>
+    } @else if (conversation(); as peer) {
       <header class="chat-header">
         <app-back-button ariaLabel="Volver a mensajes" (pressed)="goBack()"></app-back-button>
         <app-brand-mark brandClass="chat-brand" destination="/home" [imageSize]="38"></app-brand-mark>
@@ -36,7 +40,7 @@
 
       <section class="chat-thread" aria-label="Mensajes de la conversación">
         <div class="chat-day-divider"><span>Hoy</span></div>
-        @for (message of thread; track message.id) {
+        @for (message of thread(); track message.id) {
           <article class="chat-message" [class.outgoing]="message.sender === 'me'">
             @if (message.sender === 'them') {
               @if (peer.image) {
@@ -88,7 +92,7 @@
   </main>
 </ion-content>
 
-@if (conversation) {
+@if (conversation()) {
   <ion-footer class="chat-footer">
     @if (pendingImageUrl) {
       <div class="attachment-pending">

@@ -9,8 +9,11 @@ export interface CaseRegistrationDraft {
   lastKnownArea: string;
   description: string;
   isMinorCase: boolean;
+  minorPublicInfoAuthorized: boolean;
   photos: string[];
   primaryPhotoUrl: string | null;
+  caseId?: string;
+  isPublished?: boolean;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -19,6 +22,14 @@ export class CaseRegistrationDraftService {
 
   setDraft(draft: CaseRegistrationDraft): void {
     this.draft = draft;
+  }
+
+  setCaseId(caseId: string): void {
+    if (this.draft) this.draft.caseId = caseId;
+  }
+
+  setPublished(isPublished: boolean): void {
+    if (this.draft) this.draft.isPublished = isPublished;
   }
 
   takeDraft(): CaseRegistrationDraft | null {

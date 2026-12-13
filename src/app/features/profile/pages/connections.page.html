@@ -11,8 +11,6 @@
       <p>Gestiona quién te sigue, a quién sigues y las cuentas que bloqueaste.</p>
     </section>
 
-    <div class="connections-sample-note" role="note"><ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon>Las listas incluyen datos de muestra; los bloqueos que agregues se guardan en este navegador.</div>
-
     <nav class="connections-tabs" aria-label="Listas de personas">
       <button type="button" [class.active]="activeTab === 'followers'" [attr.aria-pressed]="activeTab === 'followers'" (click)="selectTab('followers')">
         <ion-icon name="people-outline" aria-hidden="true"></ion-icon><span>Seguidores</span><small>{{ followerCount }}</small>
@@ -41,7 +39,7 @@
           @if (activeTab === 'blocked') {
             <button class="connection-action unblock-action" type="button" (click)="unblockPerson(person)"><ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon><span>Desbloquear</span></button>
           } @else {
-            <button class="connection-action follow-action" type="button" [class.is-following]="activeTab === 'following' || person.following" (click)="toggleFollow(person)">
+            <button class="connection-action follow-action" type="button" [class.is-following]="activeTab === 'following' || person.following" [disabled]="isFollowPending(person.id)" (click)="toggleFollow(person)">
               <ion-icon [name]="activeTab === 'following' || person.following ? 'checkmark-outline' : 'person-add-outline'" aria-hidden="true"></ion-icon>
               <span>{{ activeTab === 'following' || person.following ? 'Siguiendo' : 'Seguir' }}</span>
             </button>

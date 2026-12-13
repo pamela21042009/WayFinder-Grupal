@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectorRef, Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { Location } from '@angular/common';
 import { FormsModule, NgForm } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -8,7 +8,8 @@ import { CaseRegistrationDraftService } from '../data/case-registration-draft.se
 import { BackButtonComponent } from '../../../shared/components/back-button/back-button.component';
 import { BrandMarkComponent } from '../../../shared/components/brand-mark/brand-mark.component';
 import { DateTimePickerComponent } from '../../../shared/components/date-time-picker/date-time-picker.component';
-import type { PublicCaseDetail } from '../../case-detail/data/case-detail.mock';
+import { publicCaseDetails, type PublicCaseDetail } from '../../case-detail/data/case-detail.mock';
+import { publicProfiles } from '../../profile/data/public-profiles.mock';
 import { PublicCasesService } from '../../../core/services/public-cases.service';
 import {
   arrowBackOutline,
@@ -28,6 +29,7 @@ import {
 interface CasePhoto {
   file: File | null;
   previewUrl: string;
+  storagePath: string | null;
 }
 
 addIcons({
@@ -53,18 +55,21 @@ addIcons({
 export class CaseRegistrationPage implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly location = inject(Location);
   private readonly draftService = inject(CaseRegistrationDraftService);
   private readonly publicCases = inject(PublicCasesService);
 
   step = 1;
   editMode = false;
+  caseLoading = false;
   caseNotAvailable = false;
-  caseNotAvailableMessage = 'Este caso no está disponible para editar.';
-  readonly editLoading = signal(false);
+  caseLoadMessage = '';
+  savedPreview = false;
   editingCase: PublicCaseDetail | null = null;
+  private editingMinorCase = false;
   fullName = '';
-  approximateAge = '';
+  approximateAge: string | number = '';
   country = '';
   city = '';
   disappearanceDate = '';
@@ -72,91 +77,186 @@ export class CaseRegistrationPage implements OnInit, OnDestroy {
   description = '';
   clothingDescription = '';
   acceptsPublicSharing = false;
+  minorPublicInfoAuthorized = false;
   photos: CasePhoto[] = [];
   primaryPhotoUrl: string | null = null;
   photoError = '';
   toastOpen = false;
   toastMessage = '';
   submittedStepOne = false;
-  submitting = false;
   readonly maxPhotos = 5;
   readonly maxDate = this.getTodayDate();
+  private preservePhotoPreviews = false;
+  private databaseCaseId: string | null = null;
+  private createdCaseId: string | null = null;
+  private createdImagesSaved = false;
+  private publicationComplete = false;
+  private originalImagePaths: string[] = [];
+  private caseLoadAttempt = 0;
+  private editCaseId: string | null = null;
+  saving = false;
 
   ngOnInit(): void {
     const caseId = this.route.snapshot.paramMap.get('id');
     if (!caseId) return;
 
     this.editMode = true;
-    this.editLoading.set(true);
-    void this.loadCaseForEdit(caseId);
+    this.editCaseId = caseId;
+    void this.loadCaseForEditing(caseId);
   }
 
-  private async loadCaseForEdit(caseId: string): Promise<void> {
-    let timeout: ReturnType<typeof setTimeout> | undefined;
+  private async loadCaseForEditing(caseId: string): Promise<void> {
+    const attempt = ++this.caseLoadAttempt;
+    this.caseLoading = true;
+    this.caseNotAvailable = false;
+    this.caseLoadMessage = '';
     try {
-      const record = await Promise.race([
-        this.publicCases.getEditableCase(caseId),
-        new Promise<never>((_, reject) => {
-          timeout = setTimeout(() => reject(new Error('case_load_timeout')), 20_000);
-        }),
-      ]);
-      if (!record) {
-        this.caseNotAvailable = true;
+      const mockCase = publicCaseDetails.find((item) => item.id === caseId);
+      if (mockCase) {
+        const ownedCaseIds = publicProfiles['maria-fernandez'].activity
+          .filter((activity) => activity.kind === 'case')
+          .map((activity) => activity.caseId);
+        if (!ownedCaseIds.includes(caseId)) {
+          this.caseNotAvailable = true;
+          this.caseLoadMessage = 'Solo puedes editar casos publicados desde tu perfil.';
+          return;
+        }
+        this.loadMockCaseForEditing(mockCase);
         return;
       }
-      const limitedPublicCase = record.is_minor_limited;
-      const photos = limitedPublicCase ? [] : (record.public_image_paths ?? []).map((path) => this.publicCases.publicImageUrl(path) ?? path);
-      const primaryPhoto = limitedPublicCase ? null : this.publicCases.publicImageUrl(record.primary_image_path);
-      const orderedPhotos = primaryPhoto
-        ? [primaryPhoto, ...photos.filter((photo) => photo !== primaryPhoto)]
-        : photos;
-      this.editingCase = {
-        id: record.case_id,
-        personName: record.public_name_or_alias ?? '',
-        age: limitedPublicCase ? 0 : record.age_years ?? 18,
-        isMinorLimited: limitedPublicCase,
-        status: 'Búsqueda activa',
-        country: record.country ?? '',
-        city: record.city_or_general_area ?? '',
-        area: record.last_seen_area_general ?? '',
-        disappearanceDate: record.last_seen_date_approx ?? '',
-        reported: record.last_seen_date_approx ?? '',
-        lastSeenDescription: record.public_description ?? '',
-        clothingDescription: record.clothing_description_public ?? '',
-        publisher: '', publisherUsername: '', publisherInitials: '', published: '',
-        photos: orderedPhotos,
-        likes: 0, comments: 0,
-      };
-      this.fullName = limitedPublicCase ? '' : this.editingCase.personName;
-      this.approximateAge = limitedPublicCase || record.age_years == null ? '' : String(record.age_years);
-      this.country = this.editingCase.country;
-      this.city = this.editingCase.city;
-      this.disappearanceDate = this.editingCase.disappearanceDate;
-      this.lastKnownArea = limitedPublicCase ? 'zona general' : this.editingCase.area;
-      this.description = limitedPublicCase ? '' : this.editingCase.lastSeenDescription;
-      this.clothingDescription = limitedPublicCase ? '' : this.editingCase.clothingDescription;
-      this.photos = orderedPhotos.map((previewUrl) => ({ file: null, previewUrl }));
-      this.primaryPhotoUrl = this.photos[0]?.previewUrl ?? null;
-    } catch (error) {
-      this.caseNotAvailable = true;
-      this.caseNotAvailableMessage = error instanceof Error ? error.message : 'No se pudo cargar el caso desde Supabase.';
+
+      try {
+        const databaseCase = await this.withTimeout(
+          this.publicCases.getMyCaseForEdit(caseId),
+          15_000,
+        );
+        if (attempt !== this.caseLoadAttempt) return;
+        if (databaseCase) {
+          this.databaseCaseId = databaseCase.id;
+          this.editingMinorCase = databaseCase.isMinorCase;
+          this.minorPublicInfoAuthorized = databaseCase.minorPublicInfoAuthorized;
+          this.editingCase = {
+            id: databaseCase.id,
+            personName: databaseCase.fullName || 'Persona menor de edad',
+            age: Number(databaseCase.approximateAge) || 0,
+            status: 'Búsqueda activa', country: databaseCase.country, city: databaseCase.city,
+            area: databaseCase.lastKnownArea, disappearanceDate: databaseCase.disappearanceDate,
+            reported: databaseCase.disappearanceDate, lastSeenDescription: databaseCase.description,
+            clothingDescription: databaseCase.clothingDescription ?? '', publisher: '', publisherUsername: '',
+            publisherInitials: '', published: '', photos: databaseCase.photos.map((photo) => photo.url),
+            likes: 0, comments: 0,
+          };
+          this.fullName = databaseCase.fullName;
+          this.approximateAge = databaseCase.approximateAge;
+          this.country = databaseCase.country;
+          this.city = databaseCase.city;
+          this.disappearanceDate = databaseCase.disappearanceDate;
+          this.lastKnownArea = databaseCase.lastKnownArea;
+          this.description = databaseCase.description;
+          this.clothingDescription = databaseCase.clothingDescription ?? '';
+          this.photos = databaseCase.minorPublicInfoAuthorized || !databaseCase.isMinorCase
+            ? databaseCase.photos.map(({ path, url }) => ({ file: null, previewUrl: url, storagePath: path }))
+            : [];
+          this.originalImagePaths = databaseCase.imagePaths;
+          this.primaryPhotoUrl = this.photos[0]?.previewUrl || null;
+          return;
+        }
+        this.caseNotAvailable = true;
+        this.caseLoadMessage = 'No se encontró el caso o no tienes permiso para editarlo.';
+      } catch (error) {
+        if (attempt !== this.caseLoadAttempt) return;
+        this.caseNotAvailable = true;
+        this.caseLoadMessage = this.errorMessage(error, 'No se pudo cargar el caso para editar.');
+        this.showToast(this.caseLoadMessage);
+      }
     } finally {
-      if (timeout) clearTimeout(timeout);
-      this.editLoading.set(false);
+      if (attempt === this.caseLoadAttempt) {
+        this.caseLoading = false;
+        // The app runs zoneless; notify Angular after this async request settles.
+        this.changeDetector.markForCheck();
+      }
     }
   }
 
+  retryCaseLoad(): void {
+    if (!this.editCaseId || this.caseLoading) return;
+    void this.loadCaseForEditing(this.editCaseId);
+  }
+
+  private loadMockCaseForEditing(caseToEdit: PublicCaseDetail): void {
+    this.editingCase = caseToEdit;
+    this.editingMinorCase = caseToEdit.age < 18;
+    const limitedPublicCase = caseToEdit.age < 18;
+    this.fullName = limitedPublicCase ? '' : caseToEdit.personName;
+    this.approximateAge = limitedPublicCase ? '' : String(caseToEdit.age);
+    this.country = caseToEdit.country;
+    this.city = caseToEdit.city;
+    this.disappearanceDate = caseToEdit.disappearanceDate;
+    this.lastKnownArea = limitedPublicCase ? 'zona general' : caseToEdit.area;
+    this.description = caseToEdit.lastSeenDescription;
+    this.clothingDescription = limitedPublicCase ? '' : caseToEdit.clothingDescription;
+    this.photos = limitedPublicCase ? [] : caseToEdit.photos.map((previewUrl) => ({ file: null, previewUrl, storagePath: null }));
+    this.primaryPhotoUrl = this.photos[0]?.previewUrl ?? null;
+  }
+
+  private withTimeout<T>(operation: Promise<T>, timeoutMs: number): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      const timer = setTimeout(
+        () => reject(new Error('La conexión tardó demasiado. Revisa tu conexión e inténtalo de nuevo.')),
+        timeoutMs,
+      );
+      operation.then(
+        (value) => { clearTimeout(timer); resolve(value); },
+        (error: unknown) => { clearTimeout(timer); reject(error); },
+      );
+    });
+  }
+
   get isMinorCase(): boolean {
-    const age = Number(this.approximateAge);
-    return this.approximateAge !== '' && Number.isFinite(age) && age < 18;
+    const ageText = String(this.approximateAge ?? '').trim();
+    const age = Number(ageText);
+    return ageText !== '' && Number.isFinite(age) && age < 18;
   }
 
   get isLimitedPublicCase(): boolean {
-    return this.editMode && (this.editingCase?.age ?? 18) < 18;
+    return this.editMode && this.editingMinorCase;
   }
 
   get isPublicLimited(): boolean {
-    return this.isMinorCase || this.isLimitedPublicCase;
+    return this.isMinorCase || this.isLimitedPublicCase || !String(this.approximateAge ?? '').trim();
+  }
+
+  get canPublishMinorDetails(): boolean {
+    return (this.isMinorCase || this.editingMinorCase) && this.minorPublicInfoAuthorized;
+  }
+
+  get canAddPhotos(): boolean {
+    return !this.isPublicLimited || this.canPublishMinorDetails;
+  }
+
+  get canShowGeneralDescription(): boolean {
+    return !this.isPublicLimited || this.canPublishMinorDetails;
+  }
+
+  get publicReviewName(): string {
+    if (this.isMinorCase || this.editingMinorCase) return 'Persona menor de edad';
+    if (!String(this.approximateAge ?? '').trim()) return 'Persona de edad no indicada';
+    return this.fullName;
+  }
+
+  handleAgeChange(): void {
+    if ((!this.isPublicLimited || this.canPublishMinorDetails) || !this.photos.length) return;
+    for (const photo of this.photos) {
+      if (photo.previewUrl.startsWith('blob:')) URL.revokeObjectURL(photo.previewUrl);
+    }
+    this.photos = [];
+    this.primaryPhotoUrl = null;
+    this.photoError = '';
+  }
+
+  handleMinorAuthorizationChange(authorized: boolean): void {
+    this.minorPublicInfoAuthorized = authorized;
+    if (!authorized) this.handleAgeChange();
   }
 
   continueToPhotos(form: NgForm): void {
@@ -182,6 +282,10 @@ export class CaseRegistrationPage implements OnInit, OnDestroy {
     input.value = '';
     this.photoError = '';
     if (!selectedFiles.length) return;
+    if (!this.canAddPhotos) {
+      this.photoError = 'Para añadir fotos de una persona menor de edad, confirma que cuentas con autorización para compartirlas.';
+      return;
+    }
 
     const slots = this.maxPhotos - this.photos.length;
     if (slots <= 0) {
@@ -202,7 +306,7 @@ export class CaseRegistrationPage implements OnInit, OnDestroy {
       const duplicate = this.photos.some(({ file: current }) => current &&
         current.name === file.name && current.size === file.size && current.lastModified === file.lastModified,
       );
-      if (!duplicate) accepted.push({ file, previewUrl: URL.createObjectURL(file) });
+      if (!duplicate) accepted.push({ file, previewUrl: URL.createObjectURL(file), storagePath: null });
     }
     this.photos = [...this.photos, ...accepted];
     if (!this.primaryPhotoUrl && accepted.length) this.primaryPhotoUrl = accepted[0].previewUrl;
@@ -223,45 +327,70 @@ export class CaseRegistrationPage implements OnInit, OnDestroy {
   }
 
   async submit(): Promise<void> {
+    if (this.publicationComplete) {
+      await this.openCreatedConfirmation();
+      return;
+    }
     if (!this.acceptsPublicSharing) {
       this.showToast('Confirma que tienes autorización para compartir estos datos.');
       return;
     }
+    if (this.isMinorCase && this.photos.length && !this.minorPublicInfoAuthorized) {
+      this.showToast('Confirma la autorización para compartir fotos de una persona menor de edad.');
+      return;
+    }
 
     if (this.editMode) {
-      void this.savePublicCase();
+      if (this.databaseCaseId) await this.saveDatabaseCase();
+      else this.savePublicCasePreview();
       return;
     }
 
-    if (this.photos.length) {
-      this.showToast('Quita las fotos para continuar. La carga segura de imágenes todavía no está conectada.');
-      return;
-    }
-
-    this.submitting = true;
+    if (this.saving) return;
+    this.saving = true;
+    this.preservePhotoPreviews = true;
+    this.draftService.setDraft(this.createConfirmationDraft());
     try {
-      const created = await this.publicCases.createCase({
-        personName: this.fullName.trim(),
-        ageYears: this.approximateAge ? Number(this.approximateAge) : null,
-        country: this.country.trim(),
-        city: this.city.trim(),
-        disappearanceDate: this.disappearanceDate,
-        generalArea: this.lastKnownArea.trim(),
-        description: this.description.trim(),
-        isMinor: this.isMinorCase,
-      });
-      this.draftService.setDraft({
-        fullName: this.isMinorCase ? '' : this.fullName.trim(),
-        approximateAge: this.isMinorCase ? '' : this.approximateAge,
-        country: this.country.trim(), city: this.city.trim(), disappearanceDate: this.disappearanceDate,
-        lastKnownArea: this.lastKnownArea.trim(), description: this.isMinorCase ? '' : this.description.trim(),
-        isMinorCase: this.isMinorCase, photos: [], primaryPhotoUrl: null,
-      });
-      void this.router.navigateByUrl('/cases/created', { state: { caseId: created.caseId } });
+      if (!this.createdCaseId) {
+        this.createdCaseId = await this.publicCases.createDraft(this.publicCaseInput());
+        this.draftService.setCaseId(this.createdCaseId);
+      }
+      if (this.isMinorCase && this.minorPublicInfoAuthorized) {
+        await this.publicCases.setMinorPublicInfoAuthorization(this.createdCaseId, true);
+        await this.publicCases.updateCase(this.publicCaseInput(), this.createdCaseId, [], null);
+      }
+      if (!this.createdImagesSaved) {
+        const files = this.photos.flatMap((photo) => photo.file ? [photo.file] : []);
+        const paths = await this.publicCases.uploadCasePhotos(this.createdCaseId, files);
+        let nextPath = 0;
+        this.photos = this.photos.map((photo) => photo.file
+          ? { ...photo, storagePath: paths[nextPath++] }
+          : photo);
+        const imagePaths = this.photos.flatMap((photo) => photo.storagePath ? [photo.storagePath] : []);
+        const primaryPath = this.photos.find((photo) => photo.previewUrl === this.primaryPhotoUrl)?.storagePath ?? null;
+        await this.publicCases.setCaseImages(this.createdCaseId, imagePaths, primaryPath);
+        this.createdImagesSaved = true;
+      }
+      await this.publicCases.publishCase(this.createdCaseId);
+      this.draftService.setPublished(true);
+      this.publicationComplete = true;
+      // Navigation is a separate UI step; a slow route guard must not leave the
+      // completed publication showing the save spinner indefinitely.
+      this.saving = false;
+      void this.openCreatedConfirmation();
     } catch (error) {
-      this.showToast(error instanceof Error ? error.message : 'No se pudo guardar el caso.');
+      this.showToast(this.errorMessage(error, 'No se pudo publicar el caso. Puedes volver a intentarlo.'));
     } finally {
-      this.submitting = false;
+      this.saving = false;
+    }
+  }
+
+  private async openCreatedConfirmation(): Promise<void> {
+    try {
+      const navigated = await this.router.navigateByUrl('/cases/created');
+      if (!navigated) this.showToast('El caso ya se publicó. Pulsa “Ver confirmación” para abrir el resumen.');
+    } catch {
+      this.showToast('El caso ya se publicó. Pulsa “Ver confirmación” para abrir el resumen.');
     }
   }
 
@@ -287,33 +416,117 @@ export class CaseRegistrationPage implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    for (const photo of this.photos) {
-      if (photo.previewUrl.startsWith('blob:')) URL.revokeObjectURL(photo.previewUrl);
+    if (!this.preservePhotoPreviews) {
+      for (const photo of this.photos) {
+        if (photo.previewUrl.startsWith('blob:')) URL.revokeObjectURL(photo.previewUrl);
+      }
     }
   }
 
-  private async savePublicCase(): Promise<void> {
+  private savePublicCasePreview(): void {
     if (!this.editingCase) return;
-    this.submitting = true;
-    try {
-      await this.publicCases.updateCase({
-        caseId: this.editingCase.id,
-        personName: this.fullName.trim(),
-        ageYears: this.approximateAge ? Number(this.approximateAge) : null,
-        country: this.country.trim(),
-        city: this.city.trim(),
-        disappearanceDate: this.disappearanceDate,
-        generalArea: this.lastKnownArea.trim(),
-        description: this.description.trim(),
-        clothingDescription: this.clothingDescription.trim(),
-      });
-      this.showToast('Los cambios del caso se guardaron en Supabase.');
-      void this.router.navigateByUrl(`/cases/${encodeURIComponent(this.editingCase.id)}`);
-    } catch (error) {
-      this.showToast(error instanceof Error ? error.message : 'No se pudieron guardar los cambios.');
-    } finally {
-      this.submitting = false;
+
+    const item = this.editingCase;
+    if (!this.isLimitedPublicCase) {
+      item.personName = this.fullName.trim();
+      if (this.approximateAge) item.age = Number(this.approximateAge);
+      const photoUrls = this.photos.map(({ previewUrl }) => previewUrl);
+      item.photos = this.primaryPhotoUrl
+        ? [this.primaryPhotoUrl, ...photoUrls.filter((previewUrl) => previewUrl !== this.primaryPhotoUrl)]
+        : photoUrls;
     }
+    item.country = this.country.trim();
+    item.city = this.city.trim();
+    item.disappearanceDate = this.disappearanceDate;
+    item.reported = this.formatPublicDate(this.disappearanceDate);
+    item.area = this.lastKnownArea.trim();
+    item.lastSeenDescription = this.description.trim();
+    item.clothingDescription = this.isLimitedPublicCase ? '' : this.description.trim();
+
+    this.preservePhotoPreviews = true;
+    this.savedPreview = true;
+    this.showToast('Vista previa actualizada. Los cambios aún no se guardan en el servidor.');
+  }
+
+  private async saveDatabaseCase(): Promise<void> {
+    if (!this.databaseCaseId || this.saving) return;
+    this.saving = true;
+    const oldPaths = this.originalImagePaths;
+    const newFiles = this.photos.flatMap((photo) => photo.file ? [photo.file] : []);
+    let uploadedPaths: string[] = [];
+    let publicationSaved = false;
+    try {
+      if (this.isMinorCase || this.editingMinorCase) {
+        await this.publicCases.setMinorPublicInfoAuthorization(this.databaseCaseId, this.minorPublicInfoAuthorized);
+      }
+      uploadedPaths = await this.publicCases.uploadCasePhotos(this.databaseCaseId, newFiles);
+      let nextPath = 0;
+      const photoPaths = this.photos.map((photo) => photo.storagePath ?? (photo.file ? uploadedPaths[nextPath++] : null));
+      const imagePaths = photoPaths.filter((path): path is string => Boolean(path));
+      const primaryIndex = this.photos.findIndex((photo) => photo.previewUrl === this.primaryPhotoUrl);
+      const primaryPath = primaryIndex >= 0 ? photoPaths[primaryIndex] ?? null : null;
+      await this.publicCases.updateCase(this.publicCaseInput(), this.databaseCaseId, imagePaths, primaryPath);
+      publicationSaved = true;
+      await this.publicCases.removeCasePhotos(oldPaths.filter((path) => !imagePaths.includes(path)));
+      for (const photo of this.photos) if (photo.previewUrl.startsWith('blob:')) URL.revokeObjectURL(photo.previewUrl);
+      try {
+        const refreshed = await this.publicCases.getMyCaseForEdit(this.databaseCaseId);
+        if (refreshed) {
+          this.photos = refreshed.photos.map(({ path, url }) => ({ file: null, previewUrl: url, storagePath: path }));
+          this.originalImagePaths = refreshed.imagePaths;
+          this.primaryPhotoUrl = this.photos[0]?.previewUrl ?? null;
+        }
+      } catch {
+        // The save already succeeded; retain the current preview if refresh fails.
+      }
+      this.preservePhotoPreviews = true;
+      this.savedPreview = true;
+      this.showToast('Cambios guardados en la publicación.');
+    } catch (error) {
+      if (!publicationSaved && uploadedPaths.length) await this.publicCases.removeCasePhotos(uploadedPaths);
+      this.showToast(this.errorMessage(error, 'No se pudieron guardar los cambios del caso.'));
+    } finally {
+      this.saving = false;
+    }
+  }
+
+  private publicCaseInput() {
+    return {
+      fullName: this.fullName,
+      approximateAge: String(this.approximateAge ?? '').trim(),
+      country: this.country,
+      city: this.city,
+      disappearanceDate: this.disappearanceDate,
+      lastKnownArea: this.lastKnownArea,
+      description: this.description,
+      clothingDescription: this.clothingDescription,
+    };
+  }
+
+  private createConfirmationDraft() {
+    return {
+      fullName: this.fullName.trim(),
+      approximateAge: String(this.approximateAge ?? '').trim(),
+      country: this.country.trim(),
+      city: this.city.trim(),
+      disappearanceDate: this.disappearanceDate,
+      lastKnownArea: this.lastKnownArea.trim(),
+      description: this.description.trim(),
+      isMinorCase: this.isMinorCase,
+      minorPublicInfoAuthorized: this.minorPublicInfoAuthorized,
+      photos: this.photos.map(({ previewUrl }) => previewUrl),
+      primaryPhotoUrl: this.canAddPhotos ? this.primaryPhotoUrl : null,
+    };
+  }
+
+  private errorMessage(error: unknown, fallback: string): string {
+    return error instanceof Error && error.message ? error.message : fallback;
+  }
+
+  private formatPublicDate(value: string): string {
+    if (!value) return '';
+    return new Intl.DateTimeFormat('es-DO', { day: 'numeric', month: 'short', year: 'numeric' })
+      .format(new Date(`${value}T12:00:00`));
   }
 
   private getTodayDate(): string {

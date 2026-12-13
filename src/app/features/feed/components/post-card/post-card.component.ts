@@ -51,6 +51,15 @@ export class PostCardComponent {
   readonly savedContent = inject(SavedContentService);
   readonly restrictions = inject(AccountRestrictionService);
   menuOpen = false;
+  private unavailableAuthorAvatar = '';
+
+  get authorAvatarAvailable(): boolean {
+    return Boolean(this.post.authorAvatar && this.post.authorAvatar !== this.unavailableAuthorAvatar);
+  }
+
+  markAuthorAvatarUnavailable(): void {
+    this.unavailableAuthorAvatar = this.post.authorAvatar ?? '';
+  }
 
   @Output() reactionToggled = new EventEmitter<FeedPost>();
   @Output() shareRequested = new EventEmitter<FeedPost>();
@@ -64,21 +73,20 @@ export class PostCardComponent {
     this.menuOpen = !this.menuOpen;
   }
 
-  toggleSaved(): void {
+  async toggleSaved(): Promise<void> {
     this.menuOpen = false;
-    const saved = this.savedContent.toggleSavedCase(this.post.id);
-    this.actionMessage.emit(saved ? 'Caso agregado a Guardados en esta sesión.' : 'Caso quitado de Guardados.');
+    try {
+      const saved = await this.savedContent.toggleSavedCase(this.post.id);
+      this.actionMessage.emit(saved ? 'Caso agregado a Guardados.' : 'Caso quitado de Guardados.');
+    } catch { this.actionMessage.emit('No se pudo actualizar Guardados. Revisa la conexión e inténtalo de nuevo.'); }
   }
 
-  toggleFollowing(): void {
+  async toggleFollowing(): Promise<void> {
     this.menuOpen = false;
-    this.post.following = !this.post.following;
-    this.savedContent.toggleCaseNotifications(this.post.id);
-    this.actionMessage.emit(
-      this.post.following
-        ? 'Ahora sigues este caso en la pestaña Siguiendo durante esta sesión.'
-        : 'Dejaste de seguir este caso durante esta sesión.',
-    );
+    try {
+      this.post.following = await this.savedContent.toggleFollowingCase(this.post.id);
+      this.actionMessage.emit(this.post.following ? 'Ahora sigues este caso.' : 'Dejaste de seguir este caso.');
+    } catch { this.actionMessage.emit('No se pudo actualizar el seguimiento. Revisa la conexión e inténtalo de nuevo.'); }
   }
 
   report(): void {
@@ -96,8 +104,7 @@ export class PostCardComponent {
     this.menuOpen = false;
   }
 
-  formatCount(count: number, liked = false): string {
-    const total = count + (liked ? 1 : 0);
-    return total >= 1000 ? `${(total / 1000).toFixed(total % 1000 === 0 ? 0 : 1)}K` : `${total}`;
+  formatCount(count: number): string {
+    return count >= 1000 ? `${(count / 1000).toFixed(count % 1000 === 0 ? 0 : 1)}K` : `${count}`;
   }
 }

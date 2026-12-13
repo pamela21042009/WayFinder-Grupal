@@ -249,6 +249,7 @@
 .additional-details ul { display: grid; gap: 13px; margin: 15px 0 0; padding: 0; list-style: none; }
 .additional-details li { display: flex; align-items: flex-start; gap: 10px; color: #344139; font-size: 13px; line-height: 1.45; }
 .additional-details li ion-icon { flex: 0 0 auto; color: #34774b; font-size: 18px; }
+.additional-details li span { min-width: 0; flex: 1; overflow-wrap: anywhere; word-break: break-word; }
 
 .publisher-row {
   display: flex;
@@ -268,6 +269,7 @@
   color: #225d3a;
   font-size: 13px;
   font-weight: 750;
+  object-fit: cover;
 }
 
 .publisher-copy { display: grid; min-width: 0; gap: 1px; }

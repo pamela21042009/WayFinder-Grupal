@@ -5,7 +5,12 @@
       <div class="explore-header-actions">
         <a class="explore-icon-button saved-shortcut" routerLink="/saved" aria-label="Casos guardados y personas seguidas"><ion-icon name="bookmark-outline" aria-hidden="true"></ion-icon></a>
         <a class="explore-icon-button notification-action" routerLink="/notifications" [attr.aria-label]="unreadNotificationsCount ? 'Avisos, ' + unreadNotificationsCount + ' sin leer' : 'Avisos'"><ion-icon name="notifications-outline" aria-hidden="true"></ion-icon>@if (unreadNotificationsCount > 0) { <span class="notification-count-badge" aria-hidden="true">{{ unreadNotificationsCount > 99 ? '99+' : unreadNotificationsCount }}</span> }</a>
-        <a class="explore-profile-avatar" routerLink="/account" aria-label="Abrir mi perfil">MF</a>
+        <a class="explore-profile-avatar" routerLink="/account" aria-label="Abrir mi perfil">
+          @if (profile(); as account) {
+            @if (account.avatar_public_path && avatarAvailable(authService.getPublicAvatarUrl(account.avatar_public_path))) { <img [src]="authService.getPublicAvatarUrl(account.avatar_public_path)" alt="" (error)="markAvatarUnavailable(authService.getPublicAvatarUrl(account.avatar_public_path))" /> }
+            @else { <span>{{ initials(account.display_name) }}</span> }
+          } @else { <span>U</span> }
+        </a>
       </div>
     </header>
 
@@ -17,9 +22,9 @@
     <section class="explore-search-section" aria-label="Buscar y filtrar publicaciones">
       <label class="explore-search">
         <ion-icon name="search-outline" aria-hidden="true"></ion-icon>
-        <input type="search" name="exploreSearch" [(ngModel)]="searchTerm" (ngModelChange)="refreshMap()" placeholder="Buscar por nombre, ubicación o palabra clave..." aria-label="Buscar por nombre, ubicación o palabra clave" />
+        <input type="search" name="exploreSearch" [ngModel]="searchTerm" (ngModelChange)="searchExplore($event)" placeholder="Buscar casos, personas o actualizaciones..." aria-label="Buscar casos, personas o actualizaciones" />
         @if (searchTerm) {
-          <button class="explore-clear-search" type="button" aria-label="Limpiar búsqueda" (click)="searchTerm = ''">×</button>
+          <button class="explore-clear-search" type="button" aria-label="Limpiar búsqueda" (click)="searchExplore('')">×</button>
         }
       </label>
       <button class="filter-toggle" type="button" [attr.aria-expanded]="showFilters" aria-controls="explore-filters" aria-label="Mostrar filtros" (click)="toggleFilters()">
@@ -27,23 +32,45 @@
       </button>
     </section>
 
+    @if (searchTerm.trim().replace('@', '').length >= 2 && activeFilter === 'all') {
+      <section class="explore-search-suggestions" aria-label="Sugerencias de perfiles" aria-live="polite">
+        <h2><ion-icon name="people-outline" aria-hidden="true"></ion-icon>Personas</h2>
+        @if (loadingContent && !profiles.length) {
+          <p class="profile-suggestion-status">Buscando perfiles…</p>
+        } @else if (searchProfileSuggestions.length) {
+          @for (person of searchProfileSuggestions; track person.id) {
+            <a class="profile-suggestion" [routerLink]="['/profile', person.username]">
+              @if (avatarAvailable(person.avatar)) { <img [src]="person.avatar" [alt]="'Foto de ' + person.displayName" (error)="markAvatarUnavailable(person.avatar)" /> }
+              @else { <span class="profile-suggestion-fallback" aria-hidden="true">{{ person.initials }}</span> }
+              <span><strong>{{ person.displayName }}</strong><small>@{{ person.username }}</small></span>
+              <ion-icon name="arrow-forward" aria-hidden="true"></ion-icon>
+            </a>
+          }
+        } @else {
+          <p class="profile-suggestion-status">No encontramos usuarios con ese nombre.</p>
+        }
+      </section>
+    }
+
     @if (showFilters) {
       <section class="explore-filter-panel" id="explore-filters" aria-label="Filtros de búsqueda">
         <label>País
-          <select aria-label="Filtrar por país" disabled><option>República Dominicana</option></select>
+          <select [(ngModel)]="selectedCountry" name="countryFilter" aria-label="Filtrar por país">
+            @for (country of countries; track country) { <option [value]="country">{{ country }}</option> }
+          </select>
         </label>
         <label>Ciudad
-          <select [(ngModel)]="selectedCity" (ngModelChange)="refreshMap()" name="cityFilter" aria-label="Filtrar por ciudad">
+          <select [(ngModel)]="selectedCity" name="cityFilter" aria-label="Filtrar por ciudad">
             @for (city of cities; track city) { <option [value]="city">{{ city }}</option> }
           </select>
         </label>
         <label>Fecha
-          <select [(ngModel)]="selectedDate" (ngModelChange)="refreshMap()" name="dateFilter" aria-label="Filtrar por fecha">
+          <select [(ngModel)]="selectedDate" name="dateFilter" aria-label="Filtrar por fecha">
             @for (date of dateRanges; track date) { <option [value]="date">{{ date }}</option> }
           </select>
         </label>
         <label>Estado
-          <select [(ngModel)]="selectedStatus" (ngModelChange)="refreshMap()" name="statusFilter" aria-label="Filtrar por estado">
+          <select [(ngModel)]="selectedStatus" name="statusFilter" aria-label="Filtrar por estado">
             @for (status of statuses; track status) { <option [value]="status">{{ status }}</option> }
           </select>
         </label>
@@ -59,24 +86,7 @@
       }
     </div>
 
-    @if (activeFilter !== 'updates') {
-      <section class="explore-map-section" aria-label="Vista general de referencias por ciudad">
-        <div class="explore-map-frame" [class.expanded]="mapExpanded">
-          <div #exploreMap class="explore-map" aria-label="Mapa interactivo con casos en zonas aproximadas" role="application"></div>
-          <span class="map-caption">Ubicaciones aproximadas por ciudad</span>
-          <button class="map-expand-button" type="button" (click)="toggleMapSize()"><ion-icon name="map-outline" aria-hidden="true"></ion-icon>{{ mapExpanded ? 'Contraer mapa' : 'Ver mapa' }}</button>
-        </div>
-        @if (selectedMapCase; as item) {
-          <article class="map-case-preview">
-            <img [src]="item.image" [alt]="'Fotografía de ' + item.personName" loading="lazy" />
-            <div><strong>{{ item.personName }}</strong><span><ion-icon name="location-outline" aria-hidden="true"></ion-icon>{{ item.city }} · Zona aproximada</span></div>
-            <a [routerLink]="['/cases', item.id]" [attr.aria-label]="'Ver el caso de ' + item.personName"><ion-icon name="arrow-forward" aria-hidden="true"></ion-icon></a>
-          </article>
-        }
-      </section>
-    }
-
-    @if (activeFilter !== 'updates') {
+    @if (activeFilter !== 'updates' && activeFilter !== 'people' && !searchTerm.trim().startsWith('@')) {
       <section class="explore-section featured-cases-section" aria-labelledby="featured-title">
         <div class="explore-section-heading">
           <h2 id="featured-title"><ion-icon name="trending-up-outline" aria-hidden="true"></ion-icon>Casos destacados</h2>
@@ -86,7 +96,8 @@
         @for (item of filteredCases; track item.id) {
           <article class="featured-case">
             <a class="featured-case-image-link" [routerLink]="['/cases', item.id]" [attr.aria-label]="'Ver el caso de ' + item.personName">
-              <img [src]="item.image" [alt]="'Fotografía de ' + item.personName" loading="lazy" />
+              @if (item.image) { <img [src]="item.image" [alt]="'Fotografía de ' + item.personName" loading="lazy" /> }
+              @else { <span class="case-image-placeholder" aria-label="Sin fotografía pública"><ion-icon name="people-outline" aria-hidden="true"></ion-icon></span> }
             </a>
             <div class="featured-case-info">
               <span class="case-status"><ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon>{{ item.status }}</span>
@@ -101,6 +112,31 @@
           </article>
         } @empty {
           <div class="explore-empty"><ion-icon name="search-outline" aria-hidden="true"></ion-icon><strong>No encontramos resultados</strong><span>Prueba con otra búsqueda o cambia los filtros.</span></div>
+        }
+      </section>
+    }
+
+    @if (activeFilter === 'people') {
+      <section class="explore-section people-results-section" aria-labelledby="people-results-title">
+        <div class="explore-section-heading">
+          <h2 id="people-results-title"><ion-icon name="people-outline" aria-hidden="true"></ion-icon>Personas</h2>
+          @if (profiles.length) { <span>{{ filteredProfiles.length }} resultados</span> }
+        </div>
+        @if (loadingContent && !profiles.length) {
+          <div class="explore-empty" role="status">Buscando perfiles…</div>
+        } @else if (filteredProfiles.length) {
+          @for (person of filteredProfiles; track person.id) {
+            <a class="explore-person-card" [routerLink]="['/profile', person.username]">
+              @if (avatarAvailable(person.avatar)) { <img [src]="person.avatar" [alt]="'Foto de ' + person.displayName" (error)="markAvatarUnavailable(person.avatar)" loading="lazy" /> }
+              @else { <span class="person-avatar-fallback" aria-hidden="true">{{ person.initials }}</span> }
+              <span class="explore-person-copy"><strong>{{ person.displayName }}</strong><small>@{{ person.username }}</small>@if (person.bio) { <span>{{ person.bio }}</span> }</span>
+              <ion-icon name="arrow-forward" aria-hidden="true"></ion-icon>
+            </a>
+          }
+        } @else if (searchTerm.trim().length >= 2) {
+          <div class="explore-empty"><ion-icon name="people-outline" aria-hidden="true"></ion-icon><strong>No encontramos personas</strong><span>Prueba con otro nombre o usuario.</span></div>
+        } @else {
+          <div class="explore-empty"><ion-icon name="search-outline" aria-hidden="true"></ion-icon><strong>Busca un perfil</strong><span>Escribe un nombre o @usuario para encontrar personas.</span></div>
         }
       </section>
     }
@@ -123,7 +159,8 @@
         </div>
         @for (update of filteredUpdates; track update.id) {
           <article class="explore-update-card">
-            <div class="update-avatar" aria-hidden="true">{{ update.initials }}</div>
+            @if (avatarAvailable(update.avatar)) { <img class="update-avatar" [src]="update.avatar" [alt]="'Foto de ' + update.author" (error)="markAvatarUnavailable(update.avatar)" loading="lazy" /> }
+            @else { <div class="update-avatar" aria-hidden="true">{{ update.initials }}</div> }
             <div class="explore-update-copy">
               <a class="explore-update-author" [routerLink]="['/profile', update.authorUsername]">{{ update.author }}</a>
               <span>{{ update.published }} <span aria-hidden="true">·</span> <ion-icon name="globe-outline" aria-label="Público"></ion-icon></span>

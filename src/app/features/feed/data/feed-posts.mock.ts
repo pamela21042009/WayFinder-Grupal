@@ -3,7 +3,9 @@ export interface FeedPost {
   author: string;
   authorUsername: string;
   authorInitials: string;
+  authorAvatar?: string;
   published: string;
+  publishedAt?: string;
   subject: string;
   image: string;
   city: string;
@@ -12,17 +14,21 @@ export interface FeedPost {
   likes: number;
   comments: number;
   following: boolean;
+  profileFollowing?: boolean;
+  reactionPending?: boolean;
   liked: boolean;
   update?: string;
+  isSample?: boolean;
 }
 
-// Static data for the feed layout until a feed service is connected.
+// Clearly labeled sample data shown only if the live feed cannot be loaded.
 export const feedPosts: FeedPost[] = [
   {
     id: 'case-001',
     author: 'María Fernández',
     authorUsername: 'maria-fernandez',
     authorInitials: 'MF',
+    isSample: true,
     published: 'Hace 2 h',
     subject: 'Valeria Rodríguez',
     image: 'assets/images/cases/case-valeria.webp',
@@ -40,6 +46,7 @@ export const feedPosts: FeedPost[] = [
     author: 'Carlos M. Pérez',
     authorUsername: 'carlos-perez',
     authorInitials: 'CP',
+    isSample: true,
     published: 'Hace 3 h',
     subject: 'Daniel Torres',
     image: 'assets/images/cases/case-daniel.webp',

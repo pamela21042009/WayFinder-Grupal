@@ -372,7 +372,7 @@ export abstract class CaseworkPageState implements OnInit, OnDestroy {
     try {
       const rows = await this.publicCases.listMyCases();
       this.managedCases = rows.map((record) => {
-        const personName = record.is_minor_limited ? 'Persona menor de edad' : record.public_name_or_alias;
+        const personName = record.is_minor_limited ? 'Persona menor de edad' : (record.public_name_or_alias ?? 'Nombre no disponible');
         const city = record.city_or_general_area ?? 'Ubicación general no indicada';
         const date = record.last_seen_date_approx ?? '';
         const images = record.is_minor_limited ? [] : (record.public_image_paths ?? []);
@@ -423,7 +423,7 @@ export abstract class CaseworkPageState implements OnInit, OnDestroy {
       const publisher = record.publisher_display_name?.trim() || 'Usuario de WayFinder';
       this.reportCase = {
         id: record.case_id,
-        personName: record.public_name_or_alias,
+        personName: record.public_name_or_alias ?? 'Persona no identificada',
         age: record.is_minor_limited ? 0 : (record.age_years ?? 0),
         isMinorLimited: record.is_minor_limited,
         status: 'Publicación activa',

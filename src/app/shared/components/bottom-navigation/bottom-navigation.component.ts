@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Input, OnInit, Output, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { IonIcon, IonToast } from '@ionic/angular';
 import { addIcons } from 'ionicons';
@@ -15,13 +15,17 @@ export type MainNavigationSection = 'home' | 'explore' | 'notifications' | 'mess
   styleUrl: './bottom-navigation.component.scss',
   imports: [IonIcon, IonToast, RouterLink],
 })
-export class BottomNavigationComponent {
+export class BottomNavigationComponent implements OnInit {
   private readonly messagesStore = inject(MessagesStore);
   @Input({ required: true }) activeSection!: MainNavigationSection;
   @Output() homeSelected = new EventEmitter<void>();
 
   toastOpen = false;
   toastMessage = '';
+
+  ngOnInit(): void {
+    void this.messagesStore.load().catch((error) => console.warn('No se pudo actualizar el contador de mensajes.', error));
+  }
 
   get unreadMessagesCount(): number {
     return this.messagesStore.unreadMessageCount();

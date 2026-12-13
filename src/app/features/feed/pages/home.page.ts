@@ -1,10 +1,10 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { IonContent, IonIcon, IonToast } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { bookmarkOutline, notificationsOutline, searchOutline } from 'ionicons/icons';
-import type { FeedPost } from '../data/feed-posts.mock';
+import { feedPosts, type FeedPost } from '../data/feed-posts.mock';
 import { BottomNavigationComponent } from '../../../shared/components/bottom-navigation/bottom-navigation.component';
 import { ShareLinkDialogComponent } from '../../../shared/components/share-link-dialog/share-link-dialog.component';
 import { PublicCaseShareService, type ShareCaseResult } from '../../../core/services/public-case-share.service';
@@ -13,7 +13,9 @@ import { BrandMarkComponent } from '../../../shared/components/brand-mark/brand-
 import { NotificationsStore } from '../../notifications/data/notifications.store';
 import { AccountRestrictionService } from '../../../core/services/account-restriction.service';
 import { PublicCasesService } from '../../../core/services/public-cases.service';
-import { SupabaseService } from '../../../core/services/supabase.service';
+import { SocialBackendService, type CaseSocialSummary } from '../../../core/services/social-backend.service';
+import { SavedContentService } from '../../../core/services/saved-content.service';
+import { AuthService } from '../../../core/services/auth.service';
 
 addIcons({ bookmarkOutline, notificationsOutline, searchOutline });
 
@@ -24,21 +26,23 @@ type FeedTab = 'for-you' | 'following' | 'recent';
   templateUrl: 'home.page.html',
   imports: [BrandMarkComponent, BottomNavigationComponent, FormsModule, IonContent, IonIcon, IonToast, PostCardComponent, RouterLink, ShareLinkDialogComponent],
 })
-export class HomePage implements OnInit {
+export class HomePage implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   private readonly shareService = inject(PublicCaseShareService);
   private readonly notificationsStore = inject(NotificationsStore);
   private readonly restrictions = inject(AccountRestrictionService);
   private readonly publicCases = inject(PublicCasesService);
-  private readonly supabase = inject(SupabaseService);
+  private readonly social = inject(SocialBackendService);
+  private readonly savedContent = inject(SavedContentService);
+  readonly authService = inject(AuthService);
+  private readonly changeDetector = inject(ChangeDetectorRef);
   activeTab: FeedTab = 'for-you';
+  private unavailableProfileAvatarUrl = '';
   searchTerm = '';
   toastOpen = false;
   toastMessage = '';
   shareLinkOpen = false;
   shareLinkUrl = '';
-  feedLoading = true;
-  feedError = '';
 
   readonly tabs: { id: FeedTab; label: string }[] = [
     { id: 'for-you', label: 'Para ti' },
@@ -46,64 +50,250 @@ export class HomePage implements OnInit {
     { id: 'recent', label: 'Recientes' },
   ];
 
-  readonly posts: FeedPost[] = [];
+  posts: FeedPost[] = [];
 
-  ngOnInit(): void {
-    void this.loadPublishedCases();
+  get profileAvatarUrl(): string | undefined {
+    const path = this.authService.currentProfile()?.avatar_public_path;
+    return path ? this.authService.getPublicAvatarUrl(path) : undefined;
   }
 
-  async loadPublishedCases(): Promise<void> {
-    this.feedLoading = true;
-    this.feedError = '';
+  get profileAvatarAvailable(): boolean {
+    const url = this.profileAvatarUrl;
+    return Boolean(url && url !== this.unavailableProfileAvatarUrl);
+  }
+
+  markProfileAvatarUnavailable(): void {
+    this.unavailableProfileAvatarUrl = this.profileAvatarUrl ?? '';
+  }
+  readonly pageSize = 12;
+  loadingCases = true;
+  loadingMoreCases = false;
+  hasMoreCases = false;
+  private nextCaseOffset = 0;
+  private listRequestId = 0;
+  private searchTimer?: ReturnType<typeof setTimeout>;
+  private socialRefreshTimer?: ReturnType<typeof setInterval>;
+  private socialRefreshPending = false;
+
+  ngOnInit(): void {
+    void this.loadCurrentProfile();
+    void this.loadPublishedCases(true);
+  }
+
+  private async loadCurrentProfile(): Promise<void> {
+    try { await this.authService.getMyProfile(); } catch { /* Keep the feed available and use the initials fallback. */ }
+  }
+
+  profileInitials(name: string): string {
+    return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0] ?? '').join('').toUpperCase() || 'U';
+  }
+
+  ngOnDestroy(): void {
+    if (this.searchTimer) clearTimeout(this.searchTimer);
+    if (this.socialRefreshTimer) clearInterval(this.socialRefreshTimer);
+  }
+
+  ionViewDidEnter(): void {
+    void this.loadCurrentProfile();
+    if (this.socialRefreshTimer) clearInterval(this.socialRefreshTimer);
+    void this.refreshVisibleSocialSummaries();
+    this.socialRefreshTimer = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState !== 'hidden') void this.refreshVisibleSocialSummaries();
+    }, 6000);
+  }
+
+  ionViewWillLeave(): void {
+    if (this.socialRefreshTimer) clearInterval(this.socialRefreshTimer);
+    this.socialRefreshTimer = undefined;
+  }
+
+  private async refreshVisibleSocialSummaries(): Promise<void> {
+    if (this.socialRefreshPending) return;
+    const posts = this.posts.filter((post) => !post.isSample);
+    if (!posts.length) return;
+    this.socialRefreshPending = true;
     try {
-      if (!this.supabase.isConfigured) throw new Error('Supabase no está configurado para esta versión.');
-      const records = await this.publicCases.listPublished();
-      this.posts.splice(0, this.posts.length, ...records.map((record): FeedPost => {
-        const publisher = record.publisher_display_name?.trim() || 'Usuario de WayFinder';
-        const publishedDate = record.published_at ? new Date(record.published_at) : null;
-        const reportedDate = record.last_seen_date_approx ? new Date(`${record.last_seen_date_approx}T12:00:00`) : null;
-        return {
-          id: record.case_id,
-          author: publisher,
-          authorUsername: record.publisher_username || '',
-          authorInitials: publisher.split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase(),
-          published: publishedDate && !Number.isNaN(publishedDate.getTime()) ? `Publicado ${publishedDate.toLocaleDateString('es-DO')}` : 'Publicado recientemente',
-          subject: record.public_name_or_alias,
-          image: this.publicCases.publicImageUrl(record.primary_image_path ?? record.public_image_paths?.[0]) ?? '',
-          city: [record.city_or_general_area, record.country].filter(Boolean).join(', ') || 'Ubicación general no indicada',
-          reported: reportedDate && !Number.isNaN(reportedDate.getTime()) ? reportedDate.toLocaleDateString('es-DO') : 'Fecha aproximada no indicada',
-          description: record.public_description || 'Consulta la información pública disponible de este caso.',
-          likes: 0,
-          comments: 0,
-          following: false,
-          liked: false,
-        };
-      }));
-    } catch (error) {
-      this.feedError = error instanceof Error ? error.message : 'No se pudieron cargar los casos.';
+      const summaries = await this.social.getCaseSummaries(posts.map((post) => post.id));
+      let followedUsernames = new Set<string>();
+      try {
+        followedUsernames = await this.social.getFollowedUsernames([...new Set(posts.map((post) => post.authorUsername))]);
+      } catch { /* Do not block refreshed reaction counts if profile follow state is unavailable. */ }
+      for (const post of posts) {
+        const summary = summaries.get(post.id);
+        if (!summary) continue;
+        this.savedContent.syncCaseSummary(post.id, summary);
+        post.likes = summary.like_count;
+        post.comments = summary.comment_count;
+        post.liked = summary.is_liked;
+        post.following = summary.is_following;
+        post.profileFollowing = followedUsernames.has(post.authorUsername.toLowerCase());
+      }
+      this.changeDetector.markForCheck();
+    } catch {
+      // Keep the currently displayed feed usable if a periodic refresh briefly fails.
     } finally {
-      this.feedLoading = false;
+      this.socialRefreshPending = false;
+    }
+  }
+
+  searchPublishedCases(value: string): void {
+    this.searchTerm = value;
+    if (this.searchTimer) clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => void this.loadPublishedCases(true, Boolean(this.searchTerm.trim())), 300);
+  }
+
+  async loadMoreCases(): Promise<void> {
+    await this.loadPublishedCases(false);
+  }
+
+  private async loadPublishedCases(reset: boolean, loadAllPages = false): Promise<void> {
+    if (!reset && (this.loadingMoreCases || !this.hasMoreCases)) return;
+    const requestId = reset ? ++this.listRequestId : this.listRequestId;
+    const offset = reset ? 0 : this.nextCaseOffset;
+    if (reset) {
+      this.loadingCases = true;
+      this.loadingMoreCases = false;
+      this.posts = [];
+      this.nextCaseOffset = 0;
+      this.hasMoreCases = false;
+    } else {
+      this.loadingMoreCases = true;
+    }
+    this.changeDetector.markForCheck();
+
+    try {
+      let currentOffset = offset;
+      let continueLoading = true;
+      while (continueLoading) {
+        let rows: Awaited<ReturnType<PublicCasesService['listPublished']>>;
+        let followingHasMore = false;
+        if (this.activeTab === 'following') {
+          const [profiles, followedCaseIds] = await Promise.all([
+            this.social.listFollowedProfiles(),
+            this.social.getFollowedCaseIds(),
+          ]);
+          if (requestId !== this.listRequestId) return;
+          const followingPage = await this.publicCases.listPublishedFollowing(
+            profiles.map((profile) => profile.username),
+            followedCaseIds,
+            this.pageSize,
+            currentOffset,
+          );
+          rows = followingPage.rows;
+          followingHasMore = followingPage.hasMore;
+        } else {
+          rows = await this.publicCases.listPublished(this.pageSize, currentOffset);
+        }
+        const cases = await this.publicCases.toPublicCases(rows, 'cover');
+        if (requestId !== this.listRequestId) return;
+        let summaries = new Map<string, CaseSocialSummary>();
+        let followed = new Set<string>();
+        try { summaries = await this.social.getCaseSummaries(cases.map((item) => item.id)); } catch { /* The public feed still renders when social totals are unavailable. */ }
+        if (this.activeTab !== 'following') {
+          try { followed = await this.social.getFollowedUsernames([...new Set(cases.map((item) => item.publisherUsername))]); } catch { /* Keep the feed available when profile follow state is unavailable. */ }
+        }
+        const page = cases.map((item) => {
+          const summary = summaries.get(item.id);
+          if (summary) this.savedContent.syncCaseSummary(item.id, summary);
+          return {
+          id: item.id,
+          author: item.publisher,
+          authorUsername: item.publisherUsername,
+          authorInitials: item.publisherInitials,
+          authorAvatar: item.publisherAvatar,
+          published: item.published,
+          publishedAt: item.publishedAt,
+          subject: item.personName,
+          image: item.photos[0] ?? '',
+          city: item.city,
+          reported: item.reported,
+          description: item.lastSeenDescription,
+          likes: summary?.like_count ?? item.likes,
+          comments: summary?.comment_count ?? item.comments,
+          // This flag belongs to the case follow action in the card menu. Profile follows
+          // are tracked separately so following a person doesn't look like following a case.
+          following: summary?.is_following ?? false,
+          profileFollowing: followed.has(item.publisherUsername.toLowerCase()),
+          liked: summary?.is_liked ?? false,
+        };
+        });
+        this.posts = reset && currentOffset === offset ? page : [...this.posts, ...page];
+        currentOffset += rows.length;
+        this.nextCaseOffset = currentOffset;
+        this.hasMoreCases = this.activeTab === 'following' ? followingHasMore : rows.length === this.pageSize;
+        continueLoading = loadAllPages && this.hasMoreCases;
+        this.changeDetector.markForCheck();
+      }
+    } catch (error) {
+      if (requestId !== this.listRequestId) return;
+      console.error('No se pudieron cargar las publicaciones públicas.', error);
+      if (reset && !this.posts.length && this.activeTab !== 'following' && !this.searchTerm.trim()) {
+        this.posts = feedPosts.map((post) => ({ ...post, isSample: true }));
+      }
+      this.hasMoreCases = false;
+      this.showToast(reset ? 'No se pudo actualizar el feed. Revisa la conexión con Supabase.' : 'No se pudieron cargar más casos. Inténtalo de nuevo.');
+    } finally {
+      if (requestId === this.listRequestId) {
+        this.loadingCases = false;
+        this.loadingMoreCases = false;
+        this.changeDetector.markForCheck();
+      }
     }
   }
 
   get unreadNotificationsCount(): number { return this.notificationsStore.unreadCount(); }
 
   get visiblePosts(): FeedPost[] {
-    const query = this.searchTerm.trim().toLocaleLowerCase();
-    return this.posts.filter((post) => {
-      const matchesTab = this.activeTab !== 'following' || post.following;
-      const searchable = `${post.author} ${post.subject} ${post.city} ${post.description}`.toLocaleLowerCase();
-      return matchesTab && (!query || searchable.includes(query));
+    const query = this.normalizeSearch(this.searchTerm);
+    const matches = this.posts.filter((post) => {
+      const searchable = this.normalizeSearch(`${post.author} ${post.subject} ${post.city} ${post.description}`);
+      return !query || searchable.includes(query);
     });
+    if (this.activeTab === 'for-you') {
+      return matches.sort((left, right) => {
+        const followPriority = Number(right.profileFollowing ?? false) - Number(left.profileFollowing ?? false);
+        const engagement = (right.likes + right.comments * 2) - (left.likes + left.comments * 2);
+        const recency = (Date.parse(right.publishedAt ?? '') || 0) - (Date.parse(left.publishedAt ?? '') || 0);
+        return followPriority || engagement || recency;
+      });
+    }
+    // Both general and followed queries are ordered by published_at DESC at the source.
+    // Keep Recientes strictly chronological; Siguiendo keeps that order after merging sources.
+    return matches;
+  }
+
+  private normalizeSearch(value: string): string {
+    return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase();
   }
 
   selectTab(tab: FeedTab): void {
+    if (this.activeTab === tab) return;
     this.activeTab = tab;
+    void this.loadPublishedCases(true, Boolean(this.searchTerm.trim()));
   }
 
-  toggleLike(post: FeedPost): void {
-    if (!this.restrictions.canUse('like')) return;
-    post.liked = !post.liked;
+  async toggleLike(post: FeedPost): Promise<void> {
+    if (!this.restrictions.canUse('like') || post.reactionPending) return;
+    const nextLiked = !post.liked;
+    post.reactionPending = true;
+    this.changeDetector.markForCheck();
+    try {
+      if (post.isSample) {
+        post.liked = nextLiked;
+        post.likes = Math.max(0, post.likes + (nextLiked ? 1 : -1));
+      } else {
+        post.liked = await this.social.setCaseReaction(post.id, nextLiked);
+        post.likes = Math.max(0, post.likes + (post.liked ? 1 : -1));
+        try {
+          const summary = await this.social.getCaseSummary(post.id);
+          if (summary) { post.likes = summary.like_count; post.comments = summary.comment_count; }
+        } catch { /* The successful reaction remains visible if the counter refresh fails. */ }
+      }
+    } catch { this.showToast('No se pudo actualizar el Me gusta. Inténtalo de nuevo.'); }
+    finally {
+      post.reactionPending = false;
+      this.changeDetector.markForCheck();
+    }
   }
 
   async sharePost(post: FeedPost): Promise<void> {
@@ -130,8 +320,8 @@ export class HomePage implements OnInit {
     void this.router.navigate(['/reports/complaint/new'], { queryParams: { caseId: post.id } });
   }
 
-  openReport(post: FeedPost): void {
-    void this.router.navigate(['/reports/new'], { queryParams: { caseId: post.id } });
+  openReport(): void {
+    void this.router.navigateByUrl('/reports/new');
   }
 
   openComments(post: FeedPost): void {
@@ -141,5 +331,6 @@ export class HomePage implements OnInit {
   showToast(message: string): void {
     this.toastMessage = message;
     this.toastOpen = true;
+    this.changeDetector.markForCheck();
   }
 }
