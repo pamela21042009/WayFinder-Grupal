@@ -14,8 +14,13 @@ import { CaseworkPageState } from './casework-page.state';
 })
 export class CaseHistoryPage extends CaseworkPageState {
   private readonly caseTeam = inject(CaseTeamService);
+  activities: Awaited<ReturnType<CaseTeamService['activities']>> = [];
 
-  get teamActivities() {
-    return this.caseTeam.activities(this.caseId);
+  override ngOnInit(): void {
+    super.ngOnInit();
+    void this.caseTeam.activities(this.caseId).then((rows) => this.activities = rows)
+      .catch((error) => this.actionError = error instanceof Error ? error.message : 'No se pudo cargar el historial.');
   }
+
+  get teamActivities() { return this.activities; }
 }

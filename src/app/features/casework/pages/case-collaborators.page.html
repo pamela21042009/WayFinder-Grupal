@@ -100,21 +100,19 @@
               <option>Editor</option>
             </select></label
           ><button class="primary-button" type="submit" [disabled]="inviteForm.invalid">
-            <ion-icon name="mail-outline"></ion-icon> Preparar invitación</button
+            <ion-icon name="mail-outline"></ion-icon> Enviar invitación</button
           >
-          @if (inviteSent) {
-            <small class="invite-feedback">La invitación quedó pendiente en esta demostración local; no se envió un correo.</small>
+          @if (inviteSent && invitationShareLink) {
+            <small class="invite-feedback">Si no recibieron el correo, copia este enlace y envíaselo a la persona invitada.</small>
+            <input aria-label="Enlace de invitación" [value]="invitationShareLink" readonly />
+            <button class="secondary-button" type="button" (click)="copyInvitationLink()">Copiar enlace</button>
           }
-          <a
-            class="text-link invitation-preview-link"
-            routerLink="/invitations/INV-EJEMPLO-01"
-            >Abrir pantalla de invitación <ion-icon name="chevron-forward-outline"></ion-icon
-          ></a>
         </form>
       </div>
       @if (feedback) {
         <p class="team-action-feedback" role="status">{{ feedback }} <button type="button" aria-label="Cerrar aviso" (click)="clearFeedback()"><ion-icon name="close-outline" aria-hidden="true"></ion-icon></button></p>
       }
+      @if (actionError) { <p class="field-error" role="alert">{{ actionError }}</p> }
     </section>
   </main>
 </ion-content>

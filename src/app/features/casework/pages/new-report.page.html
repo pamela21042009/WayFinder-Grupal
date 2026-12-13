@@ -7,12 +7,13 @@
         <p>Tu información puede hacer la diferencia <ion-icon name="heart-outline" aria-hidden="true"></ion-icon></p>
       </div>
 
+      @if (reportCaseLoading) { <p role="status">Cargando caso público…</p> }
       @if (reportCase; as targetCase) {
       <article class="contribution-case-card" aria-label="Caso al que corresponde el aporte">
         <img [src]="targetCase.photos[0]" [alt]="'Foto de ' + targetCase.personName" />
         <div class="contribution-case-info">
           <h2>{{ targetCase.personName }}</h2>
-          <span><ion-icon name="person-outline" aria-hidden="true"></ion-icon>{{ targetCase.age }} años</span>
+          @if (targetCase.age > 0) { <span><ion-icon name="person-outline" aria-hidden="true"></ion-icon>{{ targetCase.age }} años</span> }
           <span><ion-icon name="location-outline" aria-hidden="true"></ion-icon>{{ targetCase.city }}</span>
           <span><ion-icon name="calendar-clear-outline" aria-hidden="true"></ion-icon>{{ targetCase.reported }}</span>
           <span class="contribution-status"
@@ -51,35 +52,38 @@
             ><input
               name="fullName"
               [(ngModel)]="fullName"
+              required
               maxlength="100"
               autocomplete="name"
               spellcheck="false"
-              placeholder="Nombre (opcional)"
-              aria-label="Nombre, opcional"
+              placeholder="Nombre y apellido"
+              aria-label="Nombre y apellido"
           /></label>
           <label class="contribution-input-wrap"
             ><ion-icon name="call-outline" aria-hidden="true"></ion-icon
             ><input
               name="contact"
               [(ngModel)]="contactDetail"
+              type="email"
+              required
               maxlength="254"
-              autocomplete="off"
+              autocomplete="email"
               (ngModelChange)="validateContact()"
-              placeholder="Tu número o correo (opcional)"
-              aria-label="Número de teléfono o correo, opcional"
+              placeholder="Tu correo electrónico"
+              aria-label="Correo electrónico"
           /></label>
           @if (contactError) {
           <p class="field-error" role="alert">{{ contactError }}</p>
           }
           <p class="field-hint">
-            Ambos datos son opcionales. Déjalos solo si quieres que el equipo pueda pedirte más detalles.
+            El Responsable del caso podrá usar este correo para pedir más detalles sobre tu aporte.
           </p>
         </div>
 
         <label class="contribution-field source-label" for="report-source"
           >¿Cómo obtuviste esta información? <span>Opcional</span></label
         >
-        <select id="report-source" name="relationship" [(ngModel)]="relationship">
+        <select id="report-source" name="relationship" [(ngModel)]="relationship" required>
           <option value="">Selecciona una opción</option>
           <option value="observed">Lo vi personalmente</option>
           <option value="reported">Me lo contó otra persona</option>
@@ -89,7 +93,7 @@
         <div class="evidence-section">
           <div class="evidence-heading">
             <ion-icon name="image-outline" aria-hidden="true"></ion-icon
-            ><label class="contribution-field" for="report-photo">Adjunta fotos <span>Opcional</span></label>
+            ><label class="contribution-field" for="report-photo">Adjunta fotos <span>No disponible todavía</span></label>
           </div>
           <input
             #reportPhotoInput
@@ -98,20 +102,19 @@
             type="file"
             accept="image/jpeg,image/png"
             multiple
-            [disabled]="reportPhotos.length >= maxReportPhotos"
+            disabled
             (change)="selectReportPhotos($event)"
           />
           <button
             class="evidence-dropzone"
             type="button"
-            [disabled]="reportPhotos.length >= maxReportPhotos"
+            disabled
             (click)="reportPhotoInput.click()"
           >
             <ion-icon name="cloud-upload-outline" aria-hidden="true"></ion-icon
             ><strong>{{ reportPhotos.length ? 'Añadir fotos' : 'Seleccionar fotos' }}</strong
             ><span
-              >{{ reportPhotos.length }} de {{ maxReportPhotos }} · Puedes elegir varias juntas o agregarlas una por una
-              · JPG o PNG · Máximo 10 MB cada una</span
+              >La carga segura de fotos de visitantes aún no está habilitada. Envía el aporte sin adjuntos.</span
             >
           </button>
           @if (reportPhotos.length) {
@@ -138,12 +141,14 @@
             >Acepto que la información que envío sea compartida con el equipo autorizado del caso. <b>*</b></span
           ></label
         >
+        <app-turnstile-widget [siteKey]="turnstileSiteKey" (tokenChange)="turnstileToken = $event" />
+        @if (reportError) { <p class="field-error" role="alert">{{ reportError }}</p> }
         <button
           class="primary-button contribution-submit"
           type="submit"
-          [disabled]="!reportForm.valid || details.trim().length < 10 || !!contactError || !!photoError"
+          [disabled]="!reportForm.valid || details.trim().length < 10 || !!contactError || !!photoError || reportSubmitting || reportCaseLoading"
         >
-          <ion-icon name="send-outline" aria-hidden="true"></ion-icon>Enviar información
+          <ion-icon name="send-outline" aria-hidden="true"></ion-icon>{{ reportSubmitting ? 'Enviando…' : 'Enviar información' }}
         </button>
         <p class="safety-footnote">
           <ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon>No acudas al lugar ni confrontes a

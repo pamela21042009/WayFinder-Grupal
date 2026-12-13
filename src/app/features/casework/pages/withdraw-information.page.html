@@ -80,9 +80,16 @@
             <p>El envío no elimina el contenido automáticamente. El equipo revisará la solicitud y su contexto antes de decidir.</p>
           </aside>
 
+          <div class="protection-field">
+            <span>Verificación anti-bots <b>*</b></span>
+            <app-turnstile-widget [siteKey]="withdrawalTurnstileKey" (tokenChange)="turnstileToken = $event" />
+          </div>
+
           @if (withdrawalError) { <p class="protection-form-error" role="alert">{{ withdrawalError }}</p> }
           @if (actionSaved) {
-            <p class="protection-form-status" role="status">La solicitud está lista, pero todavía requiere conexión con el servicio de datos para llegar al equipo de revisión.</p>
+            <p class="protection-form-status" role="status">Solicitud recibida. Guarda este código privado para consultar el estado: <strong>{{ withdrawalTrackingToken }}</strong></p>
+            <button class="secondary-button" type="button" (click)="checkWithdrawalStatus()">Consultar estado</button>
+            @if (withdrawalStatus) { <small>Estado: {{ withdrawalStatus }}</small> }
           }
 
           <button class="primary-button protection-submit" type="submit">

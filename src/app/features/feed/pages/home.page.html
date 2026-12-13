@@ -26,13 +26,18 @@
     </section>
 
     <section class="feed-list" aria-label="Casos públicos">
+      @if (feedLoading) {
+        <div class="feed-empty" role="status"><h2>Cargando casos publicados…</h2></div>
+      } @else if (feedError) {
+        <div class="feed-empty" role="alert"><h2>No se pudieron cargar los casos</h2><p>{{ feedError }}</p><button type="button" (click)="loadPublishedCases()">Reintentar</button></div>
+      } @else {
       @for (post of visiblePosts; track post.id) {
         <app-post-card
           [post]="post"
           (reactionToggled)="toggleLike($event)"
           (shareRequested)="sharePost($event)"
           (commentsRequested)="openComments($event)"
-          (informationRequested)="openReport()"
+          (informationRequested)="openReport($event)"
           (complaintRequested)="openComplaint($event)"
           (actionMessage)="showToast($event)"
         ></app-post-card>
@@ -40,8 +45,9 @@
         <div class="feed-empty">
           <ion-icon name="search-outline" aria-hidden="true"></ion-icon>
           <h2>No encontramos casos</h2>
-          <p>Prueba con otro nombre o ubicación.</p>
+          <p>{{ searchTerm ? 'Prueba con otro nombre o ubicación.' : 'Aún no hay casos publicados disponibles.' }}</p>
         </div>
+      }
       }
     </section>
   </main>

@@ -22,6 +22,7 @@ import { BackButtonComponent } from '../../../shared/components/back-button/back
 import { BrandMarkComponent } from '../../../shared/components/brand-mark/brand-mark.component';
 import { SupportRequestsService, type SupportTopic } from '../../../core/services/support-requests.service';
 import { AccountRestrictionService } from '../../../core/services/account-restriction.service';
+import { CaseworkBackendService } from '../../../core/services/casework-backend.service';
 
 addIcons({
   arrowForwardOutline,
@@ -62,6 +63,7 @@ interface HelpFaq {
 export class HelpPage {
   private readonly supportRequests = inject(SupportRequestsService);
   private readonly restrictions = inject(AccountRestrictionService);
+  private readonly caseworkBackend = inject(CaseworkBackendService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   readonly topics: HelpTopic[] = [
@@ -158,31 +160,32 @@ export class HelpPage {
     this.supportFormOpen = true;
   }
 
-  submitSupportRequest(): void {
-    const request = this.supportRequests.submit({
-      topic: this.supportTopic,
-      subject: this.supportSubject,
-      message: this.supportMessage,
-      contactEmail: this.supportEmail,
-    });
-    if (!request) {
+  async submitSupportRequest(): Promise<void> {
+    if (this.supportSubject.trim().length < 5 || this.supportMessage.trim().length < 15) {
       this.toastMessage = 'Revisa el asunto y el mensaje antes de enviar.';
       this.toastOpen = true;
       return;
     }
-
-    if (request.topic === 'restriction-review') this.restrictions.linkReviewRequest(request.id);
-
-    this.supportFormOpen = false;
-    this.supportSubject = '';
-    this.supportMessage = '';
-    this.supportEmail = '';
-    this.supportTopic = 'technical';
-    this.toastMessage = 'Tu solicitud quedó registrada para revisión.';
-    if (request.topic === 'restriction-review') {
-      void this.router.navigateByUrl('/account/restricted');
-      return;
+    try {
+      const submittedTopic = this.supportTopic;
+      const request = await this.caseworkBackend.createSupportRequest({
+        topic: submittedTopic, subject: this.supportSubject, message: this.supportMessage, contactEmail: this.supportEmail,
+      });
+      if (submittedTopic === 'restriction-review') this.restrictions.linkReviewRequest(request.id);
+      this.supportFormOpen = false;
+      this.supportSubject = '';
+      this.supportMessage = '';
+      this.supportEmail = '';
+      this.supportTopic = 'technical';
+      this.toastMessage = 'Tu solicitud quedó registrada para revisión.';
+      if (submittedTopic === 'restriction-review') {
+        void this.router.navigateByUrl('/account/restricted');
+        return;
+      }
+      this.toastOpen = true;
+    } catch (error) {
+      this.toastMessage = error instanceof Error ? error.message : 'No se pudo enviar la solicitud.';
+      this.toastOpen = true;
     }
-    this.toastOpen = true;
   }
 }

@@ -8,11 +8,11 @@
       <div class="detail-hero compact-hero">
         <div class="case-avatar hero-avatar"><ion-icon name="sparkles-outline"></ion-icon></div>
         <div class="hero-copy">
-          <span class="eyebrow">CASO DE DATOS DE EJEMPLO · {{ caseId }}</span>
+          <span class="eyebrow">EXPEDIENTE PRIVADO · {{ caseId }}</span>
           <h1>Análisis de pistas</h1>
-          <p>Sugerencias para revisión humana · Datos ficticios</p>
+          <p>Sugerencias privadas para revisión humana</p>
         </div>
-        <a class="primary-button compact" [routerLink]="['/my-cases', caseId, 'clues', 'new']">Agregar pista</a>
+        <button class="primary-button compact" type="button" [disabled]="caseworkLoading" (click)="runCaseAnalysis()">{{ caseworkLoading ? 'Analizando…' : 'Analizar reportes' }}</button>
       </div>
       <nav class="case-nav" aria-label="Secciones del expediente">
         <a [routerLink]="['/my-cases', caseId]">Resumen</a
@@ -25,48 +25,36 @@
       <div class="analysis-banner">
         <ion-icon name="information-circle-outline"></ion-icon>
         <p>
-          Estas coincidencias son sugerencias automáticas de ejemplo. No verifican identidades ni constituyen evidencia.
-          Revisa siempre la información original.
+          El análisis solo sugiere posibles coincidencias entre reportes del expediente. No verifica identidades ni constituye evidencia; revisa siempre la información original.
         </p>
       </div>
       <div class="analysis-summary">
         <div>
-          <span class="eyebrow">SUGERENCIAS DISPONIBLES</span><strong>02</strong><span>pendientes de revisión</span>
+          <span class="eyebrow">SUGERENCIAS DISPONIBLES</span><strong>{{ analysisSuggestions.length }}</strong><span>resultados del expediente</span>
         </div>
-        <span class="analysis-status">Último análisis · hoy, 10:42 a. m.</span>
+        <span class="analysis-status">Guardadas en Supabase</span>
       </div>
+      @if (analysisMessage) { <p class="inline-success" role="status">{{ analysisMessage }}</p> }
+      @if (actionError) { <p class="field-error" role="alert">{{ actionError }}</p> }
       <div class="suggestion-list">
+        @for (suggestion of analysisSuggestions; track suggestion.id) {
         <article class="suggestion-card">
           <div class="suggestion-top">
-            <span class="suggestion-tag">POSIBLE SIMILITUD</span
-            ><span class="match-score">Coincidencia sugerida <strong>74%</strong></span>
+            <span class="suggestion-tag">{{ suggestion.suggestion_type === 'possible_duplicate' ? 'POSIBLE DUPLICADO' : 'POSIBLE SIMILITUD' }}</span
+            ><span class="match-score">{{ suggestion.human_review_status === 'pending' ? 'Pendiente de revisión' : 'Revisión registrada' }}</span>
           </div>
-          <h2>Reporte REP-EJEMPLO-01</h2>
-          <p>Algunos detalles generales del reporte se parecen a otros datos del expediente de ejemplo.</p>
+          <h2>Reporte {{ suggestion.source_report_id }}</h2>
+          <p>{{ suggestion.explanation }}</p>
           <div class="suggestion-reason">
-            <strong>Factores señalados</strong><span>Descripción general · Fecha aproximada</span
-            ><small>No se analizaron datos sensibles en este ejemplo.</small>
+            <strong>Otro reporte relacionado</strong><span>{{ suggestion.compared_report_id }}</span
+            ><small>No es una confirmación; el equipo debe revisar el contenido original.</small>
           </div>
           <div class="suggestion-actions">
-            <a class="secondary-button" [routerLink]="['/my-cases', caseId, 'reports', 'REP-EJEMPLO-01']">Ver reporte</a
-            ><button class="primary-button" type="button" disabled>Revisar sugerencia</button>
+            <a class="secondary-button" [routerLink]="['/my-cases', caseId, 'reports', suggestion.source_report_id]">Ver reporte</a
+            ><button class="primary-button" type="button" [disabled]="suggestion.human_review_status !== 'pending'" (click)="reviewAnalysisSuggestion(suggestion.id, 'relevant')">Marcar para revisión</button>
           </div>
         </article>
-        <article class="suggestion-card">
-          <div class="suggestion-top">
-            <span class="suggestion-tag neutral">INFORMACIÓN INCOMPLETA</span><span class="review-flag">Pendiente</span>
-          </div>
-          <h2>Reporte REP-EJEMPLO-02</h2>
-          <p>El reporte de ejemplo podría necesitar más contexto para que el equipo lo revise.</p>
-          <div class="suggestion-reason">
-            <strong>Dato por aclarar</strong><span>Referencia temporal aproximada</span
-            ><small>La sugerencia no modifica el contenido del reporte original.</small>
-          </div>
-          <div class="suggestion-actions">
-            <a class="secondary-button" [routerLink]="['/my-cases', caseId, 'reports', 'REP-EJEMPLO-02']">Ver reporte</a
-            ><button class="primary-button" type="button" disabled>Revisar sugerencia</button>
-          </div>
-        </article>
+        } @empty { <p class="empty-state">Todavía no hay sugerencias. Usa “Analizar reportes” cuando el expediente tenga al menos dos aportes.</p> }
       </div>
     </section>
   </main>

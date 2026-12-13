@@ -88,9 +88,10 @@
               <ion-icon name="document-text-outline" aria-hidden="true"></ion-icon>Guardar pista
             </button>
           </div>
+          @if (actionError) { <p class="field-error" role="alert">{{ actionError }}</p> }
           @if (actionSaved) {
           <p class="inline-success" role="status">
-            La pista está lista, pero requiere conexión con el servicio de datos para guardarse.
+            La pista se guardó en el expediente privado.
           </p>
           }
         </form>

@@ -12,7 +12,7 @@
           ><ion-icon name="lock-closed-outline" aria-hidden="true"></ion-icon> Solo equipo autorizado</span
         >
       </div>
-      @if (reportCase; as panelCase) {
+      @if (entryCase; as panelCase) {
       <article class="case-panel-hero">
         <img
           class="case-panel-photo"
@@ -95,7 +95,7 @@
       @if (casePanelTab === 'summary') {
       <a
         class="primary-button case-panel-update"
-        [routerLink]="['/cases', reportCase?.id ?? 'case-001', 'updates', 'new']"
+        [routerLink]="['/cases', entryCase?.id ?? caseId, 'updates', 'new']"
         ><ion-icon name="send-outline" aria-hidden="true"></ion-icon>Preparar actualización pública</a
       >
       <div class="case-panel-grid">
@@ -137,80 +137,51 @@
               <span class="eyebrow">BANDEJA PRIVADA</span>
               <h2>Aportes recibidos</h2>
             </div>
-            <span class="count-badge">2</span>
+            <span class="count-badge">{{ caseReports.length }}</span>
           </div>
-          <a class="report-row" [routerLink]="['/my-cases', caseId, 'reports', 'REP-EJEMPLO-01']"
-            ><span class="report-icon"><ion-icon name="document-text-outline" aria-hidden="true"></ion-icon></span
-            ><span
-              ><strong>Posible avistamiento</strong><small>Persona colaboradora · Hoy</small
-              ><em>Pendiente de revisión</em></span
-            ><ion-icon class="row-chevron" name="chevron-forward-outline" aria-hidden="true"></ion-icon></a
-          ><a class="report-row" [routerLink]="['/my-cases', caseId, 'reports', 'REP-EJEMPLO-02']"
-            ><span class="report-icon muted"><ion-icon name="document-text-outline" aria-hidden="true"></ion-icon></span
-            ><span
-              ><strong>Información adicional</strong><small>Persona colaboradora · Ayer</small
-              ><em class="reviewed">Revisado</em></span
-            ><ion-icon class="row-chevron" name="chevron-forward-outline" aria-hidden="true"></ion-icon></a
-          ><a class="text-link" [routerLink]="['/my-cases', caseId, 'reports', 'REP-EJEMPLO-01']"
-            >Ver bandeja de reportes <ion-icon name="chevron-forward-outline" aria-hidden="true"></ion-icon
-          ></a>
+          @for (reportItem of caseReports; track reportItem.id) {
+          <a class="report-row" [routerLink]="['/my-cases', caseId, 'reports', reportItem.id]">
+            <span class="report-icon"><ion-icon name="document-text-outline" aria-hidden="true"></ion-icon></span>
+            <span><strong>{{ reportItem.report_type === 'sighting' ? 'Posible avistamiento' : 'Información recibida' }}</strong><small>{{ formatSupportDate(reportItem.created_at) }}</small>
+              <em>{{ reportItem.report_status }}</em>
+            </span>
+            <ion-icon class="row-chevron" name="chevron-forward-outline" aria-hidden="true"></ion-icon>
+          </a>
+          } @empty { <p class="empty-state">No hay aportes pendientes todavía.</p> }
         </aside>
       </div>
-      <article class="comment-source-card case-comment-source">
-        <div>
-          <span class="eyebrow">COMENTARIO PÚBLICO · DATOS DE MUESTRA</span
-          ><strong>¿Este comentario requiere revisión privada?</strong>
-          <p>“Tengo un dato adicional que podría ayudar al equipo a revisar el caso.”</p>
-        </div>
-        <a class="secondary-button" [routerLink]="['/my-cases', caseId, 'reports', 'from-comment', 'COM-EJEMPLO-01']"
-          >Revisar para el expediente</a
-        >
-      </article>
       } @else if (casePanelTab === 'analysis') {
       <div class="analysis-banner">
         <ion-icon name="information-circle-outline"></ion-icon>
         <p>
           Las coincidencias son sugerencias para revisión humana; no verifican identidades ni constituyen evidencia.
-          Datos de muestra.
         </p>
       </div>
+      <button class="primary-button compact" type="button" (click)="runCaseAnalysis()" [disabled]="caseworkLoading">{{ caseworkLoading ? 'Analizando…' : 'Analizar reportes' }}</button>
+      @if (actionError) { <p class="field-error" role="alert">{{ actionError }}</p> }
+      @if (analysisMessage) { <p class="inline-success" role="status">{{ analysisMessage }}</p> }
       <div class="analysis-summary">
         <div>
-          <span class="eyebrow">SUGERENCIAS DISPONIBLES</span><strong>02</strong><span>pendientes de revisión</span>
+          <span class="eyebrow">SUGERENCIAS DISPONIBLES</span><strong>{{ analysisSuggestions.length }}</strong><span>resultados del expediente</span>
         </div>
-        <span class="analysis-status">Ejemplo ilustrativo</span>
+        <span class="analysis-status">Revisión humana necesaria</span>
       </div>
       <div class="suggestion-list">
+        @for (suggestion of analysisSuggestions; track suggestion.id) {
         <article class="suggestion-card">
           <div class="suggestion-top">
             <span class="suggestion-tag">POSIBLE SIMILITUD</span
-            ><span class="match-score">Sugerencia <strong>74%</strong></span>
+            ><span class="match-score">{{ suggestion.human_review_status }}</span>
           </div>
-          <h2>Reporte REP-EJEMPLO-01</h2>
-          <p>Algunos detalles generales parecen similares y requieren revisión del equipo.</p>
+          <h2>Reporte {{ suggestion.source_report_id }}</h2>
+          <p>{{ suggestion.explanation }}</p>
           <div class="suggestion-actions">
-            <a class="secondary-button" [routerLink]="['/my-cases', caseId, 'reports', 'REP-EJEMPLO-01']"
+            <a class="secondary-button" [routerLink]="['/my-cases', caseId, 'reports', suggestion.source_report_id]"
               >Revisar reporte original</a
-            ><a
-              class="primary-button"
-              [routerLink]="['/my-cases', caseId, 'clues', 'new']"
-              [queryParams]="{ returnTo: 'panel', tab: 'analysis' }"
-              >Agregar pista</a
-            >
+            ><button class="primary-button" type="button" [disabled]="suggestion.human_review_status !== 'pending'" (click)="reviewAnalysisSuggestion(suggestion.id, 'relevant')">Marcar relevante</button>
           </div>
         </article>
-        <article class="suggestion-card">
-          <div class="suggestion-top">
-            <span class="suggestion-tag neutral">INFORMACIÓN INCOMPLETA</span><span class="review-flag">Pendiente</span>
-          </div>
-          <h2>Reporte REP-EJEMPLO-02</h2>
-          <p>El reporte de ejemplo podría necesitar más contexto para su revisión.</p>
-          <div class="suggestion-actions">
-            <a class="secondary-button" [routerLink]="['/my-cases', caseId, 'reports', 'REP-EJEMPLO-02']"
-              >Revisar reporte original</a
-            >
-          </div>
-        </article>
+        } @empty { <p>No hay sugerencias guardadas para este expediente todavía.</p> }
       </div>
       } @else if (casePanelTab === 'timeline') {
       <div class="timeline-toolbar">
@@ -225,27 +196,18 @@
         >
       </div>
       <div class="event-list">
-        <div class="event-date">HOY · 17 DE NOVIEMBRE · DATOS DE MUESTRA</div>
+        @for (event of timelineEvents; track event.id) {
         <article class="event-item">
           <span class="event-dot green-dot"></span>
           <div>
-            <span class="event-kind">APORTE RECIBIDO</span>
-            <h2>Se agregó un aporte de ejemplo</h2>
-            <p>Pendiente de revisión por el equipo autorizado.</p>
-            <small>10:42 a. m. · Sistema (ejemplo)</small>
+            <span class="event-kind">{{ event.event_type | uppercase }}</span>
+            <h2>{{ event.title }}</h2>
+            @if (event.description) { <p>{{ event.description }}</p> }
+            <small>{{ formatSupportDate(event.event_at) }} · Equipo del caso</small>
           </div>
           <span class="event-mark">Privado</span>
         </article>
-        <article class="event-item">
-          <span class="event-dot gold-dot"></span>
-          <div>
-            <span class="event-kind">SUGERENCIA GENERADA</span>
-            <h2>Hay sugerencias de muestra disponibles</h2>
-            <p>Las sugerencias requieren revisión humana.</p>
-            <small>10:43 a. m. · Sistema (ejemplo)</small>
-          </div>
-          <span class="event-mark">Privado</span>
-        </article>
+        } @empty { <p>No hay eventos en la cronología de este expediente.</p> }
       </div>
       } @else if (casePanelTab === 'team') {
       <div class="collaborator-layout">
@@ -327,13 +289,18 @@
               <option>Editor</option>
             </select></label
           ><button class="primary-button" type="submit" [disabled]="panelInviteForm.invalid">
-            <ion-icon name="mail-outline" aria-hidden="true"></ion-icon>Preparar invitación</button
-          >@if (inviteSent) { <small class="invite-feedback">La invitación queda pendiente localmente; no se envía un correo.</small> }
+            <ion-icon name="mail-outline" aria-hidden="true"></ion-icon>Enviar invitación</button
+          >@if (inviteSent && invitationShareLink) {
+            <small class="invite-feedback">Si no recibieron el correo, copia este enlace y envíaselo a la persona invitada.</small>
+            <input aria-label="Enlace de invitación" [value]="invitationShareLink" readonly />
+            <button class="secondary-button" type="button" (click)="copyTeamInvitationLink()">Copiar enlace</button>
+          }
         </form>
       </div>
       @if (teamFeedback) {
         <p class="team-action-feedback" role="status">{{ teamFeedback }} <button type="button" aria-label="Cerrar aviso" (click)="clearTeamFeedback()"><ion-icon name="close-outline" aria-hidden="true"></ion-icon></button></p>
       }
+      @if (actionError) { <p class="field-error" role="alert">{{ actionError }}</p> }
       } @else if (casePanelTab === 'history') {
       <div class="panel-card history-card">
         <div class="history-heading">

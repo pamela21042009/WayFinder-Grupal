@@ -26,11 +26,25 @@ export class GlobalRolesPage extends CaseworkPageState {
   draftGlobalRole: GlobalRole = 'Usuario';
   globalRoleChangeSaved = false;
 
-  globalRoleAccounts: GlobalRoleAccount[] = [
-    { id: 'admin-demo', initials: 'AD', name: 'Admin de muestra', email: 'admin@ejemplo.test', role: 'Administrador' },
-    { id: 'moderator-demo', initials: 'MO', name: 'Moderador de muestra', email: 'moderador@ejemplo.test', role: 'Moderador' },
-    { id: 'user-demo', initials: 'US', name: 'Usuario de muestra', email: 'usuario@ejemplo.test', role: 'Usuario' },
-  ];
+  globalRoleAccounts: GlobalRoleAccount[] = [];
+  roleError = '';
+  roleLoading = false;
+
+  override ngOnInit(): void { super.ngOnInit(); void this.loadGlobalRoles(); }
+
+  async loadGlobalRoles(): Promise<void> {
+    this.roleLoading = true;
+    this.roleError = '';
+    try {
+      const rows = await this.caseworkBackend.listGlobalRoleAccounts();
+      this.globalRoleAccounts = rows.map((row) => {
+        const role: GlobalRole = row.role === 'administrator' ? 'Administrador' : row.role === 'moderator' ? 'Moderador' : 'Usuario';
+        const name = row.email || 'Cuenta registrada';
+        return { id: row.id, initials: name.slice(0, 2).toUpperCase(), name, email: row.email, role };
+      });
+    } catch (error) { this.roleError = error instanceof Error ? error.message : 'No se pudieron cargar los roles.'; }
+    finally { this.roleLoading = false; }
+  }
 
   get filteredGlobalRoleAccounts(): GlobalRoleAccount[] {
     return this.roleFilter === 'Todos los roles'
@@ -49,12 +63,14 @@ export class GlobalRolesPage extends CaseworkPageState {
     this.globalRoleChangeSaved = false;
   }
 
-  saveGlobalRole(): void {
+  async saveGlobalRole(): Promise<void> {
     if (!this.roleEditorAccount) return;
-    this.globalRoleAccounts = this.globalRoleAccounts.map((account) =>
-      account.id === this.roleEditorAccount?.id ? { ...account, role: this.draftGlobalRole } : account,
-    );
-    this.globalRoleChangeSaved = true;
-    this.roleEditorAccount = null;
+    const role = this.draftGlobalRole === 'Administrador' ? 'administrator' : this.draftGlobalRole === 'Moderador' ? 'moderator' : 'revoke';
+    try {
+      await this.caseworkBackend.setGlobalRole(this.roleEditorAccount.id, role);
+      this.globalRoleChangeSaved = true;
+      this.roleEditorAccount = null;
+      await this.loadGlobalRoles();
+    } catch (error) { this.roleError = error instanceof Error ? error.message : 'No se pudo cambiar el rol.'; }
   }
 }

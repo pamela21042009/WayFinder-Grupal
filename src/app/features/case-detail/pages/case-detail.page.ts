@@ -1,5 +1,5 @@
 import { Location } from '@angular/common';
-import { Component, ElementRef, QueryList, ViewChildren, inject, signal } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, OnInit, QueryList, ViewChildren, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { IonContent, IonIcon, IonToast } from '@ionic/angular';
 import { addIcons } from 'ionicons';
@@ -29,7 +29,8 @@ import { ShareLinkDialogComponent } from '../../../shared/components/share-link-
 import { PublicCaseShareService, type ShareCaseResult } from '../../../core/services/public-case-share.service';
 import { SavedContentService } from '../../../core/services/saved-content.service';
 import { AccountRestrictionService } from '../../../core/services/account-restriction.service';
-import { publicCaseDetails, type PublicCaseDetail } from '../data/case-detail.mock';
+import { PublicCasesService } from '../../../core/services/public-cases.service';
+import type { PublicCaseDetail } from '../data/case-detail.mock';
 
 addIcons({
   bookmarkOutline,
@@ -57,9 +58,13 @@ addIcons({
   templateUrl: './case-detail.page.html',
   imports: [BackButtonComponent, BottomNavigationComponent, IonContent, IonIcon, IonToast, RouterLink, ShareLinkDialogComponent],
 })
-export class CaseDetailPage {
+export class CaseDetailPage implements OnInit {
   readonly restrictions = inject(AccountRestrictionService);
-  readonly caseDetail: PublicCaseDetail | undefined;
+  private readonly changeDetector = inject(ChangeDetectorRef);
+  private readonly publicCases = inject(PublicCasesService);
+  caseDetail: PublicCaseDetail | undefined;
+  caseLoading = true;
+  caseLoadError = '';
   readonly photoIndex = signal(0);
   @ViewChildren('photoThumbnail') private photoThumbnails!: QueryList<ElementRef<HTMLButtonElement>>;
   liked = false;
@@ -78,10 +83,49 @@ export class CaseDetailPage {
     private readonly shareService: PublicCaseShareService,
     private readonly savedContent: SavedContentService,
   ) {
+  }
+
+  async ngOnInit(): Promise<void> {
     const caseId = this.route.snapshot.paramMap.get('id');
-    this.caseDetail = publicCaseDetails.find((item) => item.id === caseId);
-    this.saved = this.caseDetail ? this.savedContent.isCaseSaved(this.caseDetail.id) : false;
-    this.following = this.caseDetail ? this.savedContent.isFollowing(this.caseDetail.publisherUsername) : false;
+    if (!caseId) {
+      this.caseLoading = false;
+      this.changeDetector.markForCheck();
+      return;
+    }
+    try {
+      const record = await this.publicCases.getPublished(caseId);
+      if (!record) return;
+      const publisher = record.publisher_display_name?.trim() || 'Usuario de WayFinder';
+      const imagePaths = [...new Set([record.primary_image_path, ...(record.public_image_paths ?? [])].filter((path): path is string => Boolean(path)))];
+      this.caseDetail = {
+        id: record.case_id,
+        personName: record.public_name_or_alias,
+        age: record.is_minor_limited ? 0 : (record.age_years ?? 0),
+        isMinorLimited: record.is_minor_limited,
+        status: 'Publicación activa',
+        country: record.country ?? '',
+        city: record.city_or_general_area ?? 'Ubicación general no indicada',
+        area: record.last_seen_area_general ?? 'zona general',
+        disappearanceDate: record.last_seen_date_approx ?? '',
+        reported: record.last_seen_date_approx ? new Date(`${record.last_seen_date_approx}T12:00:00`).toLocaleDateString('es-DO') : 'Fecha aproximada no indicada',
+        lastSeenDescription: record.public_description ?? '',
+        clothingDescription: record.is_minor_limited ? '' : (record.clothing_description_public ?? ''),
+        publisher: publisher,
+        publisherUsername: record.publisher_username ?? '',
+        publisherInitials: publisher.split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase(),
+        published: record.published_at ? new Date(record.published_at).toLocaleDateString('es-DO') : 'Publicado recientemente',
+        photos: imagePaths.map((path) => this.publicCases.publicImageUrl(path)).filter((url): url is string => Boolean(url)),
+        likes: 0,
+        comments: 0,
+      };
+      this.saved = this.savedContent.isCaseSaved(this.caseDetail.id);
+      this.following = this.caseDetail.publisherUsername ? this.savedContent.isFollowing(this.caseDetail.publisherUsername) : false;
+    } catch (error) {
+      this.caseLoadError = error instanceof Error ? error.message : 'No se pudo cargar el caso.';
+    } finally {
+      this.caseLoading = false;
+      this.changeDetector.markForCheck();
+    }
   }
 
   goBack(): void {

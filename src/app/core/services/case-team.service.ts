@@ -1,4 +1,6 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
+import { CaseworkBackendService } from './casework-backend.service';
+import { SupabaseService } from './supabase.service';
 
 export interface CaseTeamMember {
   id: string;
@@ -7,91 +9,45 @@ export interface CaseTeamMember {
   initials: string;
   role: 'Responsable' | 'Editor';
 }
-
-export interface CaseTeamInvitation {
-  id: string;
-  email: string;
-  status: 'Pendiente';
-  createdAt: string;
-}
-
-export interface CaseTeamActivity {
-  id: string;
-  createdAt: string;
-  action: string;
-  detail: string;
-}
+export interface CaseTeamInvitation { id: string; email: string; status: 'Pendiente'; createdAt: string }
+export interface CaseTeamActivity { id: string; createdAt: string; action: string; detail: string }
 
 @Injectable({ providedIn: 'root' })
 export class CaseTeamService {
-  private storageKey(caseId: string, kind: string): string {
-    return `wayfinder.caseTeam.${caseId}.${kind}`;
+  private readonly supabase = inject(SupabaseService);
+  private readonly backend = inject(CaseworkBackendService);
+
+  async members(caseId: string): Promise<CaseTeamMember[]> {
+    const { data, error } = await this.supabase.client.from('case_members')
+      .select('user_id,case_role,membership_status').eq('case_id', caseId).eq('membership_status', 'active');
+    if (error) throw error;
+    const ids = (data ?? []).map((item) => item.user_id);
+    const { data: profiles, error: profileError } = ids.length
+      ? await this.supabase.client.from('profiles').select('user_id,display_name,username').in('user_id', ids)
+      : { data: [], error: null };
+    if (profileError) throw profileError;
+    return (data ?? []).map((member) => {
+      const profile = (profiles ?? []).find((item) => item.user_id === member.user_id);
+      const name = profile?.display_name || profile?.username || 'Miembro del expediente';
+      return { id: member.user_id, name, email: profile?.username ? `@${profile.username}` : '', initials: name.split(/\s+/).map((part: string) => part[0]).join('').slice(0, 2).toUpperCase(), role: member.case_role === 'owner' ? 'Responsable' : 'Editor' };
+    });
   }
 
-  members(caseId: string): CaseTeamMember[] {
-    return this.read(this.storageKey(caseId, 'members'), [
-      { id: 'owner-sample', name: 'Responsable (ejemplo)', email: 'responsable@ejemplo.test', initials: 'PR', role: 'Responsable' },
-      { id: 'editor-sample', name: 'Editor de muestra', email: 'editor@ejemplo.test', initials: 'ED', role: 'Editor' },
-    ]);
+  async invitations(caseId: string): Promise<CaseTeamInvitation[]> {
+    const { data, error } = await this.supabase.client.from('case_invitations')
+      .select('id,invited_email,status,created_at').eq('case_id', caseId).eq('status', 'pending').order('created_at', { ascending: false });
+    if (error) throw error;
+    return (data ?? []).map((item) => ({ id: item.id, email: item.invited_email, status: 'Pendiente', createdAt: item.created_at }));
   }
 
-  invitations(caseId: string): CaseTeamInvitation[] {
-    return this.read(this.storageKey(caseId, 'invitations'), []);
+  async activities(caseId: string): Promise<CaseTeamActivity[]> {
+    const { data, error } = await this.supabase.client.from('case_audit_log')
+      .select('id,created_at,action,safe_change_summary').eq('case_id', caseId).order('created_at', { ascending: false }).limit(50);
+    if (error) throw error;
+    return (data ?? []).map((item) => ({ id: String(item.id), createdAt: item.created_at, action: item.action, detail: item.safe_change_summary || 'Actividad del expediente' }));
   }
 
-  activities(caseId: string): CaseTeamActivity[] {
-    return this.read(this.storageKey(caseId, 'activity'), []);
-  }
-
-  invite(caseId: string, email: string): CaseTeamInvitation {
-    const invitation: CaseTeamInvitation = {
-      id: `INV-${Date.now().toString(36).toUpperCase()}`,
-      email: email.trim(),
-      status: 'Pendiente',
-      createdAt: new Date().toISOString(),
-    };
-    this.write(this.storageKey(caseId, 'invitations'), [invitation, ...this.invitations(caseId)]);
-    this.addActivity(caseId, `Invitación preparada para ${invitation.email}.`);
-    return invitation;
-  }
-
-  removeMember(caseId: string, member: CaseTeamMember): void {
-    if (member.role === 'Responsable') return;
-    this.write(this.storageKey(caseId, 'members'), this.members(caseId).filter((item) => item.id !== member.id));
-    this.addActivity(caseId, `Se quitó el acceso de ${member.name}.`);
-  }
-
-  cancelInvitation(caseId: string, invitation: CaseTeamInvitation): void {
-    this.write(this.storageKey(caseId, 'invitations'), this.invitations(caseId).filter((item) => item.id !== invitation.id));
-    this.addActivity(caseId, `Se canceló la invitación enviada a ${invitation.email}.`);
-  }
-
-  private addActivity(caseId: string, detail: string): void {
-    const activity: CaseTeamActivity = {
-      id: `${Date.now()}-${Math.random()}`,
-      createdAt: new Date().toISOString(),
-      action: 'Equipo',
-      detail,
-    };
-    this.write(this.storageKey(caseId, 'activity'), [activity, ...this.activities(caseId)]);
-  }
-
-  private read<T>(key: string, fallback: T): T {
-    if (typeof localStorage === 'undefined') return fallback;
-    try {
-      const value: unknown = JSON.parse(localStorage.getItem(key) ?? 'null');
-      return value === null ? fallback : value as T;
-    } catch {
-      return fallback;
-    }
-  }
-
-  private write(key: string, value: unknown): void {
-    if (typeof localStorage === 'undefined') return;
-    try {
-      localStorage.setItem(key, JSON.stringify(value));
-    } catch {
-      // Keep the UI usable for this session if browser storage is unavailable.
-    }
-  }
+  invite(caseId: string, email: string) { return this.backend.createInvitation(caseId, email); }
+  removeMember(caseId: string, member: CaseTeamMember) { return this.backend.revokeAccess(caseId, { memberId: member.id }); }
+  cancelInvitation(caseId: string, invitation: CaseTeamInvitation) { return this.backend.revokeAccess(caseId, { invitationId: invitation.id }); }
 }

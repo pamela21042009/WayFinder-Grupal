@@ -8,9 +8,9 @@
       <div class="detail-hero compact-hero">
         <div class="case-avatar hero-avatar"><ion-icon name="lock-closed-outline"></ion-icon></div>
         <div class="hero-copy">
-          <span class="eyebrow">CASO DE DATOS DE EJEMPLO · {{ caseId }}</span>
+          <span class="eyebrow">EXPEDIENTE PRIVADO · {{ caseId }}</span>
           <h1>Ajustes del expediente</h1>
-          <p>Configuración privada de ejemplo para este caso</p>
+          <p>Configuración del expediente</p>
         </div>
       </div>
       <nav class="case-nav" aria-label="Secciones del expediente">
@@ -25,43 +25,30 @@
         <div class="panel-card settings-main">
           <span class="eyebrow">DATOS INTERNOS</span>
           <h2>Información del expediente</h2>
-          <label>Nombre de referencia<input name="caseName" value="Valeria Rodríguez · caso de ejemplo" /></label
-          ><label
+          <p>Referencia interna: {{ caseId }}</p>
+          <label
             >Estado del expediente<select name="caseStatus" [(ngModel)]="caseStatus">
-              <option>En seguimiento</option>
-              <option>Pausado</option>
-              <option>Cerrado</option>
+              <option value="active">En seguimiento</option>
+              <option value="closed">Cerrado</option>
             </select></label
           ><label
             >Nota interna<textarea
               name="internalNote"
+              [(ngModel)]="caseInternalNote"
+              maxlength="5000"
               rows="4"
               placeholder="Añade una nota visible solo al equipo"
             ></textarea>
           </label>
-          <p class="settings-warning">
-            <ion-icon name="information-circle-outline"></ion-icon> Los cambios de esta pantalla son de muestra y no se
-            guardan.
-          </p>
+          @if (actionError) { <p class="field-error" role="alert">{{ actionError }}</p> }
           @if (caseSettingsSaved) {
-          <p class="inline-success">Los cambios requieren conexión con el servicio de datos para guardarse.</p>
+          <p class="inline-success" role="status">El estado y la nota se guardaron en el expediente.</p>
           }<button class="primary-button" type="submit">Guardar cambios</button>
         </div>
         <aside class="panel-card settings-side">
           <span class="eyebrow">PRIVACIDAD</span>
           <h2>Acceso y difusión</h2>
-          <div class="setting-toggle">
-            <div>
-              <strong>Compartir actualizaciones públicas</strong
-              ><small>El Responsable revisará cada publicación pública.</small>
-            </div>
-            <input
-              type="checkbox"
-              name="publicUpdates"
-              [(ngModel)]="publicUpdates"
-              aria-label="Compartir actualizaciones públicas"
-            />
-          </div>
+          <p>Las publicaciones públicas y sus actualizaciones se administran desde su flujo correspondiente. Los cambios de este panel no las publican.</p>
           <div class="setting-info">
             <ion-icon name="lock-closed-outline"></ion-icon>
             <p>

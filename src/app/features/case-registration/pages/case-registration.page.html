@@ -9,9 +9,11 @@
       <section class="registration-form edit-unavailable" aria-live="polite">
         <ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon>
         <h1>Este caso no está disponible para editar</h1>
-        <p>Solo puedes editar casos publicados desde tu perfil.</p>
+        <p>{{ caseNotAvailableMessage }}</p>
         <a class="primary-action" routerLink="/account">Volver a mi perfil</a>
       </section>
+    } @else if (editLoading()) {
+      <section class="registration-form edit-unavailable" role="status">Cargando tu publicación…</section>
     } @else {
     <header class="registration-header">
       <app-back-button variant="small" ariaLabel="Volver" (pressed)="goBack()"></app-back-button>
@@ -29,8 +31,6 @@
       <ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon>
       <p>{{ editMode ? 'Esta edición cambia solo los datos públicos del caso. Las pistas y los datos privados del expediente no se modifican aquí.' : 'Comparte solo información autorizada. La publicación pública debe proteger los datos personales y usar ubicaciones generales.' }}</p>
     </aside>
-
-    @if (savedPreview) { <div class="local-preview-note edit-preview-saved" role="status"><ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon><span>La vista pública de ejemplo se actualizó durante esta sesión. Aún no se guardó en un servidor.</span></div> }
 
     <nav class="registration-steps" aria-label="Pasos del formulario">
       <button type="button" [class.current]="step === 1" [class.complete]="step > 1" [attr.aria-current]="step === 1 ? 'step' : null" (click)="goToStep(1)"><span>1</span><span>Datos</span></button>
@@ -95,7 +95,7 @@
           <p class="limited-edit-note"><ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon>Las fotos de este caso no se pueden modificar desde la publicación pública.</p>
         } @else {
           <input #photoInput class="visually-hidden-file" id="case-photos" type="file" accept="image/jpeg,image/png,image/webp" multiple [disabled]="photos.length >= maxPhotos" (change)="selectPhotos($event)" />
-          <button class="photo-dropzone" type="button" [disabled]="photos.length >= maxPhotos" (click)="photoInput.click()">
+          <button class="photo-dropzone" type="button" [disabled]="photos.length >= maxPhotos || !editMode" (click)="photoInput.click()">
             <span class="upload-icon"><ion-icon name="cloud-upload-outline" aria-hidden="true"></ion-icon></span>
             <strong>{{ photos.length ? 'Añadir más fotos' : 'Seleccionar fotos' }}</strong>
             <span>JPG, PNG o WebP · Máximo 5 MB por foto · La portada se mostrará primero</span>
@@ -119,7 +119,7 @@
             }
           </div>
         }
-        <div class="local-preview-note"><ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon><span>{{ editMode ? 'Las fotos nuevas solo se muestran como vista previa en este dispositivo durante esta sesión.' : 'Las fotos solo se muestran como vista previa en este dispositivo durante esta sesión.' }}</span></div>
+        <div class="local-preview-note"><ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon><span>{{ editMode ? 'La edición de fotos no está conectada; los demás cambios sí se guardan en el servidor.' : 'La carga de fotos todavía no está conectada; podrás registrar el caso sin adjuntos.' }}</span></div>
         <div class="step-actions"><button class="secondary-action" type="button" (click)="goToStep(1)"><ion-icon name="arrow-back-outline" aria-hidden="true"></ion-icon>Anterior</button><button class="primary-action" type="button" (click)="continueToReview()">Revisar <ion-icon name="arrow-forward-outline" aria-hidden="true"></ion-icon></button></div>
       </section>
     }
@@ -147,7 +147,7 @@
         </article>
         <label class="public-consent"><input type="checkbox" name="acceptsPublicSharing" [(ngModel)]="acceptsPublicSharing" /><span>{{ editMode ? 'Confirmo que tengo autorización para mantener estos cambios en la publicación pública.' : 'Confirmo que tengo autorización para compartir la información pública de este caso.' }} <b>*</b></span></label>
         <p class="safety-note"><ion-icon name="warning-outline" aria-hidden="true"></ion-icon>WayFinder no verifica la identidad ni sustituye a las autoridades. No acudas a una ubicación ni confrontes a nadie.</p>
-        <div class="step-actions"><button class="secondary-action" type="button" (click)="goToStep(2)"><ion-icon name="arrow-back-outline" aria-hidden="true"></ion-icon>Anterior</button><button class="primary-action" type="button" [disabled]="!acceptsPublicSharing" (click)="submit()">{{ editMode ? 'Guardar cambios' : 'Registrar caso' }} <ion-icon name="arrow-forward-outline" aria-hidden="true"></ion-icon></button></div>
+        <div class="step-actions"><button class="secondary-action" type="button" (click)="goToStep(2)"><ion-icon name="arrow-back-outline" aria-hidden="true"></ion-icon>Anterior</button><button class="primary-action" type="button" [disabled]="!acceptsPublicSharing || submitting" (click)="submit()">{{ submitting ? 'Guardando…' : (editMode ? 'Guardar cambios' : 'Registrar caso') }} <ion-icon name="arrow-forward-outline" aria-hidden="true"></ion-icon></button></div>
       </section>
     }
     }

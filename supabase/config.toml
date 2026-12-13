@@ -1,0 +1,46 @@
+project_id = "wayfinder-dev"
+
+[api]
+enabled = true
+schemas = ["public", "storage"]
+extra_search_path = ["public", "extensions"]
+max_rows = 500
+
+[db]
+major_version = 17
+
+[db.seed]
+enabled = false
+
+[functions.submit-report]
+verify_jwt = false
+
+[functions.report-status]
+verify_jwt = false
+
+[functions.submit-protection-request]
+verify_jwt = false
+
+[functions.case-invitations]
+verify_jwt = true
+
+[functions.moderation]
+verify_jwt = true
+
+[functions.analyze-case]
+verify_jwt = true
+
+[functions.casework-review]
+verify_jwt = true
+
+[functions.global-roles]
+verify_jwt = true
+
+[functions.report-files]
+verify_jwt = true
+
+[functions.create-case]
+verify_jwt = true
+
+[functions.update-case]
+verify_jwt = true

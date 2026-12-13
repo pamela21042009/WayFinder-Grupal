@@ -8,6 +8,7 @@ export const environment = {
   // These values are public client configuration; never put a secret/service_role key here.
   supabaseUrl: 'https://xirktmyrdkahmrbhfzto.supabase.co',
   supabasePublishableKey: 'sb_publishable_GGR10iYJFiSPWDIO-PU7DA_f2j0mxCa',
+  turnstileSiteKey: '0x4AAAAAAGmediKpakFTs4vx',
   // Set this to the public HTTPS domain before building the native app.
   publicAppUrl: '',
 };

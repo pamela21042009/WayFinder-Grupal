@@ -15,7 +15,7 @@
       <article class="report-detail-card report-overview-card">
         <div class="report-overview-avatar"><ion-icon name="person-outline" aria-hidden="true"></ion-icon></div>
         <div class="report-overview-copy">
-          <span class="eyebrow">{{ reportId }} · DATOS DE MUESTRA</span>
+          <span class="eyebrow">{{ reportId }}</span>
           <h2>{{ report.type }}</h2>
           <div class="report-overview-meta">
             <span class="anonymous-report-badge"
@@ -41,6 +41,22 @@
           revisarlo el equipo autorizado del expediente.
         </p>
       </article>
+      <section class="report-detail-card report-location-card" aria-label="Adjuntos privados del reporte">
+        <div class="report-section-heading">
+          <span class="report-section-icon"><ion-icon name="image-outline" aria-hidden="true"></ion-icon></span>
+          <div><span class="eyebrow">ARCHIVOS PRIVADOS</span><h2>Fotos del reporte</h2></div>
+        </div>
+        <label class="secondary-button">{{ attachmentUploading ? 'Procesando imagen…' : 'Agregar imagen privada' }}
+          <input type="file" accept="image/png,image/jpeg,image/webp" (change)="uploadAttachment($event)" [disabled]="attachmentUploading" hidden />
+        </label>
+        @if (attachmentError) { <p class="field-error" role="alert">{{ attachmentError }}</p> }
+        @for (attachment of reportAttachments; track attachment.id) {
+          <article class="internal-note-item">
+            <span>Imagen procesada y guardada en privado · {{ formatFileSize(attachment.byte_size) }}</span>
+            <button class="secondary-button" type="button" (click)="downloadAttachment(attachment.id)">Descargar enlace temporal</button>
+          </article>
+        } @empty { <p class="internal-notes-empty">Este reporte todavía no tiene imágenes privadas.</p> }
+      </section>
       <section class="report-detail-card report-location-card" aria-label="Referencia de ubicación del reporte">
         <div class="report-section-heading">
           <span class="report-section-icon"><ion-icon name="location-outline" aria-hidden="true"></ion-icon></span>
@@ -75,23 +91,26 @@
             <h2 id="internal-notes-title">Notas internas</h2>
           </div>
         </div>
-        @for (note of internalNotes; track note.id) {
+        @for (note of reportNotes; track note.id) {
           <article class="internal-note-item">
             <p>{{ note.text }}</p>
-            <small>Nota de muestra · {{ formatInternalNoteDate(note.createdAt) }}</small>
+            <small>Nota privada · {{ formatInternalNoteDate(note.createdAt) }}</small>
           </article>
         } @empty {
           <p class="internal-notes-empty">Todavía no hay notas para este reporte.</p>
         }
-        <p class="internal-notes-demo-notice">Las notas de esta vista de muestra se guardan únicamente en este navegador.</p>
+        @if (actionError) { <p class="field-error" role="alert">{{ actionError }}</p> }
       </section>
       <div class="report-detail-actions">
-        <button class="secondary-button" type="button" disabled>
-          <ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>Marcar como revisado</button
+        <button class="secondary-button" type="button" (click)="classifyReport('reviewed')">
+          <ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>Marcar revisado</button
+        ><button class="secondary-button" type="button" (click)="classifyReport('relevant')">Marcar relevante</button
+        ><button class="secondary-button" type="button" (click)="classifyReport('not_related')">No relacionado</button
         ><button class="primary-button" type="button" (click)="openInternalNoteModal()">
           <ion-icon name="create-outline" aria-hidden="true"></ion-icon>Agregar nota interna
         </button>
       </div>
+      @if (actionError) { <p class="field-error" role="alert">{{ actionError }}</p> }
     </section>
   </main>
 </ion-content>
@@ -136,9 +155,7 @@
         @if (internalNoteError) {
           <p class="internal-note-error" id="internal-note-error" role="alert">{{ internalNoteError }}</p>
         }
-        <p class="internal-note-local-warning">
-          Demostración: la nota se guarda solo en este navegador; no se comparte con otros miembros.
-        </p>
+        <p class="internal-note-local-warning">La nota se guarda de forma privada en el expediente y solo la ve el equipo autorizado.</p>
         <div class="internal-note-dialog-actions">
           <button type="button" class="internal-note-cancel" (click)="closeInternalNoteModal()">Cancelar</button>
           <button type="submit" class="internal-note-save" [disabled]="internalNoteDraft.trim().length < 5">

@@ -19,18 +19,32 @@ addIcons({ closeOutline, ellipsisVertical, mailOutline, personRemoveOutline });
 })
 export class CaseCollaboratorsPage extends CaseworkPageState {
   private readonly team = inject(CaseTeamService);
+  teamMembers: CaseTeamMember[] = [];
+  teamInvitations: CaseTeamInvitation[] = [];
+  invitationShareLink = '';
 
   openMenuId: string | null = null;
   confirmation: { kind: 'member' | 'invitation'; id: string; name: string } | null = null;
   feedback = '';
 
-  get members(): CaseTeamMember[] {
-    return this.team.members(this.caseId);
+  override ngOnInit(): void {
+    super.ngOnInit();
+    void this.loadTeam();
   }
 
-  get invitations(): CaseTeamInvitation[] {
-    return this.team.invitations(this.caseId);
+  private async loadTeam(): Promise<void> {
+    this.actionError = '';
+    try {
+      [this.teamMembers, this.teamInvitations] = await Promise.all([
+        this.team.members(this.caseId), this.team.invitations(this.caseId),
+      ]);
+    } catch (error) {
+      this.actionError = error instanceof Error ? error.message : 'No se pudo cargar el equipo del expediente.';
+    }
   }
+
+  get members(): CaseTeamMember[] { return this.teamMembers; }
+  get invitations(): CaseTeamInvitation[] { return this.teamInvitations; }
 
   get memberCount(): string {
     return String(this.members.length).padStart(2, '0');
@@ -71,24 +85,42 @@ export class CaseCollaboratorsPage extends CaseworkPageState {
     if (pending.kind === 'member') {
       const member = this.members.find((item) => item.id === pending.id);
       if (!member || member.role === 'Responsable') return;
-      this.team.removeMember(this.caseId, member);
-      this.feedback = `Se quitó el acceso de ${member.name}.`;
+      void this.team.removeMember(this.caseId, member).then(() => this.loadTeam()).then(() => this.feedback = `Se quitó el acceso de ${member.name}.`).catch((error) => this.actionError = error instanceof Error ? error.message : 'No se pudo revocar el acceso.');
     } else {
       const invitation = this.invitations.find((item) => item.id === pending.id);
       if (!invitation) return;
-      this.team.cancelInvitation(this.caseId, invitation);
-      this.feedback = `Se canceló la invitación para ${invitation.email}.`;
+      void this.team.cancelInvitation(this.caseId, invitation).then(() => this.loadTeam()).then(() => this.feedback = `Se canceló la invitación para ${invitation.email}.`).catch((error) => this.actionError = error instanceof Error ? error.message : 'No se pudo cancelar la invitación.');
     }
     this.confirmation = null;
   }
 
-  prepareInvitation(): void {
+  async prepareInvitation(): Promise<void> {
     const email = this.inviteEmail.trim();
     if (!email) return;
-    this.team.invite(this.caseId, email);
-    this.feedback = `Invitación preparada para ${email}. En esta vista de muestra no se envía un correo real.`;
-    this.inviteEmail = '';
-    this.inviteSent = true;
+    this.actionError = '';
+    this.invitationShareLink = '';
+    try {
+      const result = await this.team.invite(this.caseId, email);
+      this.invitationShareLink = result.invitationUrl || `${window.location.origin}/invitations/${encodeURIComponent(result.token)}`;
+      this.feedback = result.emailSent
+        ? `Correo enviado a ${email}. La invitación vence en ${result.expiresInDays} días.`
+        : `La invitación se guardó, pero no se pudo enviar el correo. Copia el enlace y envíaselo a ${email}.`;
+      this.inviteEmail = '';
+      this.inviteSent = true;
+      await this.loadTeam();
+    } catch (error) {
+      this.actionError = error instanceof Error ? error.message : 'No se pudo crear la invitación.';
+    }
+  }
+
+  async copyInvitationLink(): Promise<void> {
+    if (!this.invitationShareLink) return;
+    try {
+      await navigator.clipboard.writeText(this.invitationShareLink);
+      this.feedback = 'Enlace copiado. Envíalo solo al correo invitado.';
+    } catch {
+      this.actionError = 'No se pudo copiar automáticamente. Selecciona y copia el enlace mostrado.';
+    }
   }
 
   clearFeedback(): void {

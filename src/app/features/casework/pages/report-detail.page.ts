@@ -14,12 +14,43 @@ import { CaseworkPageState } from './casework-page.state';
   imports: [FormsModule, IonContent, IonIcon, RouterLink, CaseworkPageHeaderComponent],
 })
 export class ReportDetailPage extends CaseworkPageState {
-  private readonly notesStorageKey = `wayfinder.reportNotes:${this.caseId}:${this.reportId}`;
-
   internalNoteModalOpen = false;
   internalNoteDraft = '';
   internalNoteError = '';
-  internalNotes = this.loadInternalNotes();
+  reportAttachments: Awaited<ReturnType<CaseworkPageState['caseworkBackend']['listAttachments']>> = [];
+  attachmentError = '';
+  attachmentUploading = false;
+
+  override ngOnInit(): void {
+    super.ngOnInit();
+    if (/^[0-9a-f-]{36}$/i.test(this.reportId)) void this.loadAttachments();
+  }
+
+  private async loadAttachments(): Promise<void> {
+    try { this.reportAttachments = await this.caseworkBackend.listAttachments(this.reportId); }
+    catch (error) { this.attachmentError = error instanceof Error ? error.message : 'No se pudieron cargar los adjuntos privados.'; }
+  }
+
+  async uploadAttachment(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    this.attachmentError = '';
+    this.attachmentUploading = true;
+    try {
+      await this.caseworkBackend.uploadReportAttachment(this.reportId, file);
+      await this.loadAttachments();
+    } catch (error) {
+      this.attachmentError = error instanceof Error ? error.message : 'No se pudo guardar el adjunto.';
+    } finally { this.attachmentUploading = false; }
+  }
+
+  async downloadAttachment(id: string): Promise<void> {
+    this.attachmentError = '';
+    try { window.location.assign(await this.caseworkBackend.downloadReportAttachment(this.reportId, id)); }
+    catch (error) { this.attachmentError = error instanceof Error ? error.message : 'No se pudo descargar el adjunto.'; }
+  }
 
   openInternalNoteModal(): void {
     this.internalNoteDraft = '';
@@ -37,7 +68,7 @@ export class ReportDetailPage extends CaseworkPageState {
     if (this.internalNoteModalOpen) this.closeInternalNoteModal();
   }
 
-  saveInternalNote(): void {
+  async saveInternalNote(): Promise<void> {
     const text = this.internalNoteDraft.trim();
     if (text.length < 5 || text.length > 500) {
       this.internalNoteError = text.length < 5
@@ -46,47 +77,17 @@ export class ReportDetailPage extends CaseworkPageState {
       return;
     }
 
-    const note: InternalReportNote = { id: `${Date.now()}`, text, createdAt: new Date().toISOString() };
-    const nextNotes = [note, ...this.internalNotes];
-    if (!this.persistInternalNotes(nextNotes)) return;
-    this.internalNotes = nextNotes;
-    this.closeInternalNoteModal();
+    try {
+      await this.caseworkBackend.addReportReview(this.reportId, 'needs_follow_up', text);
+      this.reportNotes = [{ id: crypto.randomUUID(), text, createdAt: new Date().toISOString() }, ...this.reportNotes];
+      this.closeInternalNoteModal();
+    } catch (error) {
+      this.internalNoteError = error instanceof Error ? error.message : 'No se pudo guardar la nota privada.';
+    }
   }
 
   formatInternalNoteDate(date: string): string {
     return new Intl.DateTimeFormat('es-DO', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(date));
   }
 
-  private loadInternalNotes(): InternalReportNote[] {
-    if (typeof localStorage === 'undefined') return [];
-    try {
-      const stored: unknown = JSON.parse(localStorage.getItem(this.notesStorageKey) ?? '[]');
-      if (!Array.isArray(stored)) return [];
-      return stored.filter((item): item is InternalReportNote =>
-        Boolean(item && typeof item.id === 'string' && typeof item.text === 'string' && typeof item.createdAt === 'string'),
-      );
-    } catch {
-      return [];
-    }
-  }
-
-  private persistInternalNotes(notes: InternalReportNote[]): boolean {
-    if (typeof localStorage === 'undefined') {
-      this.internalNoteError = 'El almacenamiento no está disponible en este navegador.';
-      return false;
-    }
-    try {
-      localStorage.setItem(this.notesStorageKey, JSON.stringify(notes));
-      return true;
-    } catch {
-      this.internalNoteError = 'No se pudo guardar la nota en este navegador.';
-      return false;
-    }
-  }
-}
-
-interface InternalReportNote {
-  id: string;
-  text: string;
-  createdAt: string;
 }

@@ -2,6 +2,7 @@ export interface PublicCaseDetail {
   id: string;
   personName: string;
   age: number;
+  isMinorLimited?: boolean;
   status: string;
   country: string;
   city: string;

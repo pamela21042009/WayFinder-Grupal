@@ -94,14 +94,21 @@
             <p>Enviar esta solicitud no elimina el contenido automáticamente ni confirma que se hayan incumplido las normas.</p>
           </aside>
 
+          <div class="protection-field">
+            <span>Verificación anti-bots <b>*</b></span>
+            <app-turnstile-widget [siteKey]="protectionTurnstileKey" (tokenChange)="turnstileToken = $event" />
+          </div>
+
           @if (protectionRequestError) {
             <p class="protection-form-error" role="alert">{{ protectionRequestError }}</p>
           }
           @if (actionSaved) {
-            <p class="protection-form-status" role="status">La solicitud está lista, pero todavía requiere conexión con el servicio de datos para llegar al equipo de revisión.</p>
+            <p class="protection-form-status" role="status">Solicitud recibida. Guarda este código privado para consultar el estado: <strong>{{ protectionTrackingToken }}</strong></p>
+            <button class="secondary-button" type="button" (click)="checkProtectionStatus()">Consultar estado</button>
+            @if (protectionStatus) { <small>Estado: {{ protectionStatus }}</small> }
           }
 
-          <button class="primary-button protection-submit" type="submit">
+          <button class="primary-button protection-submit" type="submit" [disabled]="!turnstileToken || protectionSubmitting">
             <ion-icon name="send-outline" aria-hidden="true"></ion-icon>Enviar solicitud para revisión
           </button>
           <a class="protection-withdraw-link" routerLink="/protection/withdraw">Quiero solicitar el retiro de mi propia información <ion-icon name="chevron-forward-outline" aria-hidden="true"></ion-icon></a>

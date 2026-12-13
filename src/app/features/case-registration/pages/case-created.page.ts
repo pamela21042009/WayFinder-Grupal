@@ -5,6 +5,7 @@ import { addIcons } from 'ionicons';
 import {
   arrowBackOutline,
   arrowForwardOutline,
+  briefcaseOutline,
   calendarClearOutline,
   checkmarkCircle,
   eyeOutline,
@@ -22,6 +23,7 @@ import { BrandMarkComponent } from '../../../shared/components/brand-mark/brand-
 addIcons({
   arrowBackOutline,
   arrowForwardOutline,
+  briefcaseOutline,
   calendarClearOutline,
   checkmarkCircle,
   eyeOutline,
@@ -42,6 +44,7 @@ addIcons({
 export class CaseCreatedPage implements OnDestroy {
   private readonly draftService = inject(CaseRegistrationDraftService);
   readonly draft = this.draftService.takeDraft();
+  readonly caseId = (history.state as { caseId?: string }).caseId ?? '';
   toastOpen = false;
   toastMessage = '';
 
