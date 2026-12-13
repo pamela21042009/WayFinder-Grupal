@@ -16,6 +16,9 @@ export interface FeedPost {
   following: boolean;
   profileFollowing?: boolean;
   reactionPending?: boolean;
+  saved?: boolean;
+  savedPending?: boolean;
+  followingPending?: boolean;
   liked: boolean;
   update?: string;
   isSample?: boolean;

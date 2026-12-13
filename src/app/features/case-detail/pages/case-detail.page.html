@@ -27,7 +27,7 @@
             <h1>{{ item.personName }}</h1>
             <span class="case-status-badge"><ion-icon name="warning-outline" aria-hidden="true"></ion-icon>{{ item.status }}</span>
           </div>
-          <button class="save-button" [class.saved]="saved" type="button" [attr.aria-pressed]="saved" [attr.aria-label]="saved ? 'Quitar de guardados' : 'Guardar caso'" (click)="toggleSaved()">
+          <button class="save-button" [class.saved]="saved" type="button" [disabled]="savedPending" [attr.aria-busy]="savedPending" [attr.aria-pressed]="saved" [attr.aria-label]="saved ? 'Quitar de guardados' : 'Guardar caso'" (click)="toggleSaved()">
             <ion-icon name="bookmark-outline" aria-hidden="true"></ion-icon>
           </button>
         </header>
@@ -80,8 +80,8 @@
           } @else {
             <div class="publisher-avatar" aria-hidden="true">{{ item.publisherInitials }}</div>
           }
-          <div class="publisher-copy"><span>Publicado por</span><a [routerLink]="['/profile', item.publisherUsername]">{{ item.publisher }}</a><small>{{ item.published }}</small></div>
-          <button type="button" class="follow-button" [class.following]="following" [attr.aria-pressed]="following" (click)="toggleFollowing()">{{ following ? 'Siguiendo' : 'Seguir' }}</button>
+          <div class="publisher-copy"><span>Publicado por</span><a [routerLink]="['/profile', item.publisherUsername]" [queryParams]="item.isSample ? { demo: '1' } : null">{{ item.publisher }}</a><small>{{ item.published }}</small></div>
+          <button type="button" class="follow-button" [class.following]="following" [disabled]="followingPending" [attr.aria-busy]="followingPending" [attr.aria-pressed]="following" (click)="toggleFollowing()">{{ following ? 'Siguiendo' : 'Seguir' }}</button>
         </section>
 
         <section class="case-detail-actions" aria-label="Acciones del caso">

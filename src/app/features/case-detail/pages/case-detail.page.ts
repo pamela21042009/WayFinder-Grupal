@@ -67,6 +67,8 @@ export class CaseDetailPage {
   @ViewChildren('photoThumbnail') private photoThumbnails!: QueryList<ElementRef<HTMLButtonElement>>;
   liked = false;
   reactionPending = false;
+  savedPending = false;
+  followingPending = false;
   following = false;
   saved = false;
   toastOpen = false;
@@ -111,7 +113,7 @@ export class CaseDetailPage {
   }
 
   private async refreshSocialSummary(item: PublicCaseDetail): Promise<void> {
-    if (this.socialRefreshPending) return;
+    if (this.socialRefreshPending || this.reactionPending || this.savedPending || this.followingPending) return;
     this.socialRefreshPending = true;
     try {
       const summary = await this.social.getCaseSummary(item.id);
@@ -135,7 +137,7 @@ export class CaseDetailPage {
       this.caseDetail = await this.publicCases.getPublishedCase(caseId) as PublicCaseDetail | null ?? undefined;
       this.saved = this.caseDetail ? this.savedContent.isCaseSaved(this.caseDetail.id) : false;
       this.following = this.caseDetail ? this.savedContent.isFollowing(this.caseDetail.publisherUsername) : false;
-      if (this.caseDetail) void this.refreshSocialState(this.caseDetail);
+      if (this.caseDetail) await this.refreshSocialState(this.caseDetail);
     } catch (error) {
       console.error('No se pudo cargar el detalle del caso.', error);
     } finally {
@@ -206,39 +208,65 @@ export class CaseDetailPage {
   }
 
   async toggleSaved(): Promise<void> {
-    if (!this.caseDetail) return;
+    if (!this.caseDetail || this.savedPending) return;
+    const item = this.caseDetail;
+    const previous = this.saved;
+    const next = !previous;
+    this.savedPending = true;
+    this.saved = next;
+    this.changeDetector.markForCheck();
     try {
-      this.saved = await this.savedContent.toggleSavedCase(this.caseDetail.id);
+      if (item.isSample) {
+        this.showToast(next ? 'Caso agregado a Guardados.' : 'Caso quitado de Guardados.');
+        return;
+      }
+      this.saved = await this.savedContent.setSavedCase(item.id, next);
       this.showToast(this.saved ? 'Caso agregado a Guardados.' : 'Caso quitado de Guardados.');
-    } catch { this.showToast('No se pudo actualizar Guardados. Inténtalo de nuevo.'); }
+    } catch {
+      this.saved = previous;
+      this.showToast('No se pudo actualizar Guardados. Inténtalo de nuevo.');
+    } finally { this.savedPending = false; this.changeDetector.markForCheck(); }
   }
 
   async toggleFollowing(): Promise<void> {
-    if (!this.caseDetail) return;
+    if (!this.caseDetail || this.followingPending) return;
+    const item = this.caseDetail;
+    const previous = this.following;
+    const next = !previous;
+    this.followingPending = true;
+    this.following = next;
+    this.changeDetector.markForCheck();
     try {
-      this.following = await this.savedContent.toggleFollowing(this.caseDetail.publisherUsername);
-      this.showToast(this.following ? `Ahora sigues a ${this.caseDetail.publisher}.` : `Dejaste de seguir a ${this.caseDetail.publisher}.`);
-    } catch { this.showToast('No se pudo actualizar el seguimiento. Inténtalo de nuevo.'); }
+      if (!item.isSample) this.following = await this.savedContent.setFollowing(item.publisherUsername, next);
+      this.showToast(this.following ? `Ahora sigues a ${item.publisher}.` : `Dejaste de seguir a ${item.publisher}.`);
+    } catch {
+      this.following = previous;
+      this.showToast('No se pudo actualizar el seguimiento. Inténtalo de nuevo.');
+    } finally { this.followingPending = false; this.changeDetector.markForCheck(); }
   }
 
   async toggleReaction(): Promise<void> {
     if (!this.caseDetail || !this.restrictions.canUse('like') || this.reactionPending) return;
     const nextLiked = !this.liked;
+    const previousLiked = this.liked;
+    const previousLikes = this.caseDetail.likes;
     this.reactionPending = true;
+    this.liked = nextLiked;
+    this.caseDetail.likes = Math.max(0, previousLikes + (nextLiked ? 1 : -1));
     this.changeDetector.markForCheck();
     try {
-      if (this.caseDetail.isSample) {
-        this.liked = nextLiked;
-        this.caseDetail.likes = Math.max(0, this.caseDetail.likes + (nextLiked ? 1 : -1));
-      } else {
+      if (!this.caseDetail.isSample) {
         this.liked = await this.social.setCaseReaction(this.caseDetail.id, nextLiked);
-        this.caseDetail.likes = Math.max(0, this.caseDetail.likes + (this.liked ? 1 : -1));
         try {
           const summary = await this.social.getCaseSummary(this.caseDetail.id);
           if (summary) { this.caseDetail.likes = summary.like_count; this.caseDetail.comments = summary.comment_count; }
         } catch { /* Keep the confirmed reaction if refreshing totals fails. */ }
       }
-    } catch { this.showToast('No se pudo actualizar el Me gusta. Inténtalo de nuevo.'); }
+    } catch {
+      this.liked = previousLiked;
+      this.caseDetail.likes = previousLikes;
+      this.showToast('No se pudo actualizar el Me gusta. Inténtalo de nuevo.');
+    }
     finally {
       this.reactionPending = false;
       this.changeDetector.markForCheck();

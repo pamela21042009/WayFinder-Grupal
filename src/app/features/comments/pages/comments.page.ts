@@ -60,14 +60,18 @@ export class CommentsPage {
   sendingComment = false;
   private readonly caseId: string;
   private readonly serverBacked: boolean;
+  readonly isSampleRoute: boolean;
   private currentUserId = '';
   private commentsRefreshTimer?: ReturnType<typeof setInterval>;
   private commentsRefreshInProgress = false;
+  private commentReactionMutationPending = false;
   constructor() {
     this.caseId = this.route.snapshot.paramMap.get('id') ?? '';
     this.serverBacked = /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(this.caseId);
-    this.caseDetail = publicCaseDetails.find((item) => item.id === this.caseId);
-    this.comments = (publicCommentsByCase[this.caseId] ?? []).map((comment) => ({
+    const sampleCase = publicCaseDetails.find((item) => item.id === this.caseId && item.isSample);
+    this.isSampleRoute = !this.serverBacked && Boolean(sampleCase && publicCommentsByCase[this.caseId]);
+    this.caseDetail = this.serverBacked ? undefined : this.isSampleRoute ? sampleCase : undefined;
+    this.comments = (this.isSampleRoute ? publicCommentsByCase[this.caseId] ?? [] : []).map((comment) => ({
       ...comment,
       replies: comment.replies?.map((reply) => ({ ...reply })) ?? [],
     }));
@@ -125,11 +129,12 @@ export class CommentsPage {
   }
 
   private async loadServerComments(showError = true): Promise<boolean> {
-    if (this.commentsRefreshInProgress) return false;
+    if (this.commentsRefreshInProgress || this.commentReactionMutationPending) return false;
     this.commentsRefreshInProgress = true;
     this.commentLoading = true;
     try {
       const [userId, rows] = await Promise.all([this.social.getCurrentUserId(), this.social.listComments(this.caseId)]);
+      if (this.commentReactionMutationPending) return false;
       this.currentUserId = userId;
       this.comments = this.toCommentTree(rows);
       this.commentLoadError = false;
@@ -201,22 +206,31 @@ export class CommentsPage {
   async toggleReaction(comment: PublicComment | PublicCommentReply): Promise<void> {
     if (!this.restrictions.canUse('like') || comment.reactionPending) return;
     const nextLiked = !comment.liked;
+    const previousLiked = comment.liked;
+    const previousLikes = comment.likes;
     comment.reactionPending = true;
+    comment.liked = nextLiked;
+    comment.likes = Math.max(0, previousLikes + (nextLiked ? 1 : -1));
     this.changeDetector.markForCheck();
     if (this.serverBacked) {
+      this.commentReactionMutationPending = true;
+      let saved = false;
       try {
         comment.liked = await this.social.setCommentReaction(comment.id, nextLiked);
-        comment.likes = Math.max(0, comment.likes + (comment.liked ? 1 : -1));
-        await this.loadServerComments(false);
-      } catch { this.showToast('No se pudo actualizar la reacción. Inténtalo de nuevo.'); }
+        saved = true;
+      } catch {
+        comment.liked = previousLiked;
+        comment.likes = previousLikes;
+        this.showToast('No se pudo actualizar la reacción. Inténtalo de nuevo.');
+      }
       finally {
+        this.commentReactionMutationPending = false;
         comment.reactionPending = false;
+        if (saved) await this.loadServerComments(false);
         this.changeDetector.markForCheck();
       }
       return;
     }
-    comment.liked = nextLiked;
-    comment.likes += comment.liked ? 1 : -1;
     comment.reactionPending = false;
     this.changeDetector.markForCheck();
   }

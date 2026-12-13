@@ -74,19 +74,46 @@ export class PostCardComponent {
   }
 
   async toggleSaved(): Promise<void> {
+    if (this.post.savedPending) return;
     this.menuOpen = false;
+    const previous = Boolean(this.post.saved ?? this.savedContent.isCaseSaved(this.post.id));
+    const next = !previous;
+    this.post.saved = next;
+    if (this.post.isSample) {
+      this.actionMessage.emit(next ? 'Caso agregado a Guardados.' : 'Caso quitado de Guardados.');
+      return;
+    }
+    this.post.savedPending = true;
+    this.actionMessage.emit(next ? 'Guardando caso…' : 'Quitando caso de Guardados…');
     try {
-      const saved = await this.savedContent.toggleSavedCase(this.post.id);
+      const saved = await this.savedContent.setSavedCase(this.post.id, next);
+      this.post.saved = saved;
       this.actionMessage.emit(saved ? 'Caso agregado a Guardados.' : 'Caso quitado de Guardados.');
-    } catch { this.actionMessage.emit('No se pudo actualizar Guardados. Revisa la conexión e inténtalo de nuevo.'); }
+    } catch {
+      this.post.saved = previous;
+      this.actionMessage.emit('No se pudo actualizar Guardados. Revisa la conexión e inténtalo de nuevo.');
+    } finally { this.post.savedPending = false; }
   }
 
   async toggleFollowing(): Promise<void> {
+    if (this.post.followingPending) return;
     this.menuOpen = false;
+    const previous = this.post.following;
+    const next = !previous;
+    this.post.following = next;
+    if (this.post.isSample) {
+      this.actionMessage.emit(next ? 'Ahora sigues este caso.' : 'Dejaste de seguir este caso.');
+      return;
+    }
+    this.post.followingPending = true;
+    this.actionMessage.emit(next ? 'Siguiendo caso…' : 'Dejando de seguir caso…');
     try {
-      this.post.following = await this.savedContent.toggleFollowingCase(this.post.id);
+      this.post.following = await this.savedContent.setFollowingCase(this.post.id, next);
       this.actionMessage.emit(this.post.following ? 'Ahora sigues este caso.' : 'Dejaste de seguir este caso.');
-    } catch { this.actionMessage.emit('No se pudo actualizar el seguimiento. Revisa la conexión e inténtalo de nuevo.'); }
+    } catch {
+      this.post.following = previous;
+      this.actionMessage.emit('No se pudo actualizar el seguimiento. Revisa la conexión e inténtalo de nuevo.');
+    } finally { this.post.followingPending = false; }
   }
 
   report(): void {

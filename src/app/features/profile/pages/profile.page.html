@@ -6,10 +6,10 @@
       <header class="profile-topbar">
         <app-back-button ariaLabel="Volver al inicio" (pressed)="goBack()"></app-back-button>
         <span class="profile-topbar-title">Perfil</span>
-        <button class="profile-options-trigger" type="button" aria-label="Más opciones del perfil" aria-haspopup="menu" [attr.aria-expanded]="profileMenuOpen" aria-controls="profile-options-menu" (click)="toggleProfileMenu()"><ion-icon name="ellipsis-horizontal" aria-hidden="true"></ion-icon></button>
+        @if (!isSampleProfile) { <button class="profile-options-trigger" type="button" aria-label="Más opciones del perfil" aria-haspopup="menu" [attr.aria-expanded]="profileMenuOpen" aria-controls="profile-options-menu" (click)="toggleProfileMenu()"><ion-icon name="ellipsis-horizontal" aria-hidden="true"></ion-icon></button> }
       </header>
 
-      @if (profileMenuOpen) {
+      @if (profileMenuOpen && !isSampleProfile) {
         <button class="profile-menu-backdrop" type="button" aria-label="Cerrar opciones del perfil" (click)="profileMenuOpen = false"></button>
         <section class="profile-options-menu" id="profile-options-menu" role="menu" aria-label="Opciones del perfil">
           <button type="button" role="menuitem" (click)="shareProfileFromMenu()"><ion-icon name="share-social-outline" aria-hidden="true"></ion-icon><span>Compartir perfil</span></button>
@@ -37,7 +37,7 @@
           @else { <div class="profile-avatar" aria-hidden="true">{{ item.initials }}</div> }
           <h1>{{ item.displayName }}</h1>
           <p class="profile-handle">@{{ item.username }}</p>
-          <span class="profile-public-label"><ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon> Cuenta pública</span>
+          <span class="profile-public-label"><ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon> @if (isSampleProfile) { Perfil de muestra · acciones desactivadas } @else { Cuenta pública }</span>
           <p class="profile-bio">{{ item.bio }}</p>
         </div>
 
@@ -48,10 +48,10 @@
         </div>
 
         <div class="profile-actions">
-          <button class="follow-profile-button" type="button" [class.following]="isFollowing()" [attr.aria-pressed]="isFollowing()" [disabled]="followUpdating()" (click)="toggleFollow()">
+          <button class="follow-profile-button" type="button" [class.following]="isFollowing()" [attr.aria-pressed]="isFollowing()" [disabled]="isSampleProfile || followUpdating()" (click)="toggleFollow()">
             <ion-icon [name]="isFollowing() ? 'checkmark-circle-outline' : 'person-add-outline'" aria-hidden="true"></ion-icon>{{ isFollowing() ? 'Siguiendo' : 'Seguir' }}
           </button>
-          <button class="profile-message" type="button" [class.request-pending]="hasPendingMessageRequest" [disabled]="hasPendingMessageRequest" [attr.aria-label]="hasPendingMessageRequest ? 'Solicitud de mensaje pendiente' : 'Enviar mensaje o solicitud de mensaje'" (click)="messageProfile()"><ion-icon name="chatbubble-outline" aria-hidden="true"></ion-icon>{{ hasPendingMessageRequest ? 'Solicitud enviada' : 'Mensaje' }}</button>
+          <button class="profile-message" type="button" [class.request-pending]="hasPendingMessageRequest" [disabled]="isSampleProfile || hasPendingMessageRequest" [attr.aria-label]="hasPendingMessageRequest ? 'Solicitud de mensaje pendiente' : 'Enviar mensaje o solicitud de mensaje'" (click)="messageProfile()"><ion-icon name="chatbubble-outline" aria-hidden="true"></ion-icon>{{ hasPendingMessageRequest ? 'Solicitud enviada' : 'Mensaje' }}</button>
         </div>
       </section>
 

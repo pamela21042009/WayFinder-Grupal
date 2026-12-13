@@ -57,7 +57,7 @@ export class ConnectionsPage {
   }
 
   private async loadConnections(showError: boolean): Promise<void> {
-    if (this.refreshInFlight) return;
+    if (this.refreshInFlight || this.pendingFollowIds.size) return;
     this.refreshInFlight = true;
     try {
       const [followerIds, followingIds, blocked] = await Promise.all([
@@ -126,19 +126,22 @@ export class ConnectionsPage {
   async toggleFollow(person: ConnectionPerson): Promise<void> {
     if (this.pendingFollowIds.has(person.id)) return;
     const shouldFollow = !Boolean(person.following);
+    const previousFollowers = this.followers;
+    const previousFollowing = this.following;
     this.pendingFollowIds.add(person.id);
+    this.followers = this.followers.map((entry) => entry.id === person.id ? { ...entry, following: shouldFollow } : entry);
+    if (!shouldFollow) {
+      this.following = this.following.filter((entry) => entry.id !== person.id);
+    } else if (!this.following.some((entry) => entry.id === person.id)) {
+      this.following = [...this.following, { ...person, following: true }];
+    }
     this.refreshRevision.update((revision) => revision + 1);
     try {
-      person.following = await this.savedContent.setFollowing(person.username, shouldFollow);
-      this.followers = this.followers.map((entry) => entry.id === person.id ? { ...entry, following: shouldFollow } : entry);
-      if (!shouldFollow) {
-        this.following = this.following.filter((entry) => entry.id !== person.id);
-        this.notify(`Dejaste de seguir a ${person.name}.`);
-      } else {
-        if (!this.following.some((entry) => entry.id === person.id)) this.following = [...this.following, { ...person, following: true }];
-        this.notify(`Ahora sigues a ${person.name}.`);
-      }
+      await this.savedContent.setFollowing(person.username, shouldFollow);
+      this.notify(shouldFollow ? `Ahora sigues a ${person.name}.` : `Dejaste de seguir a ${person.name}.`);
     } catch {
+      this.followers = previousFollowers;
+      this.following = previousFollowing;
       this.notify('No se pudo actualizar el seguimiento.');
     } finally {
       this.pendingFollowIds.delete(person.id);

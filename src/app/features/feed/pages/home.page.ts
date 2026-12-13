@@ -4,7 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import { IonContent, IonIcon, IonToast } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { bookmarkOutline, notificationsOutline, searchOutline } from 'ionicons/icons';
-import { feedPosts, type FeedPost } from '../data/feed-posts.mock';
+import type { FeedPost } from '../data/feed-posts.mock';
 import { BottomNavigationComponent } from '../../../shared/components/bottom-navigation/bottom-navigation.component';
 import { ShareLinkDialogComponent } from '../../../shared/components/share-link-dialog/share-link-dialog.component';
 import { PublicCaseShareService, type ShareCaseResult } from '../../../core/services/public-case-share.service';
@@ -121,11 +121,12 @@ export class HomePage implements OnInit, OnDestroy {
       for (const post of posts) {
         const summary = summaries.get(post.id);
         if (!summary) continue;
-        this.savedContent.syncCaseSummary(post.id, summary);
-        post.likes = summary.like_count;
+        if (!post.savedPending && !post.followingPending) this.savedContent.syncCaseSummary(post.id, summary);
+        if (!post.reactionPending) post.likes = summary.like_count;
         post.comments = summary.comment_count;
-        post.liked = summary.is_liked;
-        post.following = summary.is_following;
+        if (!post.reactionPending) post.liked = summary.is_liked;
+        if (!post.followingPending) post.following = summary.is_following;
+        if (!post.savedPending) post.saved = summary.is_saved;
         post.profileFollowing = followedUsernames.has(post.authorUsername.toLowerCase());
       }
       this.changeDetector.markForCheck();
@@ -213,6 +214,7 @@ export class HomePage implements OnInit, OnDestroy {
           // This flag belongs to the case follow action in the card menu. Profile follows
           // are tracked separately so following a person doesn't look like following a case.
           following: summary?.is_following ?? false,
+          saved: summary?.is_saved ?? false,
           profileFollowing: followed.has(item.publisherUsername.toLowerCase()),
           liked: summary?.is_liked ?? false,
         };
@@ -227,9 +229,6 @@ export class HomePage implements OnInit, OnDestroy {
     } catch (error) {
       if (requestId !== this.listRequestId) return;
       console.error('No se pudieron cargar las publicaciones públicas.', error);
-      if (reset && !this.posts.length && this.activeTab !== 'following' && !this.searchTerm.trim()) {
-        this.posts = feedPosts.map((post) => ({ ...post, isSample: true }));
-      }
       this.hasMoreCases = false;
       this.showToast(reset ? 'No se pudo actualizar el feed. Revisa la conexión con Supabase.' : 'No se pudieron cargar más casos. Inténtalo de nuevo.');
     } finally {
@@ -275,21 +274,25 @@ export class HomePage implements OnInit, OnDestroy {
   async toggleLike(post: FeedPost): Promise<void> {
     if (!this.restrictions.canUse('like') || post.reactionPending) return;
     const nextLiked = !post.liked;
+    const previousLiked = post.liked;
+    const previousLikes = post.likes;
     post.reactionPending = true;
+    post.liked = nextLiked;
+    post.likes = Math.max(0, previousLikes + (nextLiked ? 1 : -1));
     this.changeDetector.markForCheck();
     try {
-      if (post.isSample) {
-        post.liked = nextLiked;
-        post.likes = Math.max(0, post.likes + (nextLiked ? 1 : -1));
-      } else {
+      if (!post.isSample) {
         post.liked = await this.social.setCaseReaction(post.id, nextLiked);
-        post.likes = Math.max(0, post.likes + (post.liked ? 1 : -1));
         try {
           const summary = await this.social.getCaseSummary(post.id);
           if (summary) { post.likes = summary.like_count; post.comments = summary.comment_count; }
         } catch { /* The successful reaction remains visible if the counter refresh fails. */ }
       }
-    } catch { this.showToast('No se pudo actualizar el Me gusta. Inténtalo de nuevo.'); }
+    } catch {
+      post.liked = previousLiked;
+      post.likes = previousLikes;
+      this.showToast('No se pudo actualizar el Me gusta. Inténtalo de nuevo.');
+    }
     finally {
       post.reactionPending = false;
       this.changeDetector.markForCheck();

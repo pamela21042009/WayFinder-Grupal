@@ -21,8 +21,8 @@ import {
 } from 'ionicons/icons';
 import { BackButtonComponent } from '../../../shared/components/back-button/back-button.component';
 import { BottomNavigationComponent } from '../../../shared/components/bottom-navigation/bottom-navigation.component';
-import { publicCaseDetails, type PublicCaseDetail } from '../../case-detail/data/case-detail.mock';
-import { publicProfiles, type PublicProfile } from '../../profile/data/public-profiles.mock';
+import type { PublicCaseDetail } from '../../case-detail/data/case-detail.mock';
+import type { PublicProfile } from '../../profile/data/public-profiles.mock';
 import { SavedContentService } from '../../../core/services/saved-content.service';
 import { BrandMarkComponent } from '../../../shared/components/brand-mark/brand-mark.component';
 import { PublicCasesService } from '../../../core/services/public-cases.service';
@@ -108,13 +108,13 @@ export class SavedPage {
 
   get savedCases(): PublicCaseDetail[] {
     const saved = new Set(this.savedContent.getSavedCaseIds());
-    const all = new Map([...publicCaseDetails, ...this.liveSavedCases].map((item) => [item.id, item]));
+    const all = new Map(this.liveSavedCases.map((item) => [item.id, item]));
     return [...saved].flatMap((id) => all.has(id) ? [all.get(id)!] : []);
   }
 
   get followedPeople(): PublicProfile[] {
     const followed = new Set(this.savedContent.getFollowedUsernames());
-    const all = new Map([...Object.values(publicProfiles), ...this.liveFollowedPeople].map((profile) => [profile.username, profile]));
+    const all = new Map(this.liveFollowedPeople.map((profile) => [profile.username, profile]));
     return [...followed].flatMap((username) => all.has(username) ? [all.get(username)!] : []);
   }
 

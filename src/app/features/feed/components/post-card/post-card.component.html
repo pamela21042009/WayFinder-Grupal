@@ -13,8 +13,8 @@
       @if (menuOpen) {
         <div class="post-options-menu" [id]="'post-options-' + post.id" role="menu" [attr.aria-label]="'Opciones del caso de ' + post.subject">
           <button type="button" role="menuitem" (click)="toggleSaved()">
-            <ion-icon [name]="savedContent.isCaseSaved(post.id) ? 'bookmark' : 'bookmark-outline'" aria-hidden="true"></ion-icon>
-            <span>{{ savedContent.isCaseSaved(post.id) ? 'Quitar de guardados' : 'Guardar caso' }}</span>
+            <ion-icon [name]="(post.saved ?? savedContent.isCaseSaved(post.id)) ? 'bookmark' : 'bookmark-outline'" aria-hidden="true"></ion-icon>
+            <span>{{ (post.saved ?? savedContent.isCaseSaved(post.id)) ? 'Quitar de guardados' : 'Guardar caso' }}</span>
           </button>
           <button type="button" role="menuitem" (click)="toggleFollowing()">
             <ion-icon [name]="post.following ? 'notifications-off-outline' : 'notifications-outline'" aria-hidden="true"></ion-icon>

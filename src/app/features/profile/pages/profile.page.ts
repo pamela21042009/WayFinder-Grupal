@@ -69,6 +69,8 @@ export class ProfilePage {
   private readonly publicCasesService = inject(PublicCasesService);
   private readonly socialBackend = inject(SocialBackendService);
   private liveCaseDetails: PublicCaseDetail[] = [];
+  private readonly demoProfile?: PublicProfile;
+  readonly isSampleProfile: boolean;
 
   profile?: PublicProfile;
   activeActivity: 'publications' | 'updates' = 'publications';
@@ -86,16 +88,19 @@ export class ProfilePage {
 
   constructor() {
     const username = this.route.snapshot.paramMap.get('username') ?? '';
-    const profile = publicProfiles[username];
-    this.profile = profile ? { ...profile } : undefined;
-    this.isFollowing.set(profile ? this.savedContent.isFollowing(profile.username) : false);
-    this.followers.set(profile?.followers ?? 0);
+    this.demoProfile = publicProfiles[username];
+    this.isSampleProfile = this.route.snapshot.queryParamMap.get('demo') === '1' && Boolean(this.demoProfile);
+    this.profile = this.isSampleProfile && this.demoProfile ? { ...this.demoProfile } : undefined;
+    this.isFollowing.set(false);
+    this.followers.set(this.isSampleProfile && this.demoProfile ? this.demoProfile.followers : 0);
+    if (this.isSampleProfile) this.isLoading.set(false);
   }
 
   async ionViewWillEnter(): Promise<void> {
+    if (this.isSampleProfile) return;
     try { await this.messages.load(); } catch { /* Mensajes muestran su propio error en su pantalla. */ }
     const username = this.route.snapshot.paramMap.get('username') ?? '';
-    if (!this.profile) this.isLoading.set(true);
+    this.isLoading.set(true);
     try {
       const profile = await this.auth.getPublicProfileByUsername(username);
       if (profile) {
@@ -131,14 +136,14 @@ export class ProfilePage {
         if (blocked) this.blockedProfiles.block({ username: blocked.username, displayName: blocked.display_name, initials });
       }
     } catch {
-      // Preserve the clearly fictional sample profile only if this is a known demo route.
+      this.profile = undefined;
     } finally {
       this.isLoading.set(false);
     }
   }
 
   private get visibleActivity(): Array<PublicProfileActivity & { caseDetail: PublicCaseDetail }> {
-    const availableCases = [...this.liveCaseDetails, ...publicCaseDetails];
+    const availableCases = this.isSampleProfile ? publicCaseDetails : this.liveCaseDetails;
     return (this.profile?.activity ?? [])
       .map((activity) => ({ ...activity, caseDetail: availableCases.find((item) => item.id === activity.caseId) }))
       .filter((activity): activity is PublicProfileActivity & { caseDetail: PublicCaseDetail } => Boolean(activity.caseDetail));
@@ -171,10 +176,12 @@ export class ProfilePage {
   async toggleFollow(): Promise<void> {
     if (!this.profile || this.isBlocked || this.followUpdating()) return;
     const shouldFollow = !this.isFollowing();
+    const previousCount = this.followers();
     this.followUpdating.set(true);
+    this.isFollowing.set(shouldFollow);
+    this.followers.set(Math.max(0, previousCount + (shouldFollow ? 1 : -1)));
     try {
       this.isFollowing.set(await this.savedContent.setFollowing(this.profile.username, shouldFollow));
-      this.followers.update((count) => Math.max(0, count + (shouldFollow ? 1 : -1)));
       try {
         const summary = await this.socialBackend.getProfileSummary(this.profile.username);
         if (summary) {
@@ -184,6 +191,8 @@ export class ProfilePage {
       } catch { /* Conserva el estado confirmado por la operación de seguimiento. */ }
       this.showToast(shouldFollow ? `Ahora sigues a ${this.profile.displayName}.` : `Dejaste de seguir a ${this.profile.displayName}.`);
     } catch {
+      this.isFollowing.set(!shouldFollow);
+      this.followers.set(previousCount);
       this.showToast('No se pudo actualizar el seguimiento. Inténtalo de nuevo.');
     } finally {
       this.followUpdating.set(false);

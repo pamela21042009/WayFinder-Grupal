@@ -130,8 +130,21 @@ export class SocialBackendService {
       return false;
     }
     const result = await client.from('saved_cases').insert({ case_id: caseId, user_id: userId });
-    if (result.error) throw result.error;
+    if (result.error && result.error.code !== '23505') throw result.error;
     return true;
+  }
+
+  async setSavedCase(caseId: string, saved: boolean): Promise<boolean> {
+    const client = this.supabase.client;
+    const userId = await this.requireUserId();
+    if (saved) {
+      const { error } = await client.from('saved_cases').insert({ case_id: caseId, user_id: userId });
+      if (error && error.code !== '23505') throw error;
+    } else {
+      const { error } = await client.from('saved_cases').delete().eq('case_id', caseId).eq('user_id', userId);
+      if (error) throw error;
+    }
+    return saved;
   }
 
   async listSavedCaseIds(): Promise<string[]> {
@@ -152,8 +165,21 @@ export class SocialBackendService {
       return false;
     }
     const result = await client.from('case_follows').insert({ case_id: caseId, follower_user_id: userId });
-    if (result.error) throw result.error;
+    if (result.error && result.error.code !== '23505') throw result.error;
     return true;
+  }
+
+  async setCaseFollow(caseId: string, following: boolean): Promise<boolean> {
+    const client = this.supabase.client;
+    const userId = await this.requireUserId();
+    if (following) {
+      const { error } = await client.from('case_follows').insert({ case_id: caseId, follower_user_id: userId });
+      if (error && error.code !== '23505') throw error;
+    } else {
+      const { error } = await client.from('case_follows').delete().eq('case_id', caseId).eq('follower_user_id', userId);
+      if (error) throw error;
+    }
+    return following;
   }
 
   async setCaseNotifications(caseId: string, enabled: boolean): Promise<boolean> {
@@ -227,7 +253,7 @@ export class SocialBackendService {
       return false;
     }
     const result = await client.from('user_follows').insert({ follower_user_id: userId, followed_user_id: profile.user_id });
-    if (result.error) throw result.error;
+    if (result.error && result.error.code !== '23505') throw result.error;
     return true;
   }
 
@@ -370,10 +396,12 @@ export class SocialBackendService {
   }
 
   private async requireUserId(): Promise<string> {
-    const { data, error } = await this.supabase.client.auth.getUser();
+    // The session is already stored locally; getUser() adds a network request before every action.
+    // Database RLS remains authoritative for all social writes.
+    const { data, error } = await this.supabase.client.auth.getSession();
     if (error) throw error;
-    if (!data.user) throw new Error('Inicia sesión para continuar.');
-    return data.user.id;
+    if (!data.session?.user) throw new Error('Inicia sesión para continuar.');
+    return data.session.user.id;
   }
 
   private normalizeUsername(value: string): string {

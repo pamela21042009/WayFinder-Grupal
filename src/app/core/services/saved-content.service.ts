@@ -24,6 +24,7 @@ export class SavedContentService {
   syncCaseSummary(caseId: string, summary: CaseSocialSummary): void {
     this.setMembership(this.savedCaseIds, caseId, summary.is_saved);
     this.setMembership(this.caseNotifications, caseId, summary.notifications_enabled);
+    this.setMembership(this.followingCases, caseId, summary.is_following);
   }
 
   async refreshFollow(username: string): Promise<void> {
@@ -50,29 +51,61 @@ export class SavedContentService {
   }
 
   async toggleSavedCase(caseId: string): Promise<boolean> {
-    const saved = await this.social.toggleSavedCase(caseId);
+    return this.setSavedCase(caseId, !this.isCaseSaved(caseId));
+  }
+
+  async setSavedCase(caseId: string, saved: boolean): Promise<boolean> {
+    const previous = this.isCaseSaved(caseId);
+    const previousNotifications = this.hasCaseNotifications(caseId);
     this.setMembership(this.savedCaseIds, caseId, saved);
     if (!saved) this.setMembership(this.caseNotifications, caseId, false);
-    return saved;
+    try {
+      const confirmed = await this.social.setSavedCase(caseId, saved);
+      this.setMembership(this.savedCaseIds, caseId, confirmed);
+      return confirmed;
+    } catch (error) {
+      if (this.isCaseSaved(caseId) === saved) {
+        this.setMembership(this.savedCaseIds, caseId, previous);
+        this.setMembership(this.caseNotifications, caseId, previousNotifications);
+      }
+      throw error;
+    }
   }
 
   async toggleFollowing(username: string): Promise<boolean> {
     const normalized = this.normalize(username);
-    const following = await this.social.toggleFollowUsername(normalized);
-    this.setMembership(this.followedUsernames, normalized, following);
-    return following;
+    return this.setFollowing(normalized, !this.isFollowing(normalized));
   }
 
   async setFollowing(username: string, following: boolean): Promise<boolean> {
     const normalized = this.normalize(username);
-    const savedState = await this.social.setFollowUsername(normalized, following);
-    this.setMembership(this.followedUsernames, normalized, savedState);
-    return savedState;
+    const previous = this.isFollowing(normalized);
+    this.setMembership(this.followedUsernames, normalized, following);
+    try {
+      const savedState = await this.social.setFollowUsername(normalized, following);
+      this.setMembership(this.followedUsernames, normalized, savedState);
+      return savedState;
+    } catch (error) {
+      if (this.isFollowing(normalized) === following) this.setMembership(this.followedUsernames, normalized, previous);
+      throw error;
+    }
   }
 
   async toggleFollowingCase(caseId: string): Promise<boolean> {
-    const following = await this.social.toggleCaseFollow(caseId);
-    return following;
+    return this.setFollowingCase(caseId, !this.followingCases.has(caseId));
+  }
+
+  private readonly followingCases = new Set<string>();
+
+  async setFollowingCase(caseId: string, following: boolean): Promise<boolean> {
+    const previous = this.followingCases.has(caseId);
+    this.setMembership(this.followingCases, caseId, following);
+    try {
+      return await this.social.setCaseFollow(caseId, following);
+    } catch (error) {
+      if (this.followingCases.has(caseId) === following) this.setMembership(this.followingCases, caseId, previous);
+      throw error;
+    }
   }
 
   async removeFollower(username: string): Promise<void> {

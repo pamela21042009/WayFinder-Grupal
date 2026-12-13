@@ -22,7 +22,11 @@
 
       <section class="comments-heading">
         <div>
-          <span class="eyebrow">COMUNIDAD WAYFINDER</span>
+          @if (isSampleRoute) {
+            <span class="eyebrow">DATOS DE MUESTRA · INTERACCIONES DE DEMOSTRACIÓN</span>
+          } @else {
+            <span class="eyebrow">COMUNIDAD WAYFINDER</span>
+          }
           <h1>Comentarios</h1>
           <p>{{ totalComments }} comentarios en esta publicación</p>
         </div>
