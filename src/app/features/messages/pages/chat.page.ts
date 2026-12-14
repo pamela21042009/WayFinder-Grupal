@@ -137,7 +137,11 @@ export class ChatPage {
     if (this.pollTimer) clearInterval(this.pollTimer);
     this.unsubscribeRealtime?.();
     this.unsubscribeRealtime = this.store.subscribeToMessages(this.conversationId, () => void this.refreshChat());
-    this.pollTimer = setInterval(() => void this.refreshChat(), 5000);
+    // Realtime delivers messages immediately; this low-frequency refresh is a
+    // resilient fallback for interrupted WebSocket connections.
+    this.pollTimer = setInterval(() => {
+      if (document.visibilityState === 'visible') void this.refreshChat();
+    }, 30_000);
   }
 
   private async refreshChat(): Promise<void> {

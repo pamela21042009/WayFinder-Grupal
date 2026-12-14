@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { ChangeDetectorRef, Component, inject, signal } from '@angular/core';
 import { Location } from '@angular/common';
 import { DecimalPipe } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -33,6 +33,7 @@ import { BlockedProfilesService } from '../../../core/services/blocked-profiles.
 import { AuthService } from '../../../core/services/auth.service';
 import { PublicCasesService } from '../../../core/services/public-cases.service';
 import { SocialBackendService } from '../../../core/services/social-backend.service';
+import { LiveDataSyncService } from '../../../core/services/live-data-sync.service';
 
 addIcons({
   arrowForwardOutline,
@@ -68,6 +69,8 @@ export class ProfilePage {
   private readonly auth = inject(AuthService);
   private readonly publicCasesService = inject(PublicCasesService);
   private readonly socialBackend = inject(SocialBackendService);
+  private readonly liveSync = inject(LiveDataSyncService);
+  private readonly changeDetector = inject(ChangeDetectorRef);
   private liveCaseDetails: PublicCaseDetail[] = [];
   private readonly demoProfile?: PublicProfile;
   readonly isSampleProfile: boolean;
@@ -85,6 +88,9 @@ export class ProfilePage {
   blockConfirmationOpen = false;
   readonly isLoading = signal(true);
   readonly failedPublicationImages = signal<ReadonlySet<string>>(new Set());
+  private stopLiveWatch?: () => void;
+  private liveFallbackTimer?: ReturnType<typeof setInterval>;
+  private liveRefreshPending = false;
 
   constructor() {
     const username = this.route.snapshot.paramMap.get('username') ?? '';
@@ -139,6 +145,64 @@ export class ProfilePage {
       this.profile = undefined;
     } finally {
       this.isLoading.set(false);
+      this.startLiveUpdates(username);
+    }
+  }
+
+  ionViewWillLeave(): void {
+    this.stopLiveWatch?.();
+    this.stopLiveWatch = undefined;
+    if (this.liveFallbackTimer) clearInterval(this.liveFallbackTimer);
+    this.liveFallbackTimer = undefined;
+  }
+
+  private startLiveUpdates(username: string): void {
+    this.stopLiveWatch?.();
+    this.stopLiveWatch = this.liveSync.watch(['connections', 'profile', 'feed', 'resume'], () => {
+      void this.refreshLiveProfile(username);
+    });
+    if (this.liveFallbackTimer) clearInterval(this.liveFallbackTimer);
+    this.liveFallbackTimer = setInterval(() => {
+      if (document.visibilityState === 'visible' && !this.liveSync.realtimeConnected()) void this.refreshLiveProfile(username);
+    }, 30_000);
+  }
+
+  private async refreshLiveProfile(username: string): Promise<void> {
+    if (this.liveRefreshPending || this.isSampleProfile) return;
+    this.liveRefreshPending = true;
+    try {
+      const [profile, cases, summary] = await Promise.all([
+        this.auth.getPublicProfileByUsername(username),
+        this.publicCasesService.listPublishedByUsername(username),
+        this.socialBackend.getProfileSummary(username),
+      ]);
+      if (profile) {
+        const initials = profile.display_name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? '').join('') || 'WF';
+        this.profile = {
+          ...(this.profile ?? { username, displayName: profile.display_name, initials, bio: '', publishedCases: 0, followers: 0, following: 0, followingProfile: false, activity: [] }),
+          displayName: profile.display_name,
+          initials,
+          avatarUrl: profile.avatar_public_path ? this.auth.getPublicAvatarUrl(profile.avatar_public_path) : undefined,
+          bio: profile.bio_public,
+        };
+      }
+      this.liveCaseDetails = cases as PublicCaseDetail[];
+      if (this.profile) {
+        this.profile.publishedCases = this.liveCaseDetails.length;
+        this.profile.activity = this.liveCaseDetails.map((item) => ({
+          id: `public-case-${item.id}`, kind: 'case', caseId: item.id,
+          title: 'Publicó un caso', message: 'Consulta la publicación pública de este caso.', published: item.published,
+        }));
+        this.profile.following = summary?.following_count ?? this.profile.following;
+        this.profile.followingProfile = summary?.viewer_followed_by ?? false;
+      }
+      this.isFollowing.set(summary?.viewer_follows ?? false);
+      this.followers.set(summary?.follower_count ?? 0);
+      this.changeDetector.markForCheck();
+    } catch {
+      // Mantener la última información válida si una consulta falla temporalmente.
+    } finally {
+      this.liveRefreshPending = false;
     }
   }
 

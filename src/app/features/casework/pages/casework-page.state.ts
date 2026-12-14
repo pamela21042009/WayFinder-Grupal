@@ -1,6 +1,6 @@
 import { Location } from '@angular/common';
 import type { OnDestroy, OnInit } from '@angular/core';
-import { Directive, HostListener, inject } from '@angular/core';
+import { ChangeDetectorRef, Directive, HostListener, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { addIcons } from 'ionicons';
 import {
@@ -100,6 +100,7 @@ interface ReportPhotoAttachment {
 export abstract class CaseworkPageState implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly location = inject(Location);
   readonly supportRequests = inject(SupportRequestsService);
   readonly contentComplaints = inject(ContentComplaintsService);
@@ -115,6 +116,7 @@ export abstract class CaseworkPageState implements OnInit, OnDestroy {
     ? publicCaseDetails.find((item) => item.id === this.publicCaseId)
     : undefined;
   reportCaseLoading = false;
+  private reportCaseLoadTimeout?: ReturnType<typeof setTimeout>;
   reportError = '';
   reportSubmitting = false;
   reportTrackingToken = '';
@@ -222,6 +224,7 @@ export abstract class CaseworkPageState implements OnInit, OnDestroy {
   caseListFilter: CaseListFilter = 'all';
   caseListLoading = false;
   caseListError = '';
+  private managedCaseLoadAttempt = 0;
   casePanelTab: CasePanelTab = this.panelReturnTab();
   activeCaseMenuId: string | null = null;
   managedCases: ManagedCaseListItem[] = [];
@@ -269,7 +272,14 @@ export abstract class CaseworkPageState implements OnInit, OnDestroy {
       if (this.reportTrackingToken) void this.loadVisitorReportStatus();
       return;
     }
-    if (view !== 'new-report' || !this.publicCaseId) return;
+    if (view !== 'new-report') return;
+    const navigationState = history.state as { reportCase?: PublicCaseDetail };
+    const navigationCase = navigationState.reportCase;
+    if (navigationCase && navigationCase.id === this.publicCaseId) {
+      this.reportCase = navigationCase;
+      return;
+    }
+    if (!this.publicCaseId || this.reportCase?.isSample) return;
     this.reportCaseLoading = true;
     void this.loadPublishedReportCase(this.publicCaseId);
   }
@@ -367,17 +377,22 @@ export abstract class CaseworkPageState implements OnInit, OnDestroy {
   }
 
   private async loadManagedCases(): Promise<void> {
+    const attempt = ++this.managedCaseLoadAttempt;
     this.caseListLoading = true;
     this.caseListError = '';
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
     try {
-      const rows = await this.publicCases.listMyCases();
+      const rows = await Promise.race([
+        this.publicCases.listMyCases(),
+        new Promise<never>((_, reject) => {
+          timeoutId = setTimeout(() => reject(new Error('La carga está tardando demasiado. Comprueba tu conexión e inténtalo de nuevo.')), 20_000);
+        }),
+      ]);
+      if (attempt !== this.managedCaseLoadAttempt) return;
       this.managedCases = rows.map((record) => {
         const personName = record.is_minor_limited ? 'Persona menor de edad' : (record.public_name_or_alias ?? 'Nombre no disponible');
         const city = record.city_or_general_area ?? 'Ubicación general no indicada';
         const date = record.last_seen_date_approx ?? '';
-        const images = record.is_minor_limited ? [] : (record.public_image_paths ?? []);
-        const primary = record.is_minor_limited ? null : record.primary_image_path;
-        const paths = primary ? [primary, ...images.filter((path) => path !== primary)] : images;
         const publisher = 'Expediente privado';
         const publicCase: PublicCaseDetail = {
           id: record.case_id,
@@ -396,16 +411,22 @@ export abstract class CaseworkPageState implements OnInit, OnDestroy {
           publisherUsername: '',
           publisherInitials: 'WF',
           published: record.published_at ? new Date(record.published_at).toLocaleDateString('es-DO') : '',
-          photos: paths.map((path) => this.publicCases.publicImageUrl(path)).filter((url): url is string => !!url),
+          photos: record.public_image_urls ?? [],
           likes: 0,
           comments: 0,
         };
         return { privateId: record.case_id, publicCase, closed: record.internal_status === 'closed' };
       });
     } catch (error) {
-      this.caseListError = error instanceof Error ? error.message : 'No se pudieron cargar tus expedientes.';
+      if (attempt === this.managedCaseLoadAttempt) {
+        this.caseListError = error instanceof Error ? error.message : 'No se pudieron cargar tus expedientes.';
+      }
     } finally {
-      this.caseListLoading = false;
+      if (timeoutId) clearTimeout(timeoutId);
+      if (attempt === this.managedCaseLoadAttempt) {
+        this.caseListLoading = false;
+        this.changeDetector.markForCheck();
+      }
     }
   }
 
@@ -414,37 +435,29 @@ export abstract class CaseworkPageState implements OnInit, OnDestroy {
   }
 
   private async loadPublishedReportCase(caseId: string): Promise<void> {
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
     try {
-      const record = await this.publicCases.getPublished(caseId);
+      const record = await Promise.race([
+        this.publicCases.getPublishedCase(caseId) as Promise<PublicCaseDetail | null>,
+        new Promise<never>((_, reject) => {
+          timeoutId = setTimeout(() => reject(new Error('La publicación está tardando demasiado. Vuelve al caso e inténtalo otra vez.')), 12000);
+          this.reportCaseLoadTimeout = timeoutId;
+        }),
+      ]);
       if (!record) {
         this.reportError = 'Esta publicación ya no está disponible para recibir información.';
         return;
       }
-      const publisher = record.publisher_display_name?.trim() || 'Usuario de WayFinder';
-      this.reportCase = {
-        id: record.case_id,
-        personName: record.public_name_or_alias ?? 'Persona no identificada',
-        age: record.is_minor_limited ? 0 : (record.age_years ?? 0),
-        isMinorLimited: record.is_minor_limited,
-        status: 'Publicación activa',
-        country: record.country ?? '',
-        city: record.city_or_general_area ?? 'Ubicación general no indicada',
-        area: record.last_seen_area_general ?? 'zona general',
-        disappearanceDate: record.last_seen_date_approx ?? '',
-        reported: record.last_seen_date_approx ? new Date(`${record.last_seen_date_approx}T12:00:00`).toLocaleDateString('es-DO') : 'Fecha aproximada no indicada',
-        lastSeenDescription: record.public_description ?? '',
-        clothingDescription: record.is_minor_limited ? '' : (record.clothing_description_public ?? ''),
-        publisher,
-        publisherUsername: record.publisher_username ?? '',
-        publisherInitials: publisher.split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase(),
-        published: record.published_at ? new Date(record.published_at).toLocaleDateString('es-DO') : 'Publicado recientemente',
-        photos: [],
-        likes: 0,
-        comments: 0,
-      };
+      if (record.id !== caseId || record.isSample) {
+        this.reportError = 'Esta publicación no está disponible para recibir información.';
+        return;
+      }
+      this.reportCase = record;
     } catch (error) {
       this.reportError = error instanceof Error ? error.message : 'No se pudo cargar la publicación.';
     } finally {
+      if (timeoutId) clearTimeout(timeoutId);
+      this.reportCaseLoadTimeout = undefined;
       this.reportCaseLoading = false;
     }
   }
@@ -521,12 +534,8 @@ export abstract class CaseworkPageState implements OnInit, OnDestroy {
   async submitReport(): Promise<void> {
     this.reportError = '';
     if (this.details.trim().length < 10 || !this.consent || this.contactError || this.photoError) return;
-    if (!this.reportCase || !/^[0-9a-f-]{36}$/i.test(this.reportCase.id)) {
+    if (!this.reportCase || this.reportCase.isSample || !/^[0-9a-f-]{36}$/i.test(this.reportCase.id)) {
       this.reportError = 'Abre este formulario desde un caso público disponible.';
-      return;
-    }
-    if (!this.turnstileToken) {
-      this.reportError = 'Completa la verificación anti-bots antes de enviar.';
       return;
     }
     if (!this.fullName.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(this.contactDetail.trim()) || !this.relationship) {
@@ -549,18 +558,51 @@ export abstract class CaseworkPageState implements OnInit, OnDestroy {
           fullName: this.fullName.trim(),
           relationship,
           email: this.contactDetail.trim(),
-          turnstileToken: this.turnstileToken,
         },
       });
-      if (error || !data?.trackingToken) throw new Error('No se pudo enviar el aporte. Comprueba la verificación e inténtalo de nuevo.');
+      if (error) throw new Error(await this.reportSubmitErrorMessage(error));
+      if (!data?.trackingToken) throw new Error('El servidor no confirmó la recepción del aporte. Inténtalo de nuevo.');
       await this.router.navigate(['/reports/sent'], {
         queryParams: { caseId: this.reportCase.id },
         state: { reportTrackingToken: String(data.trackingToken), reportReference: String(data.reference ?? '') },
       });
     } catch (error) {
       this.reportError = error instanceof Error ? error.message : 'No se pudo enviar el aporte.';
+      this.afterReportSubmitFailure();
     } finally {
       this.reportSubmitting = false;
+    }
+  }
+
+  protected afterReportSubmitFailure(): void {}
+
+  private async reportSubmitErrorMessage(error: unknown): Promise<string> {
+    const context = (error as { context?: unknown } | null)?.context;
+    let code = '';
+    if (context instanceof Response) {
+      try {
+        const body = await context.clone().json() as { error?: unknown };
+        if (typeof body.error === 'string') code = body.error;
+      } catch {
+        // Keep a clear fallback if the gateway returned a non-JSON error page.
+      }
+    }
+    switch (code) {
+      case 'origin_not_allowed': return 'La dirección actual de la app no está autorizada para enviar reportes. Agrega este origen a APP_ORIGINS en Supabase.';
+      case 'server_configuration_missing':
+      case 'server_configuration_invalid': return 'El servicio de reportes necesita configuración en Supabase antes de aceptar aportes.';
+      case 'request_not_allowed': return 'El servidor no pudo validar el origen de la solicitud. Revisa la configuración de red de la función.';
+      case 'case_not_available': return 'Este caso ya no está publicado o no acepta aportes.';
+      case 'rate_limited': return 'Se alcanzó el límite de aportes por ahora. Inténtalo más tarde.';
+      case 'report_rejected': return 'El servidor rechazó el aporte. Revisa los datos e inténtalo de nuevo.';
+      case 'contact_required': return 'Completa tu nombre, correo y cómo obtuviste la información.';
+      case 'invalid_report':
+      case 'invalid_report_type': return 'Revisa la información del aporte y vuelve a intentarlo.';
+      case 'request_failed': return 'El servidor tuvo un problema al guardar el aporte. Inténtalo de nuevo en un momento.';
+      default:
+        return context instanceof Response
+          ? 'No se pudo enviar el aporte. Inténtalo de nuevo; si continúa, revisa los registros de submit-report en Supabase.'
+          : 'No se pudo conectar con el servicio de reportes. Comprueba que submit-report esté desplegada y que CORS permita este origen.';
     }
   }
 
@@ -628,6 +670,7 @@ export abstract class CaseworkPageState implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    if (this.reportCaseLoadTimeout) clearTimeout(this.reportCaseLoadTimeout);
     for (const photo of this.reportPhotos) URL.revokeObjectURL(photo.previewUrl);
   }
 

@@ -4616,6 +4616,20 @@ app-casework .contribution-case-card > img {
   object-position: center 35%;
 }
 
+app-casework .contribution-case-image-placeholder {
+  display: grid;
+  width: 100%;
+  height: 190px;
+  place-items: center;
+  border-radius: 17px;
+  background: linear-gradient(145deg, #e6f3e9, #f5f8f4);
+  color: var(--case-green);
+}
+
+app-casework .contribution-case-image-placeholder ion-icon {
+  font-size: 38px;
+}
+
 app-casework .contribution-case-info {
   display: flex;
   min-width: 0;
@@ -4989,6 +5003,10 @@ app-casework .safety-footnote ion-icon {
     border-radius: 20px;
   }
   app-casework .contribution-case-card > img {
+    height: 172px;
+    border-radius: 15px;
+  }
+  app-casework .contribution-case-image-placeholder {
     height: 172px;
     border-radius: 15px;
   }

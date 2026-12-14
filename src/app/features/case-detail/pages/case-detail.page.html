@@ -87,7 +87,7 @@
         <section class="case-detail-actions" aria-label="Acciones del caso">
           <button type="button" class="reaction-button" [disabled]="!restrictions.canUse('like') || reactionPending" [class.liked]="liked" [attr.aria-pressed]="liked" [attr.aria-label]="liked ? 'Quitar reacción' : 'Reaccionar'" [attr.aria-busy]="reactionPending" (click)="toggleReaction()"><ion-icon [name]="liked ? 'heart' : 'heart-outline'" aria-hidden="true"></ion-icon><span>{{ formatCount(item.likes) }}</span></button>
           <a class="comments-button" [routerLink]="['/cases', item.id, 'comments']"><ion-icon name="chatbubble-outline" aria-hidden="true"></ion-icon><span>{{ item.comments }} comentarios</span></a>
-          <a class="information-button" [routerLink]="['/reports/new']" [queryParams]="{ caseId: item.id }"><ion-icon name="chatbubble-outline" aria-hidden="true"></ion-icon><span>Tengo información</span></a>
+          <a class="information-button" [routerLink]="['/reports/new']" [queryParams]="{ caseId: item.id }" [state]="{ reportCase: item }"><ion-icon name="chatbubble-outline" aria-hidden="true"></ion-icon><span>Tengo información</span></a>
         </section>
 
         @if (item.update) {

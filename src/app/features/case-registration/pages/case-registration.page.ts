@@ -96,6 +96,10 @@ export class CaseRegistrationPage implements OnInit, OnDestroy {
   private editCaseId: string | null = null;
   saving = false;
 
+  get hasDatabaseCase(): boolean {
+    return Boolean(this.databaseCaseId);
+  }
+
   ngOnInit(): void {
     const caseId = this.route.snapshot.paramMap.get('id');
     if (!caseId) return;
@@ -467,27 +471,38 @@ export class CaseRegistrationPage implements OnInit, OnDestroy {
       const primaryPath = primaryIndex >= 0 ? photoPaths[primaryIndex] ?? null : null;
       await this.publicCases.updateCase(this.publicCaseInput(), this.databaseCaseId, imagePaths, primaryPath);
       publicationSaved = true;
-      await this.publicCases.removeCasePhotos(oldPaths.filter((path) => !imagePaths.includes(path)));
+      // Cleanup is best effort. It must not hold the save flow open after the
+      // database has already accepted the new publication data.
+      void this.publicCases.removeCasePhotos(oldPaths.filter((path) => !imagePaths.includes(path))).catch(() => undefined);
       for (const photo of this.photos) if (photo.previewUrl.startsWith('blob:')) URL.revokeObjectURL(photo.previewUrl);
-      try {
-        const refreshed = await this.publicCases.getMyCaseForEdit(this.databaseCaseId);
-        if (refreshed) {
-          this.photos = refreshed.photos.map(({ path, url }) => ({ file: null, previewUrl: url, storagePath: path }));
-          this.originalImagePaths = refreshed.imagePaths;
-          this.primaryPhotoUrl = this.photos[0]?.previewUrl ?? null;
-        }
-      } catch {
-        // The save already succeeded; retain the current preview if refresh fails.
-      }
       this.preservePhotoPreviews = true;
-      this.savedPreview = true;
-      this.showToast('Cambios guardados en la publicación.');
+      this.savedPreview = false;
+      const navigated = await this.router.navigate(['/my-cases', this.databaseCaseId], {
+        queryParams: { tab: 'summary' },
+      });
+      if (!navigated) {
+        this.savedPreview = true;
+        this.showToast('Cambios guardados. Vuelve al expediente para ver la información actualizada.');
+      }
     } catch (error) {
-      if (!publicationSaved && uploadedPaths.length) await this.publicCases.removeCasePhotos(uploadedPaths);
-      this.showToast(this.errorMessage(error, 'No se pudieron guardar los cambios del caso.'));
+      if (!publicationSaved && uploadedPaths.length) void this.publicCases.removeCasePhotos(uploadedPaths).catch(() => undefined);
+      if (publicationSaved) {
+        this.savedPreview = true;
+        this.showToast('Los cambios se guardaron, pero no se pudo abrir el expediente. Usa “Volver al expediente”.');
+      } else {
+        this.showToast(this.errorMessage(error, 'No se pudieron guardar los cambios del caso.'));
+      }
     } finally {
       this.saving = false;
+      // This app uses zoneless change detection; update the button and loading
+      // state as soon as the asynchronous save settles.
+      this.changeDetector.markForCheck();
     }
+  }
+
+  returnToCasePanel(): void {
+    if (!this.databaseCaseId) return;
+    void this.router.navigate(['/my-cases', this.databaseCaseId], { queryParams: { tab: 'summary' } });
   }
 
   private publicCaseInput() {

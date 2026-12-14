@@ -13,6 +13,7 @@ import {
 import { BottomNavigationComponent } from '../../../shared/components/bottom-navigation/bottom-navigation.component';
 import { BrandMarkComponent } from '../../../shared/components/brand-mark/brand-mark.component';
 import { MessagesStore, type Conversation, type MessageRequest } from '../data/messages.store';
+import { LiveDataSyncService } from '../../../core/services/live-data-sync.service';
 
 addIcons({ chatbubblesOutline, closeOutline, createOutline, personAddOutline, searchOutline });
 
@@ -27,6 +28,7 @@ type RequestDirection = 'received' | 'sent';
 export class MessagesPage {
   readonly store = inject(MessagesStore);
   private readonly router = inject(Router);
+  private readonly liveSync = inject(LiveDataSyncService);
   private readonly refreshRevision = signal(0);
   activeTab: MessagesTab = 'chats';
   requestDirection: RequestDirection = 'received';
@@ -35,6 +37,7 @@ export class MessagesPage {
   toastMessage = '';
   private pollTimer?: ReturnType<typeof setInterval>;
   private pollInFlight = false;
+  private stopLiveWatch?: () => void;
 
   async ionViewWillEnter(): Promise<void> {
     this.stopPolling();
@@ -43,10 +46,15 @@ export class MessagesPage {
       console.error('No se pudieron cargar las conversaciones.', error);
       this.showToast('No se pudieron cargar los mensajes. Revisa la conexión.');
     }
+    this.stopLiveWatch = this.liveSync.watch(['notifications', 'resume'], () => void this.refreshMessages());
     this.startPolling();
   }
 
-  ionViewWillLeave(): void { this.stopPolling(); }
+  ionViewWillLeave(): void {
+    this.stopPolling();
+    this.stopLiveWatch?.();
+    this.stopLiveWatch = undefined;
+  }
 
   get conversations(): Conversation[] { this.refreshRevision(); return this.store.conversations; }
   get pendingRequests(): MessageRequest[] { this.refreshRevision(); return this.store.pendingRequests; }
@@ -89,7 +97,9 @@ export class MessagesPage {
   }
 
   private startPolling(): void {
-    this.pollTimer = setInterval(() => void this.refreshMessages(), 5000);
+    this.pollTimer = setInterval(() => {
+      if (document.visibilityState === 'visible' && !this.liveSync.realtimeConnected()) void this.refreshMessages();
+    }, 30_000);
   }
 
   private stopPolling(): void {

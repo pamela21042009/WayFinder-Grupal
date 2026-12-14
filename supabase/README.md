@@ -135,12 +135,18 @@ Las migraciones `20261209000700_social_interactions_and_notifications.sql` y `20
    - Depende de `notifications`, `blocked_profiles` y `user_follows` creadas en `007`.
 3. `20261209000900_enable_private_message_realtime.sql`
    - Agrega `messages` a la publicación `supabase_realtime` para que el chat reciba mensajes entrantes sin recargar.
-   - Es idempotente y conserva RLS; cada suscriptor solo recibe filas que sus políticas le permiten leer. La app mantiene un refresco periódico como respaldo.
+   - Es idempotente y conserva RLS; cada suscriptor solo recibe filas que sus políticas le permiten leer. La app mantiene un refresco de respaldo de baja frecuencia si se interrumpe el canal.
+4. `20261214001000_enable_scoped_app_realtime.sql`
+   - Habilita señales de cambios para publicaciones, comentarios, interacciones sociales, conexiones, guardados, notificaciones y perfiles.
+   - La app usa esas señales para volver a consultar solo la vista afectada. No transmite la fila como estado de interfaz y las consultas siguen protegidas por RLS.
+   - No añade tablas privadas de expedientes o reportes a Realtime.
 
-Michael confirmó previamente que las migraciones `005` y `006` se ejecutaron para corregir el flujo de edición de casos. Por tanto, ejecutar **solo `007` y luego `008`**, una por una, y confirmar que el editor sigue conectado a `WayFinder-Dev`. No volver a correr `001`–`006`.
+Michael confirmó que `007`, `008` y `009` ya se ejecutaron. Ejecutar únicamente `010` para habilitar estas señales en `WayFinder-Dev`; no repetir las migraciones anteriores.
 
-La app conecta comentarios, reacciones, seguimiento/guardados, conexiones, preferencias y avisos, solicitudes de mensaje y chat con estos contratos. Para recibir mensajes en tiempo real, ejecutar también `009` después de `008`. El proyecto se compila localmente; la validez en Supabase depende de ejecutar las migraciones en orden y comprobar las políticas y flujos con dos cuentas de prueba.
+Michael confirmó previamente que las migraciones `001` a `009` se ejecutaron correctamente en `WayFinder-Dev`. No volver a ejecutar `001`–`009`; para activar la sincronización social compartida, ejecutar solo la migración `010` descrita arriba.
+
+La app conecta comentarios, reacciones, seguimiento/guardados, conexiones, preferencias y avisos, solicitudes de mensaje y chat con estos contratos. Para recibir actualizaciones sociales y del feed en tiempo real, ejecutar `010` después de `009`. El proyecto se compila localmente; la validez en Supabase depende de aplicar la migración y comprobar las políticas y flujos con dos cuentas de prueba.
 
 ## Estado actual
 
-El equipo trabaja en `WayFinder-Dev` desde el SQL Editor. Michael confirmó la ejecución de las migraciones `005` y `006`; la ejecución de `007` y `008` queda pendiente siguiendo el orden indicado arriba. No volver a ejecutar migraciones ya aplicadas.
+El equipo trabaja en `WayFinder-Dev` desde el SQL Editor. Michael confirmó que las migraciones `001` a `009` se ejecutaron correctamente. La migración `010` queda pendiente para habilitar Realtime en tablas públicas y sociales. No volver a ejecutar migraciones ya aplicadas.

@@ -8,6 +8,7 @@ import { BrandMarkComponent } from '../../../shared/components/brand-mark/brand-
 import { BlockedProfilesService } from '../../../core/services/blocked-profiles.service';
 import { SavedContentService } from '../../../core/services/saved-content.service';
 import { SocialBackendService } from '../../../core/services/social-backend.service';
+import { LiveDataSyncService } from '../../../core/services/live-data-sync.service';
 
 addIcons({ checkmarkOutline, closeCircleOutline, ellipsisVertical, personAddOutline, personRemoveOutline, peopleOutline, searchOutline, shieldCheckmarkOutline });
 
@@ -30,6 +31,7 @@ export class ConnectionsPage {
   private readonly blockedProfiles = inject(BlockedProfilesService);
   private readonly savedContent = inject(SavedContentService);
   private readonly social = inject(SocialBackendService);
+  private readonly liveSync = inject(LiveDataSyncService);
   private readonly refreshRevision = signal(0);
   activeTab: ConnectionsTab = 'followers';
   searchTerm = '';
@@ -41,15 +43,17 @@ export class ConnectionsPage {
   following: ConnectionPerson[] = [];
   private serverBlocked: ConnectionPerson[] = [];
   private refreshTimer?: ReturnType<typeof setInterval>;
+  private stopLiveWatch?: () => void;
   private refreshInFlight = false;
   private readonly pendingFollowIds = new Set<string>();
 
   async ionViewWillEnter(): Promise<void> {
     this.stopAutoRefresh();
     await this.loadConnections(true);
+    this.stopLiveWatch = this.liveSync.watch(['connections', 'resume'], () => void this.loadConnections(false));
     this.refreshTimer = setInterval(() => {
-      if (document.visibilityState === 'visible') void this.loadConnections(false);
-    }, 5000);
+      if (document.visibilityState === 'visible' && !this.liveSync.realtimeConnected()) void this.loadConnections(false);
+    }, 30_000);
   }
 
   ionViewWillLeave(): void {
@@ -85,6 +89,8 @@ export class ConnectionsPage {
   private stopAutoRefresh(): void {
     if (this.refreshTimer) clearInterval(this.refreshTimer);
     this.refreshTimer = undefined;
+    this.stopLiveWatch?.();
+    this.stopLiveWatch = undefined;
   }
 
   get blocked(): ConnectionPerson[] {

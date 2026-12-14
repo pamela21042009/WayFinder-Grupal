@@ -3,7 +3,13 @@ import { AfterViewInit, Component, ElementRef, EventEmitter, Input, OnDestroy, O
 declare global {
   interface Window {
     turnstile?: {
-      render: (container: HTMLElement, options: { sitekey: string; callback: (token: string) => void; 'expired-callback': () => void; 'error-callback': () => void }) => string;
+      render: (container: HTMLElement, options: {
+        sitekey: string;
+        callback: (token: string) => void;
+        'expired-callback': () => void;
+        'error-callback': () => void;
+        appearance?: 'always' | 'execute' | 'interaction-only';
+      }) => string;
       remove: (widgetId: string) => void;
       reset: (widgetId: string) => void;
     };
@@ -30,6 +36,7 @@ function loadTurnstile(): Promise<void> {
 @Component({ selector: 'app-turnstile-widget', standalone: true, template: '<div #container></div>' })
 export class TurnstileWidgetComponent implements AfterViewInit, OnDestroy {
   @Input() siteKey = '';
+  @Input() appearance: 'always' | 'execute' | 'interaction-only' = 'always';
   @Output() tokenChange = new EventEmitter<string>();
   @ViewChild('container', { static: true }) private readonly container!: ElementRef<HTMLElement>;
   private widgetId = '';
@@ -44,6 +51,7 @@ export class TurnstileWidgetComponent implements AfterViewInit, OnDestroy {
         callback: (token) => this.tokenChange.emit(token),
         'expired-callback': () => this.tokenChange.emit(''),
         'error-callback': () => this.tokenChange.emit(''),
+        appearance: this.appearance,
       });
     } catch {
       this.tokenChange.emit('');

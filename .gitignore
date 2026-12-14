@@ -27,6 +27,9 @@ docs/*
 /coverage
 /backups/
 /outputs/
+/output/
+/android/
+/ios/
 /src/app/tests/
 
 # Ionic

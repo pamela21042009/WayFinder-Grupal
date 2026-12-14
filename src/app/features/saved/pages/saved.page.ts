@@ -27,6 +27,7 @@ import { SavedContentService } from '../../../core/services/saved-content.servic
 import { BrandMarkComponent } from '../../../shared/components/brand-mark/brand-mark.component';
 import { PublicCasesService } from '../../../core/services/public-cases.service';
 import { SocialBackendService } from '../../../core/services/social-backend.service';
+import { LiveDataSyncService } from '../../../core/services/live-data-sync.service';
 
 addIcons({
   bookmark,
@@ -58,26 +59,34 @@ export class SavedPage {
   readonly savedContent = inject(SavedContentService);
   private readonly publicCasesService = inject(PublicCasesService);
   private readonly social = inject(SocialBackendService);
+  private readonly liveSync = inject(LiveDataSyncService);
   private liveSavedCases: PublicCaseDetail[] = [];
   private liveFollowedPeople: PublicProfile[] = [];
   currentTab: SavedTab = this.readInitialTab();
   toastOpen = false;
   toastMessage = '';
   private collectionRefreshTimer?: ReturnType<typeof setInterval>;
+  private stopLiveWatch?: () => void;
   private collectionRefreshPending = false;
   private readonly brokenPhotoUrls = new Map<string, string>();
 
   async ionViewWillEnter(): Promise<void> {
     if (this.collectionRefreshTimer) clearInterval(this.collectionRefreshTimer);
     await this.refreshCollectionData(true);
+    this.stopLiveWatch?.();
+    this.stopLiveWatch = this.liveSync.watch(['saved', 'connections', 'feed', 'resume'], () => {
+      void this.refreshCollectionData(false);
+    });
     this.collectionRefreshTimer = setInterval(() => {
-      if (typeof document === 'undefined' || document.visibilityState !== 'hidden') void this.refreshCollectionData(false);
-    }, 12000);
+      if (document.visibilityState === 'visible' && !this.liveSync.realtimeConnected()) void this.refreshCollectionData(false);
+    }, 30_000);
   }
 
   ionViewWillLeave(): void {
     if (this.collectionRefreshTimer) clearInterval(this.collectionRefreshTimer);
     this.collectionRefreshTimer = undefined;
+    this.stopLiveWatch?.();
+    this.stopLiveWatch = undefined;
   }
 
   private async refreshCollectionData(showError: boolean): Promise<void> {

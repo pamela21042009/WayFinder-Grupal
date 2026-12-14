@@ -1,14 +1,14 @@
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
-export function corsHeaders(request: Request): HeadersInit {
-  const configuredOrigin = Deno.env.get('APP_ORIGIN');
-  const requestOrigin = request.headers.get('origin') ?? '';
-  const allowedOrigin = configuredOrigin && requestOrigin === configuredOrigin ? configuredOrigin : 'null';
+export function corsHeaders(_request: Request): HeadersInit {
+  // CORS only controls whether a browser can read a response; each function
+  // still performs its own authorization and origin checks where required.
+  // Wildcard CORS lets clients read those errors instead of hiding them as
+  // opaque network failures when a local/LAN origin is misconfigured.
   return {
-    'Access-Control-Allow-Origin': allowedOrigin,
-    'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Vary': 'Origin',
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-retry-count, traceparent, tracestate, baggage',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
   };
 }
 

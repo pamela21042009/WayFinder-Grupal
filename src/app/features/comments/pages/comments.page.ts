@@ -21,6 +21,7 @@ import { publicCommentsByCase, type PublicComment, type PublicCommentReply } fro
 import { AccountRestrictionService } from '../../../core/services/account-restriction.service';
 import { SocialBackendService, type SocialCommentRow } from '../../../core/services/social-backend.service';
 import { PublicCasesService } from '../../../core/services/public-cases.service';
+import { LiveDataSyncService } from '../../../core/services/live-data-sync.service';
 
 addIcons({
   chatbubbleEllipsesOutline,
@@ -45,6 +46,7 @@ export class CommentsPage {
   readonly restrictions = inject(AccountRestrictionService);
   private readonly social = inject(SocialBackendService);
   private readonly publicCases = inject(PublicCasesService);
+  private readonly liveSync = inject(LiveDataSyncService);
   private readonly changeDetector = inject(ChangeDetectorRef);
   @ViewChild('commentInput') private commentInput?: ElementRef<HTMLTextAreaElement>;
   caseDetail: PublicCaseDetail | undefined;
@@ -63,6 +65,7 @@ export class CommentsPage {
   readonly isSampleRoute: boolean;
   private currentUserId = '';
   private commentsRefreshTimer?: ReturnType<typeof setInterval>;
+  private stopLiveWatch?: () => void;
   private commentsRefreshInProgress = false;
   private commentReactionMutationPending = false;
   constructor() {
@@ -85,16 +88,24 @@ export class CommentsPage {
   ionViewDidEnter(): void {
     if (!this.serverBacked) return;
     if (!this.commentLoading) void this.loadServerComments(false);
+    this.stopLiveWatch?.();
+    this.stopLiveWatch = this.liveSync.watch(['comments', 'resume'], (event) => {
+      if (event.topic === 'resume' || !event.caseId || event.caseId === this.caseId) {
+        if (!this.commentLoading) void this.loadServerComments(false);
+      }
+    });
     this.commentsRefreshTimer = setInterval(() => {
-      if ((typeof document === 'undefined' || document.visibilityState !== 'hidden') && !this.commentLoading) {
+      if (document.visibilityState === 'visible' && !this.liveSync.realtimeConnected() && !this.commentLoading) {
         void this.loadServerComments(false);
       }
-    }, 6000);
+    }, 30_000);
   }
 
   ionViewWillLeave(): void {
     if (this.commentsRefreshTimer) clearInterval(this.commentsRefreshTimer);
     this.commentsRefreshTimer = undefined;
+    this.stopLiveWatch?.();
+    this.stopLiveWatch = undefined;
   }
 
   private async loadServerCaseAndComments(): Promise<void> {

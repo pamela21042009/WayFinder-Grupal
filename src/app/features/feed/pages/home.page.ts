@@ -16,6 +16,7 @@ import { PublicCasesService } from '../../../core/services/public-cases.service'
 import { SocialBackendService, type CaseSocialSummary } from '../../../core/services/social-backend.service';
 import { SavedContentService } from '../../../core/services/saved-content.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { LiveDataSyncService } from '../../../core/services/live-data-sync.service';
 
 addIcons({ bookmarkOutline, notificationsOutline, searchOutline });
 
@@ -34,6 +35,7 @@ export class HomePage implements OnInit, OnDestroy {
   private readonly publicCases = inject(PublicCasesService);
   private readonly social = inject(SocialBackendService);
   private readonly savedContent = inject(SavedContentService);
+  private readonly liveSync = inject(LiveDataSyncService);
   readonly authService = inject(AuthService);
   private readonly changeDetector = inject(ChangeDetectorRef);
   activeTab: FeedTab = 'for-you';
@@ -73,6 +75,7 @@ export class HomePage implements OnInit, OnDestroy {
   private listRequestId = 0;
   private searchTimer?: ReturnType<typeof setTimeout>;
   private socialRefreshTimer?: ReturnType<typeof setInterval>;
+  private stopLiveWatch?: () => void;
   private socialRefreshPending = false;
 
   ngOnInit(): void {
@@ -91,20 +94,33 @@ export class HomePage implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     if (this.searchTimer) clearTimeout(this.searchTimer);
     if (this.socialRefreshTimer) clearInterval(this.socialRefreshTimer);
+    this.stopLiveWatch?.();
   }
 
   ionViewDidEnter(): void {
     void this.loadCurrentProfile();
     if (this.socialRefreshTimer) clearInterval(this.socialRefreshTimer);
     void this.refreshVisibleSocialSummaries();
+    this.stopLiveWatch?.();
+    this.stopLiveWatch = this.liveSync.watch(['feed', 'comments', 'social', 'connections', 'profile', 'resume'], (event) => {
+      if (event.topic === 'feed' || event.topic === 'profile' || event.topic === 'resume') {
+        void this.loadPublishedCases(true, Boolean(this.searchTerm.trim()));
+      } else {
+        void this.refreshVisibleSocialSummaries();
+      }
+    });
     this.socialRefreshTimer = setInterval(() => {
-      if (typeof document === 'undefined' || document.visibilityState !== 'hidden') void this.refreshVisibleSocialSummaries();
-    }, 6000);
+      if (document.visibilityState === 'visible' && !this.liveSync.realtimeConnected()) {
+        void this.loadPublishedCases(true, Boolean(this.searchTerm.trim()));
+      }
+    }, 30_000);
   }
 
   ionViewWillLeave(): void {
     if (this.socialRefreshTimer) clearInterval(this.socialRefreshTimer);
     this.socialRefreshTimer = undefined;
+    this.stopLiveWatch?.();
+    this.stopLiveWatch = undefined;
   }
 
   private async refreshVisibleSocialSummaries(): Promise<void> {
@@ -323,8 +339,33 @@ export class HomePage implements OnInit, OnDestroy {
     void this.router.navigate(['/reports/complaint/new'], { queryParams: { caseId: post.id } });
   }
 
-  openReport(): void {
-    void this.router.navigateByUrl('/reports/new');
+  openReport(post: FeedPost): void {
+    void this.router.navigate(['/reports/new'], {
+      queryParams: { caseId: post.id },
+      state: {
+        reportCase: {
+          id: post.id,
+          personName: post.subject,
+          age: 0,
+          status: 'Publicación activa',
+          country: '',
+          city: post.city,
+          area: '',
+          disappearanceDate: '',
+          reported: post.reported,
+          lastSeenDescription: post.description,
+          clothingDescription: '',
+          publisher: post.author,
+          publisherUsername: post.authorUsername,
+          publisherInitials: post.authorInitials,
+          isSample: post.isSample,
+          published: post.published,
+          photos: post.image ? [post.image] : [],
+          likes: post.likes,
+          comments: post.comments,
+        },
+      },
+    });
   }
 
   openComments(post: FeedPost): void {

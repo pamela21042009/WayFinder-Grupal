@@ -8,9 +8,14 @@
       </div>
 
       @if (reportCaseLoading) { <p role="status">Cargando caso público…</p> }
+      @if (reportTargetAvailable) {
       @if (reportCase; as targetCase) {
       <article class="contribution-case-card" aria-label="Caso al que corresponde el aporte">
-        <img [src]="targetCase.photos[0]" [alt]="'Foto de ' + targetCase.personName" />
+        @if (targetCase.photos.length) {
+          <img [src]="targetCase.photos[0]" [alt]="'Foto de ' + targetCase.personName" />
+        } @else {
+          <div class="contribution-case-image-placeholder" aria-hidden="true"><ion-icon name="image-outline"></ion-icon></div>
+        }
         <div class="contribution-case-info">
           <h2>{{ targetCase.personName }}</h2>
           @if (targetCase.age > 0) { <span><ion-icon name="person-outline" aria-hidden="true"></ion-icon>{{ targetCase.age }} años</span> }
@@ -21,9 +26,8 @@
           >
         </div>
       </article>
-      }
 
-      <form class="contribution-form" (ngSubmit)="submitReport()" #reportForm="ngForm">
+      <form class="contribution-form" (ngSubmit)="requestReportSubmit()" #reportForm="ngForm">
         <label class="contribution-field details-field" for="report-details"
           >¿Qué información tienes?<span class="required-mark">*</span></label
         >
@@ -141,7 +145,6 @@
             >Acepto que la información que envío sea compartida con el equipo autorizado del caso. <b>*</b></span
           ></label
         >
-        <app-turnstile-widget [siteKey]="turnstileSiteKey" (tokenChange)="turnstileToken = $event" />
         @if (reportError) { <p class="field-error" role="alert">{{ reportError }}</p> }
         <button
           class="primary-button contribution-submit"
@@ -155,6 +158,10 @@
           nadie. Si existe un peligro inmediato, comunícate con las autoridades locales.
         </p>
       </form>
+      }
+      } @else if (!reportCaseLoading) {
+        <p class="field-error" role="alert">{{ reportTargetUnavailableMessage }}</p>
+      }
     </section>
   </main>
 </ion-content>

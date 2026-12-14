@@ -3,8 +3,23 @@ import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
 
 type ReportInput = {
   caseId?: string; type?: string; description?: string; eventDate?: string;
-  generalArea?: string; fullName?: string; relationship?: string; email?: string; phone?: string; turnstileToken?: string;
+  generalArea?: string; fullName?: string; relationship?: string; email?: string; phone?: string;
 };
+
+function configuredOrigins(): string[] {
+  const configured = Deno.env.get('APP_ORIGINS')?.trim() || Deno.env.get('APP_ORIGIN')?.trim() || '';
+  const values = configured.split(',')
+    .map((value) => value.trim())
+    .filter(Boolean);
+  return [...new Set(values.filter((value) => {
+    try {
+      const parsed = new URL(value);
+      return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && parsed.origin === value;
+    } catch {
+      return false;
+    }
+  }))];
+}
 
 async function digestIp(ip: string): Promise<string> {
   const secret = Deno.env.get('IP_HASH_SECRET');
@@ -18,8 +33,10 @@ serve(async (request) => {
   if (request.method === 'OPTIONS') return json(request, {}, 204);
   if (!methodAllowed(request)) return json(request, { error: 'method_not_allowed' }, 405);
   try {
+    const allowedOrigins = configuredOrigins();
+    if (!allowedOrigins.length) return json(request, { error: 'server_configuration_missing' }, 500);
     const origin = request.headers.get('origin');
-    if (Deno.env.get('APP_ORIGIN') && origin !== Deno.env.get('APP_ORIGIN')) return json(request, { error: 'origin_not_allowed' }, 403);
+    if (!origin || !allowedOrigins.includes(origin)) return json(request, { error: 'origin_not_allowed' }, 403);
     const rawBody = await request.text();
     if (new TextEncoder().encode(rawBody).byteLength > 12_000) return json(request, { error: 'payload_too_large' }, 413);
     const input = JSON.parse(rawBody) as ReportInput;
@@ -29,15 +46,9 @@ serve(async (request) => {
     if (!/^[0-9a-f-]{36}$/i.test(caseId) || description.length < 5 || description.length > 5000) return json(request, { error: 'invalid_report' }, 400);
     if (!input.fullName?.trim() || input.fullName.length > 160 || !input.email || input.email.length > 320 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email) || !input.relationship) return json(request, { error: 'contact_required' }, 400);
     if (!['sighting', 'information', 'document', 'other'].includes(reportType ?? '')) return json(request, { error: 'invalid_report_type' }, 400);
-    const turnstileSecret = Deno.env.get('TURNSTILE_SECRET_KEY');
-    if (!turnstileSecret || !input.turnstileToken) return json(request, { error: 'bot_check_required' }, 400);
-    const ip = request.headers.get('cf-connecting-ip') ?? request.headers.get('x-real-ip') ?? '';
+    const forwardedFor = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
+    const ip = request.headers.get('cf-connecting-ip') ?? request.headers.get('x-real-ip') ?? forwardedFor ?? '';
     if (!ip) return json(request, { error: 'request_not_allowed' }, 400);
-    const form = new URLSearchParams({ secret: turnstileSecret, response: input.turnstileToken, remoteip: ip });
-    const turnstileResponse = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: form });
-    const turnstile = await turnstileResponse.json() as { success?: boolean; hostname?: string };
-    const expectedHost = Deno.env.get('APP_ORIGIN') ? new URL(Deno.env.get('APP_ORIGIN')!).hostname : '';
-    if (!turnstile.success || !expectedHost || turnstile.hostname !== expectedHost) return json(request, { error: 'bot_check_failed' }, 403);
     const token = randomToken();
     const db = serviceClient();
     const { data, error } = await db.rpc('create_visitor_case_report', {
@@ -49,11 +60,17 @@ serve(async (request) => {
       p_visitor_token_hash: await sha256(token), p_ip_digest: await digestIp(ip),
     });
     if (error) {
+      console.error('[submit-report] Report transaction rejected:', error.code ?? 'database_error');
       const status = error.message.includes('rate_limited') ? 429 : error.message.includes('case_not_available') ? 404 : 400;
-      return json(request, { error: status === 429 ? 'rate_limited' : status === 404 ? 'case_not_available' : 'report_rejected' }, status);
+      const errorCode = error.message.includes('rate_limited') ? 'rate_limited'
+        : error.message.includes('case_not_available') ? 'case_not_available'
+        : error.message.includes('rate_limit_key_required') ? 'server_configuration_invalid'
+        : 'report_rejected';
+      return json(request, { error: errorCode }, status);
     }
     return json(request, { received: true, trackingToken: token, reference: data });
-  } catch {
-    return json(request, { error: 'request_failed' }, 400);
+  } catch (error) {
+    console.error('[submit-report] Unexpected server failure:', error instanceof Error ? error.name : 'unknown');
+    return json(request, { error: 'request_failed' }, 500);
   }
 });

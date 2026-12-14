@@ -42,7 +42,7 @@
       <p>{{ editMode ? 'Esta edición cambia solo los datos públicos del caso. Las pistas y los datos privados del expediente no se modifican aquí.' : 'Comparte solo información autorizada. La publicación pública debe proteger los datos personales y usar ubicaciones generales.' }}</p>
     </aside>
 
-    @if (savedPreview) { <div class="local-preview-note edit-preview-saved" role="status"><ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon><span>La vista pública de ejemplo se actualizó durante esta sesión. Aún no se guardó en un servidor.</span></div> }
+    @if (savedPreview) { <div class="local-preview-note edit-preview-saved" role="status"><ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon><span>{{ hasDatabaseCase ? 'Los cambios se guardaron correctamente.' : 'La vista pública de ejemplo se actualizó durante esta sesión. Aún no se guardó en un servidor.' }}</span>@if (hasDatabaseCase) { <button type="button" (click)="returnToCasePanel()">Volver al expediente</button> }</div> }
 
     <nav class="registration-steps" aria-label="Pasos del formulario">
       <button type="button" [class.current]="step === 1" [class.complete]="step > 1" [attr.aria-current]="step === 1 ? 'step' : null" (click)="goToStep(1)"><span>1</span><span>Datos</span></button>

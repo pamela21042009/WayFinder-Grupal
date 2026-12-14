@@ -6,9 +6,9 @@ Este directorio contiene el backend de Pamela: reportes privados, expediente col
 
 - La migración `202612080001_pamela_casework_and_moderation.sql` se aplicó manualmente desde SQL Editor al proyecto `WayFinder-Dev`, rama `main`, el 8 de diciembre de 2026.
 - Se verificaron las 20 tablas nuevas con RLS habilitada y el bucket privado `report-attachments`.
-- Según el registro anterior, las siete Edge Functions originales están desplegadas en el mismo proyecto. Las tres funciones públicas (`submit-report`, `report-status`, `submit-protection-request`) tienen desactivada la verificación JWT heredada; validan origen, Turnstile o token de seguimiento en su propio código. Las cuatro funciones privadas originales conservan verificación JWT.
+- Según el registro anterior, las siete Edge Functions originales están desplegadas en el mismo proyecto. Las tres funciones públicas (`submit-report`, `report-status`, `submit-protection-request`) tienen desactivada la verificación JWT heredada; `submit-report` limita envíos por IP y las otras validan el token de seguimiento o Turnstile según su flujo. Las cuatro funciones privadas originales conservan verificación JWT.
 - Esta versión del cliente agrega `casework-review` y `global-roles`, y actualiza `moderation` con consulta de cola sin asignar. Esas tres funciones deben desplegarse para que las pantallas nuevas funcionen contra Supabase.
-- Los secretos `APP_ORIGIN`, `TURNSTILE_SECRET_KEY` e `IP_HASH_SECRET` ya existen en Supabase. No se guardaron sus valores en el repositorio.
+- Los secretos `APP_ORIGIN`, `TURNSTILE_SECRET_KEY` e `IP_HASH_SECRET` ya existen en Supabase. No se guardaron sus valores en el repositorio. `submit-report` ya no necesita Turnstile; `APP_ORIGINS` permite autorizar varios orígenes de la app separados por comas y `APP_ORIGIN` queda como compatibilidad con una sola dirección.
 - `case-invitations` puede enviar invitaciones usando Resend cuando están configurados `RESEND_API_KEY`, `INVITATION_FROM_EMAIL` y `APP_PUBLIC_URL` como secretos de Edge Functions. `APP_PUBLIC_URL` debe ser la URL HTTPS pública del sitio, y el remitente debe pertenecer a un dominio verificado en Resend. Si falta la configuración o el proveedor falla, la invitación queda guardada y la app permite copiar el enlace.
 - La URL, la clave pública y la Sitekey de Turnstile están configuradas en ambos entornos Angular. La clave pública es visible en el navegador por diseño; nunca debe usarse una clave `secret` o `service_role` en Angular.
 - Como la migración se ejecutó desde SQL Editor y las funciones desde el editor web, sincroniza el historial de migraciones y descarga/exporta las funciones antes de usar `supabase db push` o redeplegar desde CLI.
@@ -25,7 +25,7 @@ Este directorio contiene el backend de Pamela: reportes privados, expediente col
 
 - `migrations/202612080001_pamela_casework_and_moderation.sql`: tablas, RLS, funciones, Storage privado y auditoría.
 - `proposals/harden_case_public_feed.sql`: propuesta separada para la vista pública existente; debe revisarse con Michael y probarse en desarrollo antes de aplicarla.
-- `functions/submit-report`: valida Cloudflare Turnstile, limita envíos por IP con digest HMAC y crea el reporte y contacto en una operación SQL.
+- `functions/submit-report`: limita envíos por IP con digest HMAC y crea el reporte y contacto en una operación SQL. No depende de Cloudflare Turnstile.
 - `functions/submit-protection-request`: recibe solicitudes de privacidad/retiro/protección con Turnstile y guarda contacto/detalles en una tabla separada.
 - `functions/report-status`: devuelve solo estado y fecha al presentar el token de seguimiento.
 - `functions/case-invitations`: crea invitaciones (solo Responsable) y acepta (correo autenticado coincidente); los tokens se almacenan con hash.
@@ -49,16 +49,16 @@ supabase db reset
 Antes de `db reset`, incorpora únicamente seeds ficticios y después de aprobar el esquema. Configura secretos en el proyecto Supabase o en un archivo local ignorado por Git, nunca en Angular:
 
 ```sh
-supabase secrets set APP_ORIGIN=https://tu-dominio-de-dev.example
+supabase secrets set APP_ORIGINS=http://localhost:8100,http://127.0.0.1:8100,https://tu-dominio-de-dev.example
 supabase secrets set TURNSTILE_SECRET_KEY=...
 supabase secrets set IP_HASH_SECRET=...
 ```
 
 El runtime de Edge Functions también necesita `SUPABASE_URL`, `SUPABASE_ANON_KEY` y `SUPABASE_SERVICE_ROLE_KEY` provistos por Supabase. La clave `service_role` nunca se copia a `src/`, `environment*.ts`, el navegador o el repositorio.
 
-En `src/environments/environment.ts` y `environment.prod.ts` ya están asignados `supabaseUrl`, la clave pública `supabaseAnonKey` y el `turnstileSiteKey`. Estos valores quedan visibles en el cliente.
+En `src/environments/environment.ts` y `environment.prod.ts` ya están asignados `supabaseUrl`, la clave pública `supabaseAnonKey` y el `turnstileSiteKey`. Estos valores quedan visibles en el cliente. La clave de Turnstile permanece para los formularios de protección/retiro; no se usa para enviar aportes desde «Tengo información».
 
-Las funciones actuales se publicaron desde el editor web de Supabase. Al actualizar, sincroniza los archivos del editor con `supabase/functions/` y después usa `supabase functions deploy <nombre>`. La función `submit-report` no exige sesión porque Turnstile y los límites son su control de entrada; `report-status` usa un token opaco; las demás validan la sesión de Supabase. `APP_ORIGIN` debe coincidir exactamente con el origen permitido y con el hostname verificado por Turnstile.
+Las funciones actuales se publicaron desde el editor web de Supabase. Al actualizar, sincroniza los archivos del editor con `supabase/functions/` y después usa `supabase functions deploy <nombre>`. La función `submit-report` no exige sesión; valida el origen configurado y limita a cinco envíos por hora por IP mediante `report_submission_limits`; `report-status` usa un token opaco; las demás validan la sesión de Supabase. Configura `APP_ORIGINS` como una lista separada por comas de orígenes exactos, sin rutas ni barra final. El helper compartido de CORS permite al navegador leer errores de configuración; la función sigue validando el origen antes de aceptar el aporte.
 
 ## Límites que requieren cierre antes de producción
 

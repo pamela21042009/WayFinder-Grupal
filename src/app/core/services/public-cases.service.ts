@@ -65,6 +65,9 @@ export interface PublicCaseRecord {
 
 export interface ManagedCaseRecord extends PublicCaseRecord {
   internal_status: string;
+  minor_public_info_authorized?: boolean;
+  /** Temporary, access-controlled URLs for the case's public publication photos. */
+  public_image_urls?: string[];
 }
 
 const PUBLIC_CASE_FEED_COLUMNS = 'case_id,internal_status,publication_status,public_name_or_alias,age_years,country,city_or_general_area,last_seen_date_approx,last_seen_area_general,public_description,clothing_description_public,public_image_paths,primary_image_path,is_minor_limited,published_at,publisher_display_name,publisher_username,publisher_avatar_public_path';
@@ -90,19 +93,58 @@ export class PublicCasesService {
     const caseIds = [...new Set((memberships ?? []).map((row) => row.case_id as string))];
     if (!caseIds.length) return [];
 
-    const [{ data: cases, error: casesError }, { data: publications, error: publicationError }] = await Promise.all([
+    const selectPublications = (includeMinorAuthorization: boolean) => client.from('case_publications')
+      .select((includeMinorAuthorization
+        ? 'case_id,publication_status,public_name_or_alias,age_years,country,city_or_general_area,last_seen_date_approx,last_seen_area_general,public_description,clothing_description_public,public_image_paths,primary_image_path,is_minor_limited,minor_public_info_authorized,published_at'
+        : 'case_id,publication_status,public_name_or_alias,age_years,country,city_or_general_area,last_seen_date_approx,last_seen_area_general,public_description,clothing_description_public,public_image_paths,primary_image_path,is_minor_limited,published_at') as any)
+      .in('case_id', caseIds);
+    const [{ data: cases, error: casesError }, initialPublicationResult] = await Promise.all([
       client.from('cases').select('id,internal_status').in('id', caseIds),
-      client.from('case_publications')
-        .select('case_id,publication_status,public_name_or_alias,age_years,country,city_or_general_area,last_seen_date_approx,last_seen_area_general,public_description,clothing_description_public,public_image_paths,primary_image_path,is_minor_limited,published_at')
-        .in('case_id', caseIds),
+      selectPublications(true),
     ]);
+    let publicationResult = initialPublicationResult;
+    const missingAuthorizationColumn = publicationResult.error && (
+      publicationResult.error.code === '42703'
+      || publicationResult.error.code === 'PGRST204'
+      || /minor_public_info_authorized|schema cache/i.test(publicationResult.error.message)
+    );
+    if (missingAuthorizationColumn) publicationResult = await selectPublications(false);
+    const publications = (publicationResult.data ?? []) as unknown as ManagedCaseRecord[];
+    const publicationError = publicationResult.error;
     if (casesError || publicationError) throw new Error('No se pudieron cargar los datos de tus expedientes.');
 
     const caseStatus = new Map((cases ?? []).map((row) => [row.id as string, row.internal_status as string]));
-    return (publications ?? []).flatMap((row) => {
+    const rows = (publications ?? []).flatMap((row) => {
       const internalStatus = caseStatus.get(row.case_id as string);
       if (!internalStatus) return [];
       return [{ ...row, internal_status: internalStatus, publisher_display_name: null, publisher_username: null, publisher_avatar_public_path: null } as ManagedCaseRecord];
+    });
+    // case-public-images is a private bucket. Sign only the publication paths
+    // returned to an active case member; getPublicUrl() cannot display these files.
+    const paths = [...new Set(rows.flatMap((row) => {
+      if (row.is_minor_limited && row.minor_public_info_authorized !== true) return [];
+      const images = row.public_image_paths ?? [];
+      return row.primary_image_path
+        ? [row.primary_image_path, ...images.filter((path) => path !== row.primary_image_path)]
+        : images;
+    }))];
+    let signedUrls = new Map<string, string>();
+    try {
+      signedUrls = await this.getSignedPhotoUrls(paths);
+    } catch (error) {
+      // Keep the expediente cards usable even if Storage is temporarily unavailable.
+      console.warn('No se pudieron cargar las fotos de Mis expedientes.', error);
+    }
+    return rows.map((row) => {
+      if (row.is_minor_limited && row.minor_public_info_authorized !== true) return { ...row, public_image_urls: [] };
+      const images = row.public_image_paths ?? [];
+      const ordered = row.primary_image_path
+        ? [row.primary_image_path, ...images.filter((path) => path !== row.primary_image_path)]
+        : images;
+      return { ...row, public_image_urls: ordered.flatMap((path) => {
+        const url = signedUrls.get(path);
+        return url ? [url] : [];
+      }) };
     });
   }
 

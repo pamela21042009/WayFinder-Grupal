@@ -32,6 +32,7 @@ import { AccountRestrictionService } from '../../../core/services/account-restri
 import { publicCaseDetails, type PublicCaseDetail } from '../data/case-detail.mock';
 import { PublicCasesService } from '../../../core/services/public-cases.service';
 import { SocialBackendService } from '../../../core/services/social-backend.service';
+import { LiveDataSyncService } from '../../../core/services/live-data-sync.service';
 
 addIcons({
   bookmarkOutline,
@@ -77,6 +78,8 @@ export class CaseDetailPage {
   shareLinkUrl = '';
   optionsOpen = false;
   private socialRefreshTimer?: ReturnType<typeof setInterval>;
+  private readonly liveSync = inject(LiveDataSyncService);
+  private stopLiveWatch?: () => void;
   private socialRefreshPending = false;
 
   constructor(
@@ -100,16 +103,32 @@ export class CaseDetailPage {
   ionViewDidEnter(): void {
     if (this.socialRefreshTimer) clearInterval(this.socialRefreshTimer);
     if (this.caseDetail && !this.caseDetail.isSample) void this.refreshSocialState(this.caseDetail);
+    this.stopLiveWatch?.();
+    this.stopLiveWatch = this.liveSync.watch(['feed', 'comments', 'social', 'connections', 'saved', 'resume'], (event) => {
+      if (event.topic === 'resume') {
+        if (this.caseDetail && !this.caseDetail.isSample) void this.refreshSocialState(this.caseDetail);
+        return;
+      }
+      if (event.topic === 'feed' && (!event.caseId || event.caseId === this.caseDetail?.id)) {
+        if (this.caseDetail) void this.loadPublishedCase(this.caseDetail.id);
+        return;
+      }
+      if (this.caseDetail && !this.caseDetail.isSample && (!event.caseId || event.caseId === this.caseDetail.id)) {
+        void this.refreshSocialState(this.caseDetail);
+      }
+    });
     this.socialRefreshTimer = setInterval(() => {
-      if (typeof document === 'undefined' || document.visibilityState !== 'hidden') {
+      if (document.visibilityState === 'visible' && !this.liveSync.realtimeConnected()) {
         if (this.caseDetail && !this.caseDetail.isSample) void this.refreshSocialSummary(this.caseDetail);
       }
-    }, 6000);
+    }, 30_000);
   }
 
   ionViewWillLeave(): void {
     if (this.socialRefreshTimer) clearInterval(this.socialRefreshTimer);
     this.socialRefreshTimer = undefined;
+    this.stopLiveWatch?.();
+    this.stopLiveWatch = undefined;
   }
 
   private async refreshSocialSummary(item: PublicCaseDetail): Promise<void> {

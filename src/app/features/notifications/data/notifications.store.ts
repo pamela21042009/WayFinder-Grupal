@@ -1,5 +1,6 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { SocialBackendService } from '../../../core/services/social-backend.service';
+import { LiveDataSyncService } from '../../../core/services/live-data-sync.service';
 
 export type NotificationCategory = 'case' | 'social' | 'system';
 
@@ -19,6 +20,7 @@ export interface AppNotification {
 @Injectable({ providedIn: 'root' })
 export class NotificationsStore {
   private readonly social = inject(SocialBackendService);
+  private readonly liveSync = inject(LiveDataSyncService);
   readonly notifications: AppNotification[] = [];
 
   private readonly unreadRevision = signal(0);
@@ -75,9 +77,14 @@ export class NotificationsStore {
   startLiveUpdates(onNewMessage: () => Promise<void>): void {
     if (this.liveRefreshTimer) return;
     void this.refreshLiveData(onNewMessage);
+    this.liveSync.watch(['notifications', 'resume'], () => {
+      void this.refreshLiveData(onNewMessage);
+    });
     this.liveRefreshTimer = setInterval(() => {
-      if (document.visibilityState === 'visible') void this.refreshLiveData(onNewMessage);
-    }, 5000);
+      if (document.visibilityState === 'visible' && !this.liveSync.realtimeConnected()) {
+        void this.refreshLiveData(onNewMessage);
+      }
+    }, 30_000);
   }
 
   private async refreshLiveData(onNewMessage: () => Promise<void>): Promise<void> {

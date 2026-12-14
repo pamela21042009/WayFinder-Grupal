@@ -20,6 +20,7 @@ import { ShareLinkDialogComponent } from '../../../shared/components/share-link-
 import type { PublicCaseDetail } from '../../case-detail/data/case-detail.mock';
 import { PublicCasesService } from '../../../core/services/public-cases.service';
 import { SocialBackendService } from '../../../core/services/social-backend.service';
+import { LiveDataSyncService } from '../../../core/services/live-data-sync.service';
 
 addIcons({
   briefcaseOutline,
@@ -41,6 +42,7 @@ export class AccountPage {
   private readonly auth = inject(AuthService);
   private readonly casesService = inject(PublicCasesService);
   private readonly social = inject(SocialBackendService);
+  private readonly liveSync = inject(LiveDataSyncService);
 
   publicCases: PublicCaseDetail[] = [];
   readonly isLoading = signal(true);
@@ -53,6 +55,7 @@ export class AccountPage {
   shareLinkUrl = '';
   private socialPollTimer?: ReturnType<typeof setInterval>;
   private socialPollInFlight = false;
+  private stopLiveWatch?: () => void;
 
   get profile() {
     const profile = this.auth.currentProfile();
@@ -109,12 +112,28 @@ export class AccountPage {
   private startSocialPolling(): void {
     const username = this.auth.currentProfile()?.username;
     if (!username) return;
-    this.socialPollTimer = setInterval(() => void this.refreshSocialCounts(username), 5000);
+    this.stopLiveWatch?.();
+    this.stopLiveWatch = this.liveSync.watch(['connections', 'profile', 'feed', 'resume'], (event) => {
+      if (event.topic === 'connections' || event.topic === 'resume') void this.refreshSocialCounts(username);
+      if (event.topic === 'profile' || event.topic === 'resume') {
+        void this.auth.getMyProfile().catch(() => undefined);
+      }
+      if (event.topic === 'feed' || event.topic === 'resume') {
+        void this.casesService.listPublishedByUsername(username).then((cases) => { this.publicCases = cases as PublicCaseDetail[]; }).catch(() => undefined);
+      }
+    });
+    this.socialPollTimer = setInterval(() => {
+      if (document.visibilityState === 'visible' && !this.liveSync.realtimeConnected()) {
+        void this.refreshSocialCounts(username);
+      }
+    }, 30_000);
   }
 
   private stopSocialPolling(): void {
     if (this.socialPollTimer) clearInterval(this.socialPollTimer);
     this.socialPollTimer = undefined;
+    this.stopLiveWatch?.();
+    this.stopLiveWatch = undefined;
   }
 
   private async refreshSocialCounts(username: string): Promise<void> {
