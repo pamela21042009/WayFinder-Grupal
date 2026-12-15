@@ -1,5 +1,4 @@
 import { DecimalPipe } from '@angular/common';
-import { UpperCasePipe } from '@angular/common';
 import { Component, HostListener, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -17,14 +16,13 @@ addIcons({ closeOutline, ellipsisVertical, mailOutline, personRemoveOutline });
 @Component({
   selector: 'app-casework',
   templateUrl: './case-panel.page.html',
-  imports: [IonContent, IonIcon, DecimalPipe, UpperCasePipe, FormsModule, RouterLink, CaseworkPageHeaderComponent],
+  imports: [IonContent, IonIcon, DecimalPipe, FormsModule, RouterLink, CaseworkPageHeaderComponent],
 })
 export class CasePanelPage extends CaseworkPageState {
   private readonly team = inject(CaseTeamService);
   teamMembers: CaseTeamMember[] = [];
   teamInvitations: CaseTeamInvitation[] = [];
   teamActivitiesList: Awaited<ReturnType<CaseTeamService['activities']>> = [];
-  invitationShareLink = '';
 
   openTeamMenuId: string | null = null;
   teamConfirmation: { kind: 'member' | 'invitation'; id: string; name: string } | null = null;
@@ -105,19 +103,10 @@ export class CasePanelPage extends CaseworkPageState {
     this.actionError = '';
     try {
       const result = await this.team.invite(this.caseId, email);
-      this.invitationShareLink = result.invitationUrl || `${window.location.origin}/invitations/${encodeURIComponent(result.token)}`;
-      this.teamFeedback = result.emailSent
-        ? `Correo enviado a ${email}. La invitación vence en ${result.expiresInDays} días.`
-        : `La invitación se guardó, pero no se pudo enviar el correo. Copia el enlace y envíaselo a ${email}.`;
+      this.teamFeedback = `Invitación enviada a los Avisos de ${email}. Vence en ${result.expiresInDays} días.`;
       this.inviteEmail = '';
-      this.inviteSent = true;
       await this.loadTeam();
     } catch (error) { this.actionError = error instanceof Error ? error.message : 'No se pudo crear la invitación.'; }
-  }
-
-  async copyTeamInvitationLink(): Promise<void> {
-    try { await navigator.clipboard.writeText(this.invitationShareLink); this.teamFeedback = 'Enlace copiado. Envíalo solo al correo invitado.'; }
-    catch { this.actionError = 'Selecciona y copia el enlace mostrado.'; }
   }
 
   clearTeamFeedback(): void {

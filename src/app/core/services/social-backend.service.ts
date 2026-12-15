@@ -38,6 +38,19 @@ export interface PublicUpdateSearchResult {
   author_user_id: string;
 }
 
+export interface LatestPublicCaseUpdate {
+  body_public: string;
+  published_at: string;
+  attachment_paths: string[];
+}
+
+export interface PublicProfileUpdate {
+  id: string;
+  case_id: string;
+  body_public: string;
+  published_at: string;
+}
+
 export type StoredNotificationPreference = 'general' | 'likes' | 'comments' | 'followers' | 'mentions' | 'caseAlerts' | 'caseUpdates' | 'caseReviews' | 'directMessages' | 'groupMessages' | 'appUpdates' | 'recommendations';
 
 @Injectable({ providedIn: 'root' })
@@ -80,6 +93,42 @@ export class SocialBackendService {
     const { data, error } = await this.supabase.client.rpc('get_case_social_summary', { p_case_id: caseId }).maybeSingle();
     if (error) throw error;
     return (data as CaseSocialSummary | null) ?? null;
+  }
+
+  async publishCaseUpdate(caseId: string, body: string, notifyFollowers: boolean, attachmentPaths: string[] = []): Promise<string> {
+    await this.requireUserId();
+    const { data, error } = await this.supabase.client.rpc('publish_case_public_update', {
+      p_case_id: caseId,
+      p_body: body.trim(),
+      p_notify_followers: notifyFollowers,
+      p_attachment_paths: attachmentPaths,
+    });
+    if (error) throw error;
+    if (typeof data !== 'string') throw new Error('No se recibió la confirmación de publicación.');
+    return data;
+  }
+
+  async getLatestPublicCaseUpdate(caseId: string): Promise<LatestPublicCaseUpdate | null> {
+    const { data, error } = await this.supabase.client.from('case_public_updates')
+      .select('body_public,published_at,attachment_paths')
+      .eq('case_id', caseId)
+      .eq('publication_status', 'published')
+      .order('published_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error) throw error;
+    return data as LatestPublicCaseUpdate | null;
+  }
+
+  async getPublishedUpdatesByAuthor(authorUserId: string, limit = 50): Promise<PublicProfileUpdate[]> {
+    const { data, error } = await this.supabase.client.from('case_public_updates')
+      .select('id,case_id,body_public,published_at')
+      .eq('author_user_id', authorUserId)
+      .eq('publication_status', 'published')
+      .order('published_at', { ascending: false })
+      .limit(limit);
+    if (error) throw error;
+    return (data ?? []) as PublicProfileUpdate[];
   }
 
   async getCaseSummaries(caseIds: string[]): Promise<Map<string, CaseSocialSummary>> {

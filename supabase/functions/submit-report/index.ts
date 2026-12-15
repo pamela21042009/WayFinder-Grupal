@@ -1,4 +1,4 @@
-import { json, methodAllowed, randomToken, serviceClient, sha256 } from '../_shared/http.ts';
+import { createReportTrackingCode, json, methodAllowed, normalizeReportTrackingCode, serviceClient, sha256, userClient } from '../_shared/http.ts';
 import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
 
 type ReportInput = {
@@ -29,6 +29,19 @@ async function digestIp(ip: string): Promise<string> {
   return [...new Uint8Array(result)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
+async function authenticatedSubmitterId(request: Request): Promise<string | null> {
+  const authorization = request.headers.get('authorization');
+  const token = authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
+  if (!token || token === Deno.env.get('SUPABASE_ANON_KEY') || token.split('.').length !== 3) return null;
+  try {
+    const { data, error } = await userClient(request).auth.getUser(token);
+    if (error || !data.user?.email_confirmed_at) return null;
+    return data.user.id;
+  } catch {
+    return null;
+  }
+}
+
 serve(async (request) => {
   if (request.method === 'OPTIONS') return json(request, {}, 204);
   if (!methodAllowed(request)) return json(request, { error: 'method_not_allowed' }, 405);
@@ -49,16 +62,22 @@ serve(async (request) => {
     const forwardedFor = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
     const ip = request.headers.get('cf-connecting-ip') ?? request.headers.get('x-real-ip') ?? forwardedFor ?? '';
     if (!ip) return json(request, { error: 'request_not_allowed' }, 400);
-    const token = randomToken();
+    const trackingCode = createReportTrackingCode();
+    const token = trackingCode.token;
     const db = serviceClient();
-    const { data, error } = await db.rpc('create_visitor_case_report', {
+    const submitterUserId = await authenticatedSubmitterId(request);
+    const reportRpc = submitterUserId ? 'create_account_case_report' : 'create_visitor_case_report';
+    const reportArguments = {
       p_case_id: caseId, p_report_type: reportType, p_description: description,
       p_event_date_approx: input.eventDate || null, p_general_area: input.generalArea?.trim().slice(0, 300) || null,
       p_contact_name: input.fullName?.trim().slice(0, 160) || null,
       p_relationship: input.relationship === 'Lo vi personalmente' ? 'personal_witness' : input.relationship === 'Me lo contó alguien' ? 'heard_from_someone' : input.relationship ? 'other_information' : null,
       p_contact_email: input.email?.trim().slice(0, 320) || null, p_contact_phone: input.phone?.trim().slice(0, 80) || null,
-      p_visitor_token_hash: await sha256(token), p_ip_digest: await digestIp(ip),
-    });
+      p_visitor_token_hash: await sha256(normalizeReportTrackingCode(token)), p_ip_digest: await digestIp(ip),
+      ...(submitterUserId ? { p_tracking_code: trackingCode.displayCode } : {}),
+      ...(submitterUserId ? { p_submitter_user_id: submitterUserId } : {}),
+    };
+    const { data, error } = await db.rpc(reportRpc, reportArguments);
     if (error) {
       console.error('[submit-report] Report transaction rejected:', error.code ?? 'database_error');
       const status = error.message.includes('rate_limited') ? 429 : error.message.includes('case_not_available') ? 404 : 400;
@@ -68,7 +87,7 @@ serve(async (request) => {
         : 'report_rejected';
       return json(request, { error: errorCode }, status);
     }
-    return json(request, { received: true, trackingToken: token, reference: data });
+    return json(request, { received: true, trackingToken: trackingCode.displayCode, reference: data });
   } catch (error) {
     console.error('[submit-report] Unexpected server failure:', error instanceof Error ? error.name : 'unknown');
     return json(request, { error: 'request_failed' }, 500);

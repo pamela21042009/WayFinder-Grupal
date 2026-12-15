@@ -301,6 +301,7 @@ export class PublicCasesService {
         personName: row.public_name_or_alias ?? 'Persona menor de edad',
         age: row.age_years ?? 0,
         status: this.publicStatus(row.internal_status),
+        isMinorLimited: row.is_minor_limited,
         country: row.country,
         city: row.city_or_general_area,
         area: row.last_seen_area_general ?? 'Ubicación general',
@@ -434,6 +435,32 @@ export class PublicCasesService {
     }
   }
 
+  async uploadCaseUpdatePhotos(caseId: string, files: File[]): Promise<string[]> {
+    if (!files.length) return [];
+    const session = await this.requireSession();
+    const storage = this.supabase.client.storage.from('case-public-images');
+    const uploaded: string[] = [];
+    try {
+      for (const file of files) {
+        if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+          throw new Error('Cada foto debe ser JPG, PNG o WebP y pesar 5 MB o menos.');
+        }
+        // Re-encode before upload to remove embedded EXIF/GPS metadata.
+        const safeImage = await this.prepareImage(file);
+        const path = `${session.user.id}/${caseId}/${this.newObjectId()}.webp`;
+        const { error } = await storage.upload(path, safeImage, {
+          contentType: 'image/webp', cacheControl: '3600', upsert: false,
+        });
+        if (error) throw error;
+        uploaded.push(path);
+      }
+      return uploaded;
+    } catch (error) {
+      if (uploaded.length) await storage.remove(uploaded).catch(() => undefined);
+      throw error;
+    }
+  }
+
   async setCaseImages(caseId: string, imagePaths: string[], primaryPath: string | null): Promise<void> {
     const { error } = await this.supabase.client.rpc('set_case_publication_images', {
       p_case_id: caseId, p_image_paths: imagePaths, p_primary_image_path: primaryPath,
@@ -479,6 +506,10 @@ export class PublicCasesService {
     if (!paths.length) return;
     const { error } = await this.supabase.client.storage.from('case-public-images').remove(paths);
     if (error) console.warn('No se pudieron eliminar algunas fotos reemplazadas.', error);
+  }
+
+  async getSignedPublicImageUrls(paths: string[]): Promise<Map<string, string>> {
+    return this.getSignedPhotoUrls(paths);
   }
 
   private async getSignedPhotoUrls(paths: string[]): Promise<Map<string, string>> {

@@ -27,7 +27,8 @@ export class ReportLocationPage extends CaseworkPageState implements AfterViewIn
     this.initializeMap();
   }
 
-  ionViewDidEnter(): void {
+  override ionViewDidEnter(): void {
+    super.ionViewDidEnter();
     if (!this.map) this.initializeMap();
     this.scheduleMapResize();
   }

@@ -6,10 +6,11 @@ Este directorio contiene el backend de Pamela: reportes privados, expediente col
 
 - La migración `202612080001_pamela_casework_and_moderation.sql` se aplicó manualmente desde SQL Editor al proyecto `WayFinder-Dev`, rama `main`, el 8 de diciembre de 2026.
 - Se verificaron las 20 tablas nuevas con RLS habilitada y el bucket privado `report-attachments`.
-- Según el registro anterior, las siete Edge Functions originales están desplegadas en el mismo proyecto. Las tres funciones públicas (`submit-report`, `report-status`, `submit-protection-request`) tienen desactivada la verificación JWT heredada; `submit-report` limita envíos por IP y las otras validan el token de seguimiento o Turnstile según su flujo. Las cuatro funciones privadas originales conservan verificación JWT.
+- Según el registro anterior, las siete Edge Functions originales están desplegadas en el mismo proyecto. Las tres funciones públicas (`submit-report`, `report-status`, `submit-protection-request`) tienen desactivada la verificación JWT heredada; `submit-report` limita envíos por IP y las otras validan el token de seguimiento o Turnstile según su flujo. De las cuatro funciones privadas originales, `case-invitations` valida la sesión dentro del handler para permitir el preflight CORS; las otras tres conservan verificación JWT en el gateway.
 - Esta versión del cliente agrega `casework-review` y `global-roles`, y actualiza `moderation` con consulta de cola sin asignar. Esas tres funciones deben desplegarse para que las pantallas nuevas funcionen contra Supabase.
 - Los secretos `APP_ORIGIN`, `TURNSTILE_SECRET_KEY` e `IP_HASH_SECRET` ya existen en Supabase. No se guardaron sus valores en el repositorio. `submit-report` ya no necesita Turnstile; `APP_ORIGINS` permite autorizar varios orígenes de la app separados por comas y `APP_ORIGIN` queda como compatibilidad con una sola dirección.
-- `case-invitations` puede enviar invitaciones usando Resend cuando están configurados `RESEND_API_KEY`, `INVITATION_FROM_EMAIL` y `APP_PUBLIC_URL` como secretos de Edge Functions. `APP_PUBLIC_URL` debe ser la URL HTTPS pública del sitio, y el remitente debe pertenecer a un dominio verificado en Resend. Si falta la configuración o el proveedor falla, la invitación queda guardada y la app permite copiar el enlace.
+- `case-invitations` valida en su propio código la sesión y que el correo esté confirmado; `verify_jwt = false` evita que el control JWT heredado del gateway bloquee el preflight CORS del navegador. La invitación requiere una cuenta existente con correo confirmado y aparece en Avisos y en Configuración → Invitaciones recibidas. No se envía ni se copia enlace externo; la aceptación se hace con la sesión autenticada dentro de la app. Ejecutar las migraciones `20261215000300_case_invitation_inbox.sql`, `20261215000400_in_app_case_invitations_only.sql` y `20261215000500_optimize_invitation_inbox.sql`, y desplegar la función actualizada.
+- La pestaña **Panel del expediente → Ajustes** usa la migración `20261215000600_case_internal_settings.sql`: guarda referencia y estado privados, añade las notas internas como nuevas entradas y limita la modificación al Responsable. Ejecutar la migración una sola vez después del esquema compartido de `cases` y `case_notes`.
 - La URL, la clave pública y la Sitekey de Turnstile están configuradas en ambos entornos Angular. La clave pública es visible en el navegador por diseño; nunca debe usarse una clave `secret` o `service_role` en Angular.
 - Como la migración se ejecutó desde SQL Editor y las funciones desde el editor web, sincroniza el historial de migraciones y descarga/exporta las funciones antes de usar `supabase db push` o redeplegar desde CLI.
 
@@ -61,6 +62,20 @@ En `src/environments/environment.ts` y `environment.prod.ts` ya están asignados
 Las funciones actuales se publicaron desde el editor web de Supabase. Al actualizar, sincroniza los archivos del editor con `supabase/functions/` y después usa `supabase functions deploy <nombre>`. La función `submit-report` no exige sesión; valida el origen configurado y limita a cinco envíos por hora por IP mediante `report_submission_limits`; `report-status` usa un token opaco; las demás validan la sesión de Supabase. Configura `APP_ORIGINS` como una lista separada por comas de orígenes exactos, sin rutas ni barra final. El helper compartido de CORS permite al navegador leer errores de configuración; la función sigue validando el origen antes de aceptar el aporte.
 
 ## Límites que requieren cierre antes de producción
+
+### Análisis incremental de aportes
+
+La migración `20261215000100_track_analyzed_case_reports.sql` crea un registro privado de los aportes ya procesados por `analyze-case`. Ejecutarla una vez en el SQL Editor de `WayFinder-Dev`. La migración marca como procesados los aportes existentes en expedientes que ya tenían un análisis completado, para que el siguiente análisis no vuelva a recorrerlos. Luego desplegar `analyze-case` desde la raíz del repositorio:
+
+```powershell
+npx supabase@latest functions deploy analyze-case
+```
+
+Desde entonces, cada ejecución toma solo los aportes nuevos y los compara con los anteriores. Si no hay aportes nuevos, conserva las sugerencias existentes y lo indica en la pantalla. La tabla de seguimiento solo es accesible por la Edge Function con `service_role`.
+
+### Cronología privada en tiempo real
+
+Ejecutar `20261215000200_enable_private_timeline_realtime.sql` una vez en el SQL Editor de `WayFinder-Dev`, después de la migración `202612080001_pamela_casework_and_moderation.sql`. Habilita señales Realtime solo para `case_timeline_events`; sus políticas RLS siguen limitando los cambios a integrantes autorizados. No requiere despliegue de Edge Function.
 
 - La subida admite imágenes JPEG, PNG y WebP de hasta 5 MB que se decodifican, limitan a 10 megapíxeles y se reescriben en PNG sin metadatos; PDF queda rechazado hasta contar con un procesador que retire metadatos. El bucket permanece privado y sin política de carga directa.
 - La cola necesita asignaciones creadas por un administrador. El contacto del informante no se devuelve por RLS y solo lo entrega la función tras comprobar una asignación de `report_contact`, registrando el acceso.

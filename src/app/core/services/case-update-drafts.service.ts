@@ -49,6 +49,21 @@ export class CaseUpdateDraftsService {
     }
   }
 
+  async remove(caseId: string): Promise<void> {
+    const database = await this.openDatabase();
+    try {
+      const transaction = database.transaction(STORE_NAME, 'readwrite');
+      transaction.objectStore(STORE_NAME).delete(caseId);
+      await new Promise<void>((resolve, reject) => {
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = () => reject(transaction.error ?? new Error('No se pudo eliminar el borrador.'));
+        transaction.onabort = () => reject(transaction.error ?? new Error('No se pudo eliminar el borrador.'));
+      });
+    } finally {
+      database.close();
+    }
+  }
+
   private openDatabase(): Promise<IDBDatabase> {
     if (typeof indexedDB === 'undefined') {
       return Promise.reject(new Error('El almacenamiento local no está disponible en este navegador.'));

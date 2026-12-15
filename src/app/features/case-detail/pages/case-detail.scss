@@ -17,7 +17,19 @@
   background: #dfe9df;
 }
 
-.case-hero > img {
+.case-hero-photo {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+
+.case-hero-photo > img {
   display: block;
   width: 100%;
   height: 100%;
@@ -156,21 +168,6 @@
   font-size: 15px;
   line-height: 1.55;
 }
-
-.public-notice {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin-top: 16px;
-  padding: 13px;
-  border: 1px solid #f1dfab;
-  border-radius: 15px;
-  background: #fff8e6;
-  color: #5b4b21;
-}
-
-.public-notice ion-icon { flex: 0 0 auto; margin-top: 1px; font-size: 19px; }
-.public-notice p { margin: 0; font-size: 12px; line-height: 1.5; }
 
 .photo-section,
 .additional-details,
@@ -343,6 +340,15 @@
 .case-detail-update-heading ion-icon { font-size: 19px; }
 .case-detail-update-heading span { margin-left: auto; color: #6e786f; font-size: 11px; font-weight: 400; white-space: nowrap; }
 .case-detail-update p { margin: 9px 0 0; color: #354239; font-size: 13px; line-height: 1.5; }
+.case-detail-update-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; margin-top: 12px; }
+.case-detail-update-photos button { overflow: hidden; padding: 0; border: 0; border-radius: 12px; background: #e5ece5; cursor: zoom-in; }
+.case-detail-update-photos img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
+
+.image-preview-modal { --width: 100%; --height: 100%; --border-radius: 0; --background: rgb(11 16 12 / 96%); }
+.image-preview-view { position: relative; display: grid; width: 100%; height: 100%; place-items: center; padding: max(20px, env(safe-area-inset-top)) 12px max(20px, env(safe-area-inset-bottom)); background: rgb(11 16 12 / 96%); }
+.image-preview-view > img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; }
+.image-preview-close { position: absolute; z-index: 1; top: max(14px, env(safe-area-inset-top)); right: 16px; display: grid; width: 44px; height: 44px; place-items: center; border: 1px solid rgb(255 255 255 / 22%); border-radius: 50%; background: rgb(255 255 255 / 14%); color: #fff; cursor: pointer; }
+.image-preview-close ion-icon { font-size: 25px; }
 
 .comments-preview { padding-top: 18px; border-top: 1px solid #e6ece7; }
 .comments-preview .case-detail-section-heading > span { color: #778178; font-size: 12px; }
@@ -383,7 +389,6 @@
   .case-hero { height: min(57vh, 540px); border-radius: 24px 24px 0 0; }
   .case-detail-card { margin-top: -25px; padding: 32px 38px 38px; border-radius: 28px 28px 0 0; }
   .case-summary { max-width: 760px; font-size: 17px; }
-  .public-notice { max-width: 760px; }
   .photo-gallery button { width: min(42vw, 370px); height: 250px; }
   .additional-details { max-width: 780px; }
   .case-detail-actions { max-width: 690px; grid-template-columns: auto auto minmax(0, 1fr); }

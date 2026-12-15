@@ -32,15 +32,17 @@
       @if (caseworkLoading) { <p>Cargando actividad privada…</p> }
       <div class="event-list">
         @for (event of timelineEvents; track event.id) {
-        <article class="event-item">
-          <span class="event-dot green-dot"></span>
-          <div>
-            <span class="event-kind">{{ event.event_type | uppercase }}</span>
+        <article class="event-item event-timeline-card">
+          <span class="event-icon-badge"><ion-icon [name]="timelineEventIcon(event.event_type)" aria-hidden="true"></ion-icon></span>
+          <div class="event-item-content">
+            <div class="event-item-heading">
+              <span class="event-kind">{{ timelineEventTypeLabel(event.event_type) }}</span>
+              <span class="event-mark"><ion-icon name="lock-closed-outline" aria-hidden="true"></ion-icon>Privado</span>
+            </div>
             <h2>{{ event.title }}</h2>
             @if (event.description) { <p>{{ event.description }}</p> }
-            <small>{{ formatSupportDate(event.event_at) }} · Equipo del caso</small>
+            <small class="event-item-date"><ion-icon name="time-outline" aria-hidden="true"></ion-icon>{{ formatSupportDate(event.event_at) }} · Equipo autorizado</small>
           </div>
-          <span class="event-mark">Privado</span>
         </article>
         } @empty { @if (!caseworkLoading) { <p class="empty-state">Aún no hay eventos en este expediente.</p> } }
       </div>

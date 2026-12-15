@@ -1,7 +1,9 @@
 import { Location } from '@angular/common';
 import type { OnDestroy, OnInit } from '@angular/core';
-import { ChangeDetectorRef, Directive, HostListener, inject } from '@angular/core';
+import { ChangeDetectorRef, Directive, HostListener, NgZone, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+import { Capacitor } from '@capacitor/core';
+import { Clipboard } from '@capacitor/clipboard';
 import { addIcons } from 'ionicons';
 import {
   arrowBackOutline,
@@ -15,6 +17,7 @@ import {
   chevronForwardOutline,
   closeCircleOutline,
   createOutline,
+  copyOutline,
   cloudUploadOutline,
   documentTextOutline,
   eyeOutline,
@@ -46,6 +49,8 @@ import { publicProfiles } from '../../profile/data/public-profiles.mock';
 import { PublicCasesService } from '../../../core/services/public-cases.service';
 import { SupabaseService } from '../../../core/services/supabase.service';
 import { CaseworkBackendService, type CaseReportRow } from '../../../core/services/casework-backend.service';
+import { SocialBackendService, type CaseSocialSummary } from '../../../core/services/social-backend.service';
+import { LiveDataSyncService } from '../../../core/services/live-data-sync.service';
 import { environment } from '../../../../environments/environment';
 
 addIcons({
@@ -60,6 +65,7 @@ addIcons({
   chevronForwardOutline,
   closeCircleOutline,
   createOutline,
+  copyOutline,
   cloudUploadOutline,
   documentTextOutline,
   eyeOutline,
@@ -89,6 +95,7 @@ interface ManagedCaseListItem {
   privateId: string;
   publicCase: PublicCaseDetail;
   closed: boolean;
+  publicationStatus: string;
 }
 
 interface ReportPhotoAttachment {
@@ -101,6 +108,7 @@ export abstract class CaseworkPageState implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly changeDetector = inject(ChangeDetectorRef);
+  private readonly zone = inject(NgZone);
   private readonly location = inject(Location);
   readonly supportRequests = inject(SupportRequestsService);
   readonly contentComplaints = inject(ContentComplaintsService);
@@ -108,6 +116,8 @@ export abstract class CaseworkPageState implements OnInit, OnDestroy {
   private readonly notifications = inject(NotificationsStore);
   private readonly publicCases = inject(PublicCasesService);
   private readonly supabase = inject(SupabaseService);
+  private readonly social = inject(SocialBackendService);
+  private readonly liveSync = inject(LiveDataSyncService);
   readonly caseworkBackend = inject(CaseworkBackendService);
   readonly caseId = this.route.snapshot.paramMap.get('caseId') ?? 'WF-EJEMPLO-01';
   readonly reportId = this.route.snapshot.paramMap.get('reportId') ?? 'REP-EJEMPLO-01';
@@ -123,6 +133,8 @@ export abstract class CaseworkPageState implements OnInit, OnDestroy {
   reportReference = '';
   visitorReportStatus = '';
   reportStatusLoading = false;
+  reportTrackingTokenCopied = false;
+  reportTrackingTokenCopying = false;
   readonly turnstileSiteKey = environment.turnstileSiteKey;
   turnstileToken = '';
   readonly complaintCase: PublicCaseDetail | undefined = this.publicCaseId
@@ -155,18 +167,20 @@ export abstract class CaseworkPageState implements OnInit, OnDestroy {
   consent = false;
   readonly maxReportPhotos = 5;
   reportPhotos: ReportPhotoAttachment[] = [];
+  pendingReportTrackingToken = '';
+  private pendingReportReference = '';
+  private pendingReportCaseId = '';
   photoError = '';
   photoNotice = '';
   inviteEmail = '';
-  inviteSent = false;
   clueTitle = '';
   clueDescription = '';
   clueType = 'Observación';
   clueDate = '';
   eventTitle = '';
   eventDescription = '';
-  eventDate = '';
-  eventDateError = '';
+  eventDateDisplay = '';
+  entrySaving = false;
   eventCategory = 'Avistamiento';
   readonly eventTypes = [
     { label: 'Avistamiento', icon: 'eye-outline' },
@@ -176,17 +190,27 @@ export abstract class CaseworkPageState implements OnInit, OnDestroy {
     { label: 'Otro', icon: 'document-text-outline' },
   ];
   caseStatus = 'active';
+  caseReferenceName = '';
   caseInternalNote = '';
   publicUpdates = true;
   caseSettingsSaved = false;
+  caseSettingsLoading = false;
+  caseSettingsSaving = false;
+  caseSettingsLoaded = false;
+  caseSettingsCanManage = false;
+  caseSettingsError = '';
+  caseSettingsNotes: Array<{ id: string; body: string; created_at: string }> = [];
   actionSaved = false;
   actionError = '';
+  reportReviewSaving = false;
+  reportReviewAction: 'relevant' | 'not_related' | 'needs_follow_up' | 'reviewed' | null = null;
   caseReports: CaseReportRow[] = [];
+  caseMetricsAvailable = false;
   timelineEvents: Awaited<ReturnType<CaseworkBackendService['listTimeline']>> = [];
   analysisSuggestions: Awaited<ReturnType<CaseworkBackendService['listSuggestions']>> = [];
   caseworkLoading = false;
+  analysisRunning = false;
   analysisMessage = '';
-  reportNotes: { id: string; text: string; createdAt: string }[] = [];
   complaintReason = '';
   complaintContentType = this.isProfileComplaint ? 'Perfil público' : 'Publicación de un caso';
   complaintDetails = '';
@@ -211,13 +235,11 @@ export abstract class CaseworkPageState implements OnInit, OnDestroy {
   get selectedSupportRequest(): ReturnType<SupportRequestsService['getById']> {
     return this.supportRequests.getById(this.supportRequestId);
   }
-  readonly invitationId = this.route.snapshot.paramMap.get('invitationId') ?? 'INV-EJEMPLO-01';
   readonly commentId = this.route.snapshot.paramMap.get('commentId') ?? 'COM-EJEMPLO-01';
   withdrawalReference = '';
   withdrawalLocation = '';
   withdrawalDetails = '';
   withdrawalEmail = '';
-  invitationResponse = '';
   conversionType = 'Información adicional';
   conversionNote = '';
   conversionSaved = false;
@@ -225,12 +247,107 @@ export abstract class CaseworkPageState implements OnInit, OnDestroy {
   caseListLoading = false;
   caseListError = '';
   private managedCaseLoadAttempt = 0;
+  private caseMetricsRequest = 0;
+  private readonly caseSocialSummaryCache = new Map<string, CaseSocialSummary>();
+  private stopCasePanelWatch?: () => void;
+  private casePanelRefreshTimer?: ReturnType<typeof setInterval>;
+  private timelineRefreshTimer?: ReturnType<typeof setInterval>;
+  private timelineRefreshInProgress = false;
+  private panelReportsLoading = false;
   casePanelTab: CasePanelTab = this.panelReturnTab();
   activeCaseMenuId: string | null = null;
   managedCases: ManagedCaseListItem[] = [];
 
   get entryCase(): PublicCaseDetail | undefined {
     return this.managedCases.find((item) => item.privateId === this.caseId)?.publicCase;
+  }
+
+  get caseProgressSteps(): number {
+    return 1 + (this.caseReports.length ? 1 : 0) + (this.caseReviewStage === 'done' ? 1 : 0);
+  }
+
+  get caseProgressPercent(): number {
+    return (this.caseProgressSteps / 3) * 100;
+  }
+
+  get caseReviewStage(): 'pending' | 'in-progress' | 'done' {
+    const activeReports = this.caseReports.filter((report) => report.report_status !== 'withdrawn');
+    if (!activeReports.length) return 'pending';
+    if (activeReports.every((report) => ['relevant', 'not_related', 'reviewed'].includes(report.report_status))) return 'done';
+    if (activeReports.some((report) => report.report_status !== 'pending')) return 'in-progress';
+    return 'pending';
+  }
+
+  get firstContributionDate(): string | null {
+    const first = this.caseReports.reduce<CaseReportRow | undefined>((oldest, report) =>
+      !oldest || report.created_at < oldest.created_at ? report : oldest, undefined);
+    return first ? this.formatSupportDate(first.created_at) : null;
+  }
+
+  get caseReviewDescription(): string {
+    if (this.caseReviewStage === 'done') return 'El equipo completó la clasificación de los aportes recibidos.';
+    if (this.caseReviewStage === 'in-progress') return 'El equipo ya comenzó a revisar los aportes recibidos.';
+    return this.caseReports.length ? 'Los aportes están disponibles para revisión.' : 'Se activará cuando llegue el primer aporte.';
+  }
+
+  get caseReviewTimeLabel(): string {
+    return this.caseReviewStage === 'done' ? 'Completado' : this.caseReviewStage === 'in-progress' ? 'En curso' : 'Pendiente';
+  }
+
+  reportStatusLabel(status: string): string {
+    const labels: Record<string, string> = {
+      pending: 'Pendiente de revisión',
+      reviewing: 'En revisión',
+      relevant: 'Requiere seguimiento',
+      not_related: 'No relacionado',
+      reviewed: 'Revisado',
+      withdrawn: 'Retirado',
+    };
+    return labels[status] ?? 'Estado actualizado';
+  }
+
+  timelineEventTypeLabel(type: string): string {
+    const labels: Record<string, string> = {
+      case: 'Evento del caso', report: 'Aporte recibido', review: 'Revisión del equipo',
+      clue: 'Pista registrada', analysis: 'Análisis', moderation: 'Moderación',
+    };
+    return labels[type] ?? 'Evento del expediente';
+  }
+
+  timelineEventIcon(type: string): string {
+    const icons: Record<string, string> = {
+      case: 'calendar-clear-outline', report: 'document-text-outline', review: 'checkmark-circle-outline',
+      clue: 'sparkles-outline', analysis: 'sparkles-outline', moderation: 'shield-checkmark-outline',
+    };
+    return icons[type] ?? 'calendar-clear-outline';
+  }
+
+  analysisSuggestionTypeLabel(type: string): string {
+    return type === 'possible_duplicate' ? 'POSIBLE DUPLICADO' : 'POSIBLE SIMILITUD';
+  }
+
+  analysisReviewStatusLabel(status: string): string {
+    const labels: Record<string, string> = {
+      pending: 'Pendiente de revisión', relevant: 'Relevante', not_related: 'No relacionado', reviewed: 'Revisado',
+    };
+    return labels[status] ?? 'Pendiente de revisión';
+  }
+
+  analysisReportTypeLabel(reportId: string): string {
+    const report = this.caseReports.find((item) => item.id === reportId);
+    if (!report) return 'Aporte recibido';
+    return report.report_type === 'sighting' ? 'Posible avistamiento' : 'Información recibida';
+  }
+
+  analysisReportDateLabel(reportId: string): string {
+    const report = this.caseReports.find((item) => item.id === reportId);
+    return report ? this.formatSupportDate(report.created_at) : '';
+  }
+
+  get publicUpdateCase(): PublicCaseDetail | undefined {
+    const managedCase = this.entryCase;
+    if (managedCase) return managedCase.status === 'Borrador privado' ? undefined : managedCase;
+    return this.caseId === 'WF-EJEMPLO-01' ? publicCaseDetails[0] : undefined;
   }
 
   get eventBackLink(): string[] {
@@ -260,8 +377,11 @@ export abstract class CaseworkPageState implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     const view = this.route.snapshot.data['view'];
+    if (view === 'new-event') this.eventDateDisplay = this.formatCurrentEventDate();
     if (view === 'case-list' || /^[0-9a-f-]{36}$/i.test(this.caseId)) void this.loadManagedCases();
     if (/^[0-9a-f-]{36}$/i.test(this.caseId)) {
+      if (view === 'case-detail' && this.casePanelTab === 'settings') void this.loadPanelSettings();
+      if (view === 'case-detail') void this.refreshCaseSocialMetrics([this.caseId]);
       if (view === 'case-detail' || view === 'timeline' || view === 'analysis') void this.loadCaseworkView(view);
       if (view === 'report-detail' && /^[0-9a-f-]{36}$/i.test(this.reportId)) void this.loadPrivateReport();
     }
@@ -284,19 +404,227 @@ export abstract class CaseworkPageState implements OnInit, OnDestroy {
     void this.loadPublishedReportCase(this.publicCaseId);
   }
 
+  ionViewDidEnter(): void {
+    const view = this.route.snapshot.data['view'];
+    if (!/^[0-9a-f-]{36}$/i.test(this.caseId)) return;
+    if (view === 'timeline') {
+      this.stopCasePanelWatch?.();
+      this.stopCasePanelWatch = this.liveSync.watch(['casework', 'resume'], (event) => {
+        if (event.topic === 'resume' || event.caseId === this.caseId) void this.refreshCaseTimeline();
+      });
+      void this.refreshCaseTimeline();
+      if (this.timelineRefreshTimer) clearInterval(this.timelineRefreshTimer);
+      this.timelineRefreshTimer = setInterval(() => {
+        if (document.visibilityState === 'visible') void this.refreshCaseTimeline();
+      }, 30_000);
+      return;
+    }
+    if (view !== 'case-detail') return;
+    this.stopCasePanelWatch?.();
+    this.stopCasePanelWatch = this.liveSync.watch(['social', 'comments', 'resume', 'casework'], (event) => {
+      if (event.topic === 'casework' && event.caseId === this.caseId) {
+        void this.refreshCaseTimeline();
+        return;
+      }
+      if (event.topic === 'resume' || !event.caseId || event.caseId === this.caseId) {
+        void this.refreshCaseSocialMetrics();
+      }
+    });
+    if (this.casePanelTab === 'timeline') void this.refreshCaseTimeline();
+    if (this.casePanelRefreshTimer) clearInterval(this.casePanelRefreshTimer);
+    this.casePanelRefreshTimer = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      void this.refreshCaseSocialMetrics();
+      void this.refreshCaseReports();
+      if (this.casePanelTab === 'timeline') void this.refreshCaseTimeline();
+    }, 30_000);
+  }
+
+  ionViewWillLeave(): void {
+    this.stopCasePanelWatch?.();
+    this.stopCasePanelWatch = undefined;
+    if (this.casePanelRefreshTimer) clearInterval(this.casePanelRefreshTimer);
+    this.casePanelRefreshTimer = undefined;
+    if (this.timelineRefreshTimer) clearInterval(this.timelineRefreshTimer);
+    this.timelineRefreshTimer = undefined;
+  }
+
+  openCasePanelTimeline(): void {
+    this.casePanelTab = 'timeline';
+    void this.refreshCaseTimeline();
+  }
+
+  openCasePanelSettings(): void {
+    this.casePanelTab = 'settings';
+    if (!this.caseSettingsLoaded) void this.loadPanelSettings();
+  }
+
+  async loadPanelSettings(): Promise<void> {
+    if (this.caseSettingsLoading || this.caseSettingsLoaded) return;
+    if (!/^[0-9a-f-]{36}$/i.test(this.caseId)) {
+      this.caseSettingsError = 'Los expedientes de ejemplo no tienen ajustes guardados.';
+      return;
+    }
+    this.caseSettingsLoading = true;
+    this.caseSettingsError = '';
+    this.changeDetector.markForCheck();
+    try {
+      const [settings, notes] = await Promise.all([
+        this.caseworkBackend.getCaseInternalSettings(this.caseId),
+        this.caseworkBackend.getCaseNotes(this.caseId),
+      ]);
+      this.caseReferenceName = settings.internal_reference ?? '';
+      this.caseStatus = settings.internal_status;
+      this.caseSettingsCanManage = settings.can_manage;
+      this.caseSettingsNotes = notes.slice(0, 3);
+      this.caseSettingsLoaded = true;
+    } catch (error) {
+      this.caseSettingsError = error instanceof Error ? error.message : 'No se pudieron cargar los ajustes del expediente.';
+    } finally {
+      this.caseSettingsLoading = false;
+      this.changeDetector.markForCheck();
+    }
+  }
+
+  async savePanelSettings(): Promise<void> {
+    if (this.caseSettingsSaving || !this.caseSettingsCanManage) return;
+    const reference = this.caseReferenceName.trim();
+    const note = this.caseInternalNote.trim();
+    if (!reference || reference.length > 100) {
+      this.caseSettingsError = 'Escribe una referencia interna de entre 1 y 100 caracteres.';
+      return;
+    }
+    if (note.length > 5000) {
+      this.caseSettingsError = 'La nota interna no puede superar los 5,000 caracteres.';
+      return;
+    }
+    this.caseSettingsSaving = true;
+    this.caseSettingsSaved = false;
+    this.caseSettingsError = '';
+    this.changeDetector.markForCheck();
+    try {
+      const settings = await this.caseworkBackend.saveCaseInternalSettings({
+        caseId: this.caseId,
+        reference,
+        status: this.caseStatus as 'active' | 'paused' | 'closed' | 'located',
+        note,
+      });
+      this.caseReferenceName = settings.internal_reference ?? '';
+      this.caseStatus = settings.internal_status;
+      const managedCase = this.managedCases.find((item) => item.privateId === this.caseId);
+      if (managedCase) {
+        managedCase.closed = settings.internal_status === 'closed';
+        managedCase.publicCase.status = this.caseStatusLabel(settings.internal_status, managedCase.publicationStatus);
+      }
+      this.caseInternalNote = '';
+      this.caseSettingsSaved = true;
+      if (note) {
+        try {
+          this.caseSettingsNotes = (await this.caseworkBackend.getCaseNotes(this.caseId)).slice(0, 3);
+        } catch {
+          // The transaction already saved the note; a refresh failure must not prompt a duplicate submission.
+        }
+      }
+    } catch (error) {
+      this.caseSettingsError = error instanceof Error ? error.message : 'No se pudieron guardar los ajustes del expediente.';
+    } finally {
+      this.caseSettingsSaving = false;
+      this.changeDetector.markForCheck();
+    }
+  }
+
+  private async refreshCaseTimeline(): Promise<void> {
+    if (this.timelineRefreshInProgress || !/^[0-9a-f-]{36}$/i.test(this.caseId)) return;
+    this.timelineRefreshInProgress = true;
+    try {
+      const events = await this.caseworkBackend.listTimeline(this.caseId);
+      this.zone.run(() => {
+        this.timelineEvents = events;
+        this.changeDetector.markForCheck();
+      });
+    } catch (error) {
+      this.zone.run(() => {
+        this.actionError = error instanceof Error ? error.message : 'No se pudo actualizar la cronología.';
+        this.changeDetector.markForCheck();
+      });
+    } finally {
+      this.timelineRefreshInProgress = false;
+    }
+  }
+
   async loadVisitorReportStatus(): Promise<void> {
-    if (!this.reportTrackingToken) return;
-    this.reportStatusLoading = true;
+    if (!this.reportTrackingToken || this.reportStatusLoading) return;
+    this.zone.run(() => {
+      this.actionError = '';
+      this.reportStatusLoading = true;
+      this.changeDetector.markForCheck();
+    });
     try {
       const { data, error } = await this.supabase.client.functions.invoke('report-status', {
         body: { token: this.reportTrackingToken, type: 'report' },
       });
       if (error || !data?.status) throw new Error('No se pudo consultar el estado ahora. Guarda tu código privado e inténtalo más tarde.');
-      this.visitorReportStatus = String(data.status);
+      this.zone.run(() => {
+        this.visitorReportStatus = String(data.status);
+        this.changeDetector.markForCheck();
+      });
     } catch (error) {
-      this.actionError = error instanceof Error ? error.message : 'No se pudo consultar el estado.';
+      this.zone.run(() => {
+        this.actionError = error instanceof Error ? error.message : 'No se pudo consultar el estado.';
+        this.changeDetector.markForCheck();
+      });
     } finally {
-      this.reportStatusLoading = false;
+      this.zone.run(() => {
+        this.reportStatusLoading = false;
+        this.changeDetector.markForCheck();
+      });
+    }
+  }
+
+  get reportTrackingTokenPreview(): string {
+    const token = this.reportTrackingToken;
+    return token.length > 16 ? `${token.slice(0, 8)}…${token.slice(-5)}` : token;
+  }
+
+  async copyReportTrackingToken(): Promise<void> {
+    if (!this.reportTrackingToken || this.reportTrackingTokenCopying) return;
+    this.zone.run(() => {
+      this.actionError = '';
+      this.reportTrackingTokenCopied = false;
+      this.reportTrackingTokenCopying = true;
+      this.changeDetector.markForCheck();
+    });
+    try {
+      if (Capacitor.isNativePlatform()) {
+        await Clipboard.write({ string: this.reportTrackingToken });
+      } else if (window.isSecureContext && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(this.reportTrackingToken);
+      } else {
+        const field = document.createElement('textarea');
+        field.value = this.reportTrackingToken;
+        field.setAttribute('readonly', '');
+        field.style.position = 'fixed';
+        field.style.opacity = '0';
+        document.body.append(field);
+        field.select();
+        const copied = document.execCommand('copy');
+        field.remove();
+        if (!copied) throw new Error('clipboard_unavailable');
+      }
+      this.zone.run(() => {
+        this.reportTrackingTokenCopied = true;
+        this.changeDetector.markForCheck();
+      });
+    } catch {
+      this.zone.run(() => {
+        this.actionError = 'No se pudo copiar el código. Puedes seleccionarlo desde el control de copiar e intentarlo otra vez.';
+        this.changeDetector.markForCheck();
+      });
+    } finally {
+      this.zone.run(() => {
+        this.reportTrackingTokenCopying = false;
+        this.changeDetector.markForCheck();
+      });
     }
   }
 
@@ -311,26 +639,62 @@ export abstract class CaseworkPageState implements OnInit, OnDestroy {
         this.caseReports = reports;
         this.timelineEvents = events;
       }
-      if (view === 'analysis' || view === 'case-detail') this.analysisSuggestions = await this.caseworkBackend.listSuggestions(this.caseId);
+      if (view === 'analysis') {
+        const [reports, suggestions] = await Promise.all([
+          this.caseworkBackend.listReports(this.caseId),
+          this.caseworkBackend.listSuggestions(this.caseId),
+        ]);
+        this.caseReports = reports;
+        this.analysisSuggestions = suggestions;
+      } else if (view === 'case-detail') {
+        this.analysisSuggestions = await this.caseworkBackend.listSuggestions(this.caseId);
+      }
     } catch (error) {
       this.actionError = error instanceof Error ? error.message : 'No se pudo cargar la información privada del expediente.';
     } finally {
       this.caseworkLoading = false;
+      this.changeDetector.markForCheck();
     }
   }
 
   async runCaseAnalysis(): Promise<void> {
-    this.analysisMessage = '';
-    this.actionError = '';
-    this.caseworkLoading = true;
+    if (this.caseworkLoading || this.analysisRunning) return;
+    this.zone.run(() => {
+      this.analysisMessage = '';
+      this.actionError = '';
+      this.caseworkLoading = true;
+      this.analysisRunning = true;
+      this.changeDetector.markForCheck();
+    });
     try {
       const result = await this.caseworkBackend.runAnalysis(this.caseId);
-      this.analysisMessage = `${result.suggestionCount} sugerencias guardadas para revisión humana.`;
-      this.analysisSuggestions = await this.caseworkBackend.listSuggestions(this.caseId);
+      const [reports, suggestions] = await Promise.all([
+        this.caseworkBackend.listReports(this.caseId),
+        this.caseworkBackend.listSuggestions(this.caseId),
+      ]);
+      this.zone.run(() => {
+        this.caseReports = reports;
+        this.analysisSuggestions = suggestions;
+        this.analysisMessage = result.noNewReports
+          ? 'No hay aportes nuevos desde el último análisis. Las sugerencias anteriores siguen disponibles para revisión.'
+          : result.suggestionCount > 0
+            ? `Se analizaron ${result.newReportCount} aporte(s) nuevo(s) y se generaron ${result.suggestionCount} posibles coincidencias para revisión humana.`
+            : reports.length < 2
+              ? `Se analizó ${result.newReportCount} aporte nuevo, pero todavía no hay otro aporte con el cual compararlo.`
+              : `Se analizaron ${result.newReportCount} aporte(s) nuevo(s) sin encontrar coincidencias según los criterios actuales. Los aportes siguen disponibles en Resumen.`;
+        this.changeDetector.markForCheck();
+      });
     } catch (error) {
-      this.actionError = error instanceof Error ? error.message : 'No se pudo ejecutar el análisis.';
+      this.zone.run(() => {
+        this.actionError = error instanceof Error ? error.message : 'No se pudo ejecutar el análisis.';
+        this.changeDetector.markForCheck();
+      });
     } finally {
-      this.caseworkLoading = false;
+      this.zone.run(() => {
+        this.caseworkLoading = false;
+        this.analysisRunning = false;
+        this.changeDetector.markForCheck();
+      });
     }
   }
 
@@ -345,32 +709,44 @@ export abstract class CaseworkPageState implements OnInit, OnDestroy {
   }
 
   async classifyReport(classification: 'relevant' | 'not_related' | 'needs_follow_up' | 'reviewed', note?: string): Promise<void> {
-    this.actionError = '';
+    if (this.reportReviewSaving) return;
+    this.zone.run(() => {
+      this.reportReviewSaving = true;
+      this.reportReviewAction = classification;
+      this.actionError = '';
+      this.changeDetector.markForCheck();
+    });
     try {
       await this.caseworkBackend.addReportReview(this.reportId, classification, note);
       const report = await this.caseworkBackend.getReport(this.reportId);
-      if (report) this.report.status = report.report_status;
-      const reviews = await this.caseworkBackend.listReportReviews(this.reportId);
-      this.reportNotes = reviews.filter((review) => Boolean(review.internal_note)).map((review) => ({ id: review.id, text: review.internal_note!, createdAt: review.created_at }));
+      if (!report) throw new Error('La revisión se guardó, pero no se pudo actualizar el estado mostrado.');
+      this.zone.run(() => {
+        this.report.status = report.report_status;
+        this.changeDetector.markForCheck();
+      });
     } catch (error) {
-      this.actionError = error instanceof Error ? error.message : 'No se pudo guardar la revisión.';
+      this.zone.run(() => {
+        this.actionError = error instanceof Error ? error.message : 'No se pudo guardar la revisión.';
+        this.changeDetector.markForCheck();
+      });
+    } finally {
+      this.zone.run(() => {
+        this.reportReviewSaving = false;
+        this.reportReviewAction = null;
+        this.changeDetector.markForCheck();
+      });
     }
   }
 
   private async loadPrivateReport(): Promise<void> {
     try {
-      const [row, reviews] = await Promise.all([
-        this.caseworkBackend.getReport(this.reportId), this.caseworkBackend.listReportReviews(this.reportId),
-      ]);
+      const row = await this.caseworkBackend.getReport(this.reportId);
       if (!row || row.case_id !== this.caseId) throw new Error('No tienes acceso a este reporte o no existe.');
       this.report.id = row.id;
       this.report.type = row.report_type === 'sighting' ? 'Posible avistamiento' : row.report_type === 'information' ? 'Información adicional' : row.report_type;
       this.report.status = row.report_status;
       this.report.details = row.description;
       this.report.date = new Intl.DateTimeFormat('es-DO', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(row.created_at));
-      this.reportNotes = reviews.filter((review) => Boolean(review.internal_note)).map((review) => ({
-        id: review.id, text: review.internal_note!, createdAt: review.created_at,
-      }));
     } catch (error) {
       this.actionError = error instanceof Error ? error.message : 'No se pudo cargar el reporte.';
     }
@@ -399,7 +775,7 @@ export abstract class CaseworkPageState implements OnInit, OnDestroy {
           personName,
           age: record.is_minor_limited ? 0 : (record.age_years ?? 0),
           isMinorLimited: record.is_minor_limited,
-          status: record.publication_status === 'published' ? 'Publicación activa' : 'Borrador privado',
+          status: this.caseStatusLabel(record.internal_status, record.publication_status),
           country: record.country ?? '',
           city,
           area: record.last_seen_area_general ?? 'zona general',
@@ -415,8 +791,21 @@ export abstract class CaseworkPageState implements OnInit, OnDestroy {
           likes: 0,
           comments: 0,
         };
-        return { privateId: record.case_id, publicCase, closed: record.internal_status === 'closed' };
+        return { privateId: record.case_id, publicCase, closed: record.internal_status === 'closed', publicationStatus: record.publication_status };
       });
+      if (this.route.snapshot.data['view'] === 'case-list') {
+        void this.refreshCaseSocialMetrics(this.managedCases.map((item) => item.privateId));
+      } else {
+        const cachedSummary = this.caseSocialSummaryCache.get(this.caseId);
+        if (cachedSummary) {
+          const currentCase = this.managedCases.find((item) => item.privateId === this.caseId);
+          if (currentCase) {
+            currentCase.publicCase.likes = Number(cachedSummary.like_count) || 0;
+            currentCase.publicCase.comments = Number(cachedSummary.comment_count) || 0;
+            this.caseMetricsAvailable = true;
+          }
+        }
+      }
     } catch (error) {
       if (attempt === this.managedCaseLoadAttempt) {
         this.caseListError = error instanceof Error ? error.message : 'No se pudieron cargar tus expedientes.';
@@ -432,6 +821,42 @@ export abstract class CaseworkPageState implements OnInit, OnDestroy {
 
   reloadManagedCases(): void {
     void this.loadManagedCases();
+  }
+
+  private async refreshCaseSocialMetrics(caseIds: string[] = [this.caseId]): Promise<void> {
+    if (!caseIds.length) return;
+    const request = ++this.caseMetricsRequest;
+    try {
+      const summaries = await this.social.getCaseSummaries(caseIds);
+      if (request !== this.caseMetricsRequest) return;
+      summaries.forEach((summary, caseId) => this.caseSocialSummaryCache.set(caseId, summary));
+      for (const managedCase of this.managedCases) {
+        const summary = summaries.get(managedCase.privateId);
+        if (!summary) continue;
+        managedCase.publicCase.likes = Number(summary.like_count) || 0;
+        managedCase.publicCase.comments = Number(summary.comment_count) || 0;
+      }
+      this.caseMetricsAvailable = caseIds.length === 1
+        ? summaries.has(caseIds[0])
+        : caseIds.some((caseId) => summaries.has(caseId));
+    } catch {
+      // No presentar ceros como datos si el servicio social no responde.
+    } finally {
+      if (request === this.caseMetricsRequest) this.changeDetector.markForCheck();
+    }
+  }
+
+  private async refreshCaseReports(): Promise<void> {
+    if (this.panelReportsLoading || this.route.snapshot.data['view'] !== 'case-detail') return;
+    this.panelReportsLoading = true;
+    try {
+      this.caseReports = await this.caseworkBackend.listReports(this.caseId);
+      this.changeDetector.markForCheck();
+    } catch {
+      // Mantener los aportes ya cargados si la conexión falla temporalmente.
+    } finally {
+      this.panelReportsLoading = false;
+    }
   }
 
   private async loadPublishedReportCase(caseId: string): Promise<void> {
@@ -542,35 +967,77 @@ export abstract class CaseworkPageState implements OnInit, OnDestroy {
       this.reportError = 'Para enviar el aporte, indica tu nombre, correo y cómo obtuviste la información.';
       return;
     }
-    if (this.reportPhotos.length) {
-      this.reportError = 'Quita los archivos adjuntos para enviar el texto. La carga segura de fotos de visitantes aún no está habilitada.';
-      return;
-    }
     this.reportSubmitting = true;
     try {
-      const relationship = this.relationship === 'observed' ? 'Lo vi personalmente'
-        : this.relationship === 'reported' ? 'Me lo contó alguien' : 'Otra información';
-      const { data, error } = await this.supabase.client.functions.invoke('submit-report', {
-        body: {
-          caseId: this.reportCase.id,
-          type: 'information',
-          description: this.details.trim(),
-          fullName: this.fullName.trim(),
-          relationship,
-          email: this.contactDetail.trim(),
-        },
-      });
-      if (error) throw new Error(await this.reportSubmitErrorMessage(error));
-      if (!data?.trackingToken) throw new Error('El servidor no confirmó la recepción del aporte. Inténtalo de nuevo.');
+      if (!this.pendingReportTrackingToken) {
+        const relationship = this.relationship === 'observed' ? 'Lo vi personalmente'
+          : this.relationship === 'reported' ? 'Me lo contó alguien' : 'Otra información';
+        const { data, error } = await this.supabase.client.functions.invoke('submit-report', {
+          body: {
+            caseId: this.reportCase.id,
+            type: 'information',
+            description: this.details.trim(),
+            fullName: this.fullName.trim(),
+            relationship,
+            email: this.contactDetail.trim(),
+          },
+        });
+        if (error) throw new Error(await this.reportSubmitErrorMessage(error));
+        if (!data?.trackingToken) throw new Error('El servidor no confirmó la recepción del aporte. Inténtalo de nuevo.');
+        this.pendingReportTrackingToken = String(data.trackingToken);
+        this.pendingReportReference = String(data.reference ?? '');
+        this.pendingReportCaseId = this.reportCase.id;
+      }
+
+      if (this.reportPhotos.length) await this.uploadVisitorReportPhotos();
       await this.router.navigate(['/reports/sent'], {
-        queryParams: { caseId: this.reportCase.id },
-        state: { reportTrackingToken: String(data.trackingToken), reportReference: String(data.reference ?? '') },
+        queryParams: { caseId: this.pendingReportCaseId || this.reportCase.id },
+        state: { reportTrackingToken: this.pendingReportTrackingToken, reportReference: this.pendingReportReference },
       });
     } catch (error) {
-      this.reportError = error instanceof Error ? error.message : 'No se pudo enviar el aporte.';
+      this.zone.run(() => {
+        this.reportError = this.pendingReportTrackingToken
+          ? `Tu aporte de texto ya se recibió, pero no pudimos guardar las fotos. ${error instanceof Error ? error.message : 'Comprueba tu conexión e inténtalo otra vez.'} Puedes reintentar sin volver a crear el aporte.`
+          : error instanceof Error ? error.message : 'No se pudo enviar el aporte.';
+        this.changeDetector.markForCheck();
+      });
       this.afterReportSubmitFailure();
     } finally {
-      this.reportSubmitting = false;
+      this.zone.run(() => {
+        this.reportSubmitting = false;
+        this.changeDetector.markForCheck();
+      });
+    }
+  }
+
+  private async uploadVisitorReportPhotos(): Promise<void> {
+    const form = new FormData();
+    form.append('token', this.pendingReportTrackingToken);
+    this.reportPhotos.forEach(({ file }) => form.append('files', file, file.name));
+    const { data, error } = await this.supabase.client.functions.invoke('submit-report-attachments', { body: form });
+    if (error || !data?.received) {
+      let code = '';
+      const context = (error as { context?: unknown } | null)?.context;
+      if (context instanceof Response) {
+        try {
+          const body = await context.clone().json() as { error?: unknown };
+          if (typeof body.error === 'string') code = body.error;
+        } catch { /* Use the generic retry message for non-JSON gateway responses. */ }
+      }
+      const messages: Record<string, string> = {
+        invalid_token: 'No se pudo validar el código privado del aporte.',
+        report_lookup_failed: 'El servicio no pudo consultar el reporte para asociar las fotos. Aplica la migración de adjuntos y vuelve a intentar.',
+        invalid_file_count: 'Adjunta entre 1 y 5 fotos por aporte.',
+        invalid_file_size: 'Cada foto debe pesar como máximo 5 MB.',
+        payload_too_large: 'El total de las fotos supera el tamaño permitido. Reduce su tamaño e inténtalo de nuevo.',
+        attachment_limit_exceeded: 'El aporte ya alcanzó el límite de 5 fotos.',
+        unsupported_image_format: 'Solo se aceptan fotos JPG o PNG.',
+        invalid_image: 'Una de las imágenes no se pudo procesar. Prueba con otra foto.',
+        processed_file_too_large: 'Una imagen procesada supera el límite de 5 MB. Prueba con otra foto.',
+        upload_failed: 'No se pudieron guardar todas las fotos en el almacenamiento privado.',
+        server_configuration_missing: 'El servicio de almacenamiento privado no está configurado.',
+      };
+      throw new Error(messages[code] ?? 'Comprueba tu conexión y vuelve a intentar los adjuntos.');
     }
   }
 
@@ -581,8 +1048,9 @@ export abstract class CaseworkPageState implements OnInit, OnDestroy {
     let code = '';
     if (context instanceof Response) {
       try {
-        const body = await context.clone().json() as { error?: unknown };
-        if (typeof body.error === 'string') code = body.error;
+        const body = await context.clone().json() as { error?: unknown; code?: unknown; error_code?: unknown };
+        const candidate = [body.error, body.code, body.error_code].find((value) => typeof value === 'string');
+        if (typeof candidate === 'string' && /^[a-z0-9_-]{2,80}$/i.test(candidate)) code = candidate;
       } catch {
         // Keep a clear fallback if the gateway returned a non-JSON error page.
       }
@@ -600,8 +1068,11 @@ export abstract class CaseworkPageState implements OnInit, OnDestroy {
       case 'invalid_report_type': return 'Revisa la información del aporte y vuelve a intentarlo.';
       case 'request_failed': return 'El servidor tuvo un problema al guardar el aporte. Inténtalo de nuevo en un momento.';
       default:
+        if (context instanceof Response && code) {
+          return `Supabase rechazó el aporte (código: ${code}). Comparte ese código para identificar qué validación falló.`;
+        }
         return context instanceof Response
-          ? 'No se pudo enviar el aporte. Inténtalo de nuevo; si continúa, revisa los registros de submit-report en Supabase.'
+          ? `No se pudo enviar el aporte (HTTP ${context.status}). Revisa Response en la petición submit-report para ver el código del error.`
           : 'No se pudo conectar con el servicio de reportes. Comprueba que submit-report esté desplegada y que CORS permita este origen.';
     }
   }
@@ -630,7 +1101,7 @@ export abstract class CaseworkPageState implements OnInit, OnDestroy {
       return;
     }
 
-    const maxSize = 10 * 1024 * 1024;
+    const maxSize = 5 * 1024 * 1024;
     const filesToAdd = files.slice(0, availableSlots);
     const additions: ReportPhotoAttachment[] = [];
     for (const file of filesToAdd) {
@@ -639,7 +1110,7 @@ export abstract class CaseworkPageState implements OnInit, OnDestroy {
         continue;
       }
       if (file.size > maxSize) {
-        this.photoError = `${file.name} supera el límite de 10 MB.`;
+        this.photoError = `${file.name} supera el límite de 5 MB.`;
         continue;
       }
       const duplicate = this.reportPhotos.some(
@@ -670,20 +1141,23 @@ export abstract class CaseworkPageState implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.ionViewWillLeave();
     if (this.reportCaseLoadTimeout) clearTimeout(this.reportCaseLoadTimeout);
     for (const photo of this.reportPhotos) URL.revokeObjectURL(photo.previewUrl);
   }
 
   async saveEntry(): Promise<void> {
-    this.actionError = '';
-    this.actionSaved = false;
-    if (this.route.snapshot.data['view'] === 'new-event' && !this.eventDate) {
-      this.eventDateError = 'Selecciona la fecha y hora del evento.';
-      return;
-    }
+    if (this.entrySaving) return;
+    this.zone.run(() => {
+      this.entrySaving = true;
+      this.actionError = '';
+      this.actionSaved = false;
+      this.changeDetector.markForCheck();
+    });
     try {
       if (this.route.snapshot.data['view'] === 'new-event') {
-        await this.caseworkBackend.addTimelineEvent({ caseId: this.caseId, title: this.eventTitle, description: this.eventDescription, eventAt: this.eventDate, eventType: this.eventCategory === 'Avistamiento' ? 'report' : 'case' });
+        this.eventDateDisplay = this.formatCurrentEventDate();
+        await this.caseworkBackend.addTimelineEvent({ caseId: this.caseId, title: this.eventTitle, description: this.eventDescription, eventType: this.eventCategory === 'Avistamiento' ? 'report' : 'case' });
       } else if (this.route.snapshot.data['view'] === 'new-clue') {
         await this.caseworkBackend.addClue({ caseId: this.caseId, title: this.clueTitle, description: this.clueDescription });
       } else {
@@ -694,13 +1168,27 @@ export abstract class CaseworkPageState implements OnInit, OnDestroy {
         queryParams: this.route.snapshot.data['view'] === 'new-event' ? this.eventBackQueryParams : this.clueBackQueryParams,
       });
     } catch (error) {
-      this.actionError = error instanceof Error ? error.message : 'No se pudo guardar en el expediente.';
+      this.zone.run(() => {
+        this.actionError = error instanceof Error ? error.message : 'No se pudo guardar en el expediente.';
+        this.changeDetector.markForCheck();
+      });
+    } finally {
+      this.zone.run(() => {
+        this.entrySaving = false;
+        this.changeDetector.markForCheck();
+      });
     }
   }
 
-  setEventDate(value: string): void {
-    this.eventDate = value;
-    this.eventDateError = '';
+  private formatCurrentEventDate(): string {
+    return new Intl.DateTimeFormat('es-DO', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date());
+  }
+
+  private caseStatusLabel(internalStatus: string, publicationStatus: string): string {
+    if (internalStatus === 'closed') return 'Cerrado';
+    if (internalStatus === 'paused') return 'Búsqueda pausada';
+    if (internalStatus === 'located') return 'Persona localizada';
+    return publicationStatus === 'published' ? 'Búsqueda activa' : 'Borrador privado';
   }
 
   async saveSettings(): Promise<void> {
@@ -816,18 +1304,6 @@ export abstract class CaseworkPageState implements OnInit, OnDestroy {
     this.supportRequests.updateStatus(request.id, 'Atendida');
     this.accountRestriction.resolveReview(approved);
     this.notifications.addRestrictionReviewNotice(approved);
-  }
-
-  async respondToInvitation(response: 'accepted' | 'declined'): Promise<void> {
-    this.invitationResponse = '';
-    this.actionError = '';
-    try {
-      const caseId = await this.caseworkBackend.respondToInvitation(this.invitationId, response === 'accepted');
-      this.invitationResponse = response;
-      if (response === 'accepted') await this.router.navigate(['/my-cases', caseId]);
-    } catch (error) {
-      this.actionError = error instanceof Error ? error.message : 'No se pudo responder a la invitación.';
-    }
   }
 
   convertComment(): void {

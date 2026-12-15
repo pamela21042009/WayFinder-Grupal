@@ -54,9 +54,11 @@ export class NotificationsStore {
         message_request: { category: 'social', title: 'Solicitud de mensaje', description: `${actorName} quiere iniciar una conversación contigo.`, icon: 'chatbubble-ellipses-outline', tone: 'green' },
         message_request_accepted: { category: 'social', title: 'Solicitud aceptada', description: `${actorName} aceptó tu solicitud. Ya pueden conversar.`, icon: 'chatbubble-ellipses-outline', tone: 'green' },
         new_message: { category: 'social', title: 'Nuevo mensaje', description: `Recibiste un mensaje de ${actorName}.`, icon: 'chatbubble-ellipses-outline', tone: 'green' },
+        case_invitation: { category: 'case', title: 'Invitación a un expediente', description: `${actorName} te invitó a colaborar en un expediente.`, icon: 'mail-outline', tone: 'green' },
       };
       const definition = definitions[event] ?? { category: 'system' as const, title: 'Aviso', description: 'Tienes una notificación nueva.', icon: 'notifications-outline', tone: 'sage' as const };
       let route = caseRoute;
+      if (event === 'case_invitation') route = ['/account/invitations'];
       if (['case_comment', 'comment_reply'].includes(event) && row.case_id) route = ['/cases', row.case_id, 'comments'];
       if (event === 'new_follower' && actor?.username) route = ['/profile', actor.username];
       if (row.conversation_id) route = event === 'message_request'

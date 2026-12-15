@@ -15,14 +15,20 @@ enabled = false
 [functions.submit-report]
 verify_jwt = false
 
+[functions.submit-report-attachments]
+verify_jwt = false
+
 [functions.report-status]
 verify_jwt = false
+
+[functions.my-contributions]
+verify_jwt = true
 
 [functions.submit-protection-request]
 verify_jwt = false
 
 [functions.case-invitations]
-verify_jwt = true
+verify_jwt = false
 
 [functions.moderation]
 verify_jwt = true

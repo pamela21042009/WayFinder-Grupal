@@ -113,11 +113,49 @@ Antes de ejecutar SQL, confirmar que el Dashboard abierto corresponde a `WayFind
 
 **Estado de la migración 004:** Michael confirmó que las tablas, el bucket y las funciones aparecen en Supabase. No volver a ejecutarla ni editar este archivo aplicado.
 
+#### Bandeja de invitaciones recibidas
+
+`20261215000300_case_invitation_inbox.sql` habilita avisos persistentes y RPCs para la bandeja. `20261215000400_in_app_case_invitations_only.sql` limita las invitaciones nuevas a cuentas WayFinder existentes con correo confirmado y elimina la dependencia de enlaces de aceptación. `20261215000500_optimize_invitation_inbox.sql` crea índices para la bandeja, migra los avisos pendientes existentes y hace que la lectura sea de solo consulta. Ejecuta las migraciones en orden, una vez cada una, en el SQL Editor de `WayFinder-Dev`. Luego despliega la versión actualizada de `case-invitations`:
+
+```powershell
+npx supabase@latest functions deploy case-invitations --project-ref xirktmyrdkahmrbhfzto --no-verify-jwt
+```
+
+La función valida dentro del handler que haya una sesión autenticada y un correo confirmado; `--no-verify-jwt` deja pasar el preflight CORS del navegador al handler. En la app se accede desde **Configuración → Cuenta → Invitaciones recibidas** o desde el aviso. Al aceptar, se activa la membresía de Editor y se abre el expediente; al rechazar, deja de estar pendiente. Las direcciones antiguas `/invitations/...` redirigen a la bandeja; la aceptación ocurre solo desde la sesión autenticada dentro de la app.
+
 La migración `20261208000500_public_case_feed_and_edit.sql` agrega `case_public_feed`, una vista explícita que combina solo campos públicos con el nombre, usuario y avatar público del Responsable, además de `update_case_publication` para editar la publicación y su lista de fotos en una transacción. Es aditiva: no reemplaza ni edita la migración `004`.
 
 La migración `20261208000600_authorized_minor_public_details.sql` permite que el Responsable adulto habilite una publicación limitada de fotos y rasgos generales de un caso de menor. El nombre, edad exacta, fecha de desaparición, zona precisa y ropa descrita siguen ocultos; los casos sin edad indicada permanecen limitados y sin fotos públicas. La confirmación en la app es una declaración del Responsable y **no verifica tutela ni permiso legal**. Ejecutar esta migración después de `005`; no editar migraciones ya aplicadas.
 
 **Estado de conexión:** Michael confirmó que las migraciones `005` y `006` se ejecutaron en Supabase para probar la edición de casos. No repetir `004`, `005` ni `006`.
+
+### Aportes asociados a una cuenta
+
+La migración `20261214001100_account_contributions.sql` agrega el índice y las funciones del flujo **Configuración → Cuenta → Mis aportes**. `submit-report` asocia un aporte a una cuenta solo cuando la Edge Function valida una sesión con correo confirmado; la identidad se guarda en `report_private_sources`, que permanece privada. `my-contributions` valida la sesión en el servidor y devuelve únicamente los datos de seguimiento de los aportes propios: nombre público del caso, tipo, estado, fecha y código privado de seguimiento. No entrega descripción, contacto ni ubicación del informe.
+
+Los aportes anónimos anteriores no pueden asociarse automáticamente a una cuenta. La pantalla permite vincularlos introduciendo el código privado de seguimiento, que se compara mediante hash en el servidor. Los códigos se guardan en `account_report_tracking_codes`, una tabla privada sin lectura directa para usuarios; la Edge Function solo devuelve el código correspondiente a la cuenta autenticada. Los códigos históricos guardados únicamente como hash no se pueden recuperar; se pueden registrar pegando el código original en **Vincular un aporte anterior**.
+
+La migración `20261214001500_account_report_tracking_codes.sql` amplía `create_account_case_report`, `list_my_case_reports` y `claim_visitor_case_report` para guardar y devolver el código de manera privada. Ejecutarla en el SQL Editor de `WayFinder-Dev` después de `20261214001100_account_contributions.sql`. Luego desplegar `submit-report` y `my-contributions`; ambos requieren JWT/secretos según su configuración y `my-contributions` solo acepta cuentas con correo confirmado.
+
+Los códigos nuevos de seguimiento de aportes se generan como 12 caracteres fáciles de copiar y memorizar (`XXXX-XXXX-XXXX`), con símbolos seleccionados para evitar confusiones. Se almacena únicamente el hash. Al desplegar cambios de formato, actualizar `submit-report` y `report-status`; los códigos largos ya emitidos siguen siendo válidos. Para vincular aportes a la cuenta también se debe desplegar `my-contributions`.
+
+### Fotos privadas adjuntas a un aporte
+
+El formulario **Tengo información** permite adjuntar hasta cinco fotos JPG o PNG, de máximo 5 MiB cada una. `submit-report-attachments` recibe el código privado recién emitido por `submit-report`, valida el hash contra `report_private_sources`, vuelve a codificar cada imagen como PNG para eliminar metadatos EXIF/GPS y guarda el archivo y su registro en el bucket privado `report-attachments`. El contenido no se publica ni se sirve con URL pública; el equipo autorizado lo consulta desde el detalle privado del aporte.
+
+En el detalle privado, `report-files` verifica el acceso del equipo y genera enlaces firmados de corta duración para mostrar las imágenes en línea. La acción `download` conserva la descarga forzada; la acción `view` permite la vista previa. Al cambiar esta función, desplegarla con `npx supabase@latest functions deploy report-files`.
+
+La migración `20261214001600_report_internal_note_management.sql` vincula las notas privadas de P-17 con su aporte, conserva las notas existentes de revisiones, y permite editar o eliminar notas propias; el Responsable puede administrar todas las notas del expediente. Ejecutarla una vez en el SQL Editor de `WayFinder-Dev` después de `20261214001500_account_report_tracking_codes.sql`. No requiere desplegar una Edge Function.
+
+Este flujo reutiliza el bucket y la tabla `report_attachments` creados por la migración `202612080001_pamela_casework_and_moderation.sql`. La migración `20261214001400_report_attachment_token_lookup.sql` agrega una función SQL restringida a `service_role` para resolver el reporte mediante el hash del código, sin conceder lectura directa de los datos privados del informante. Ejecutar esa migración en `WayFinder-Dev` y después desplegar la función desde la raíz del proyecto:
+
+```powershell
+npx supabase@latest functions deploy submit-report-attachments
+```
+
+Antes de desplegar, ejecutar únicamente `20261214001400_report_attachment_token_lookup.sql` en el SQL Editor de `WayFinder-Dev`.
+
+La función tiene `verify_jwt = false` porque puede usarse al enviar un aporte sin cuenta. En su lugar, exige el código privado aleatorio del aporte, que solo se conserva en forma de hash en la base de datos. El código funciona como credencial confidencial: no debe compartirse públicamente. La función limita el tamaño, cantidad y formato, procesa las imágenes y elimina archivos parciales si falla el guardado. Mantener `report-attachments` como bucket privado y conservar el acceso de lectura restringido al equipo autorizado.
 
 ### Trabajo de Michael: interacciones, mensajes y avisos
 
@@ -146,6 +184,34 @@ Michael confirmó que `007`, `008` y `009` ya se ejecutaron. Ejecutar únicament
 Michael confirmó previamente que las migraciones `001` a `009` se ejecutaron correctamente en `WayFinder-Dev`. No volver a ejecutar `001`–`009`; para activar la sincronización social compartida, ejecutar solo la migración `010` descrita arriba.
 
 La app conecta comentarios, reacciones, seguimiento/guardados, conexiones, preferencias y avisos, solicitudes de mensaje y chat con estos contratos. Para recibir actualizaciones sociales y del feed en tiempo real, ejecutar `010` después de `009`. El proyecto se compila localmente; la validez en Supabase depende de aplicar la migración y comprobar las políticas y flujos con dos cuentas de prueba.
+
+### Publicar actualizaciones de casos
+
+La migración `20261214001200_publish_case_updates.sql` agrega el flujo de publicar una actualización pública desde el expediente. Añade la preferencia `notify_followers` y la función `publish_case_public_update`, que valida en la base de datos que la persona autenticada sea el Responsable, que el caso siga publicado y activo, y que el texto tenga entre 10 y 500 caracteres. Los avisos a quienes siguen el caso solo se generan si la persona que publica dejó activada esa opción.
+
+Ejecutar esta migración una sola vez en el SQL Editor de `WayFinder-Dev`, después de `007` (y de `010` si se habilitó Realtime). La app llama la función desde el formulario y lee la actualización más reciente en el detalle público.
+
+La migración `20261214001300_case_update_photos.sql` amplía ese flujo para adjuntar hasta cinco fotos JPG, PNG o WebP, de máximo 5 MiB cada una. Usa el bucket privado ya existente `case-public-images`; la app vuelve a codificar las fotos como WebP antes de subirlas, quitando metadatos EXIF/GPS. Los enlaces se firman al leer y la función verifica que cada ruta pertenezca al Responsable y al caso. Para un caso de menor, solo permite fotos si el Responsable activó autorización pública para mostrarlas; la edad desconocida no permite fotos adicionales. Ejecutar `013` después de `012` y de `006`; si `012` aún está pendiente, aplicar ambas en ese orden. Los videos no se admiten.
+
+### Análisis incremental de aportes
+
+La migración `20261215000100_track_analyzed_case_reports.sql` crea un registro privado de los aportes ya procesados por `analyze-case`. Ejecutarla una sola vez en el SQL Editor de `WayFinder-Dev`. Marca como procesados los reportes existentes en expedientes que ya tenían un análisis completado; así, la siguiente ejecución se enfoca en aportes nuevos y los compara con los anteriores, sin repetir las comparaciones antiguas.
+
+Después de ejecutar la migración, desplegar la versión actualizada de la función desde la raíz del repositorio:
+
+```powershell
+npx supabase@latest functions deploy analyze-case
+```
+
+Si no hay aportes nuevos, la función no crea otra ejecución ni duplica sugerencias; la pantalla lo informa y conserva los resultados anteriores. La tabla de seguimiento no concede lectura a `anon` ni a `authenticated`; solo la Edge Function la consulta con `service_role`.
+
+### Actualización en tiempo real de la cronología privada
+
+La migración `20261215000200_enable_private_timeline_realtime.sql` agrega `case_timeline_events` a la publicación Realtime. Ejecutarla una sola vez en el SQL Editor de `WayFinder-Dev`, después de la migración de expedientes `202612080001_pamela_casework_and_moderation.sql`. La tabla conserva su RLS: solo los miembros autorizados del expediente reciben la señal de cambio. El cliente vuelve a consultar la cronología por el servicio normal, y el guardado confirma la fila insertada antes de regresar al expediente.
+
+### Ajustes internos del expediente
+
+La migración `20261215000600_case_internal_settings.sql` agrega una referencia privada y las funciones `get_case_internal_settings` / `update_case_internal_settings`. La pestaña **Panel del expediente → Ajustes** carga el estado y la referencia desde Supabase; al guardar, la función valida que la persona sea el Responsable, actualiza ambos datos y agrega la nota interna como una nueva entrada privada en `case_notes`, todo en una transacción. Los cambios quedan registrados en el historial de auditoría. Ejecutar esta migración una sola vez en SQL Editor después de `202612080001_pamela_casework_and_moderation.sql` y las migraciones de `cases`.
 
 ## Estado actual
 

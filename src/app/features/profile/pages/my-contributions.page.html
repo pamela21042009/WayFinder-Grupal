@@ -1,0 +1,87 @@
+<ion-content class="contributions-content" [fullscreen]="true">
+  <main class="contributions-page">
+    <header class="contributions-header">
+      <app-back-button ariaLabel="Volver a configuración" routerLink="/settings" variant="large"></app-back-button>
+      <app-brand-mark brandClass="contributions-brand" destination="/home" [imageSize]="42"></app-brand-mark>
+      <span aria-hidden="true"></span>
+    </header>
+
+    <section class="contributions-intro">
+      <span class="eyebrow">CUENTA</span>
+      <h1>Mis aportes</h1>
+      <p>Consulta el estado de la información que compartiste en casos.</p>
+    </section>
+
+    <section class="link-card" aria-labelledby="link-report-title">
+      <div class="section-icon"><ion-icon name="link-outline" aria-hidden="true"></ion-icon></div>
+      <div class="link-copy">
+        <h2 id="link-report-title">Vincular un aporte anterior</h2>
+        <p>Introduce el código privado para vincular un aporte anterior o guardar aquí el código de uno que ya aparece en tu lista.</p>
+      </div>
+      <form class="link-form" (submit)="$event.preventDefault(); claimContribution()">
+        <label for="private-report-code">Código privado</label>
+        <div class="code-input-row">
+          <input id="private-report-code" name="privateReportCode" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="120" placeholder="Pega aquí tu código" [value]="privateCode" (input)="privateCode = $any($event.target).value" />
+          <button type="submit" [disabled]="claiming || privateCodeCompactLength < 12">
+            <ion-icon [name]="claiming ? 'time-outline' : 'link-outline'" aria-hidden="true"></ion-icon>
+            {{ claiming ? 'Vinculando…' : 'Vincular' }}
+          </button>
+        </div>
+      </form>
+      @if (noticeMessage) { <p class="inline-notice" role="status"><ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>{{ noticeMessage }}</p> }
+      @if (errorMessage) { <p class="inline-error" role="alert"><ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon>{{ errorMessage }}</p> }
+    </section>
+
+    <section class="list-section" aria-labelledby="contributions-list-title">
+      <div class="list-heading">
+        <div>
+          <span class="eyebrow">SEGUIMIENTO</span>
+          <h2 id="contributions-list-title">Aportes enviados</h2>
+        </div>
+        <button class="refresh-button" type="button" aria-label="Actualizar aportes" (click)="loadContributions()" [disabled]="loading">
+          <ion-icon name="refresh-outline" aria-hidden="true"></ion-icon>
+        </button>
+      </div>
+
+      @if (loading) {
+        <div class="empty-state" role="status"><ion-icon name="time-outline" aria-hidden="true"></ion-icon><strong>Cargando tus aportes…</strong></div>
+      } @else if (contributions.length) {
+        <div class="contribution-list">
+          @for (item of contributions; track item.report_id) {
+            <article class="contribution-card">
+              <div class="contribution-icon"><ion-icon name="document-text-outline" aria-hidden="true"></ion-icon></div>
+              <div class="contribution-copy">
+                <div class="contribution-title-row">
+                  <h3>{{ item.case_name }}</h3>
+                  <span class="status-pill" [attr.data-status]="item.report_status">{{ statusLabel(item.report_status) }}</span>
+                </div>
+                <p>{{ typeLabel(item.report_type) }} <span aria-hidden="true">·</span> {{ item.created_at | date:'d MMM y, h:mm a' }}</p>
+                @if (item.tracking_code) {
+                  <div class="contribution-private-code">
+                    <div>
+                      <span>CÓDIGO PRIVADO</span>
+                      <strong>{{ item.tracking_code }}</strong>
+                    </div>
+                    <button type="button" (click)="copyTrackingCode(item)" [attr.aria-label]="copiedContributionId === item.report_id ? 'Código copiado' : 'Copiar código privado'">
+                      <ion-icon [name]="copiedContributionId === item.report_id ? 'checkmark-circle-outline' : 'copy-outline'" aria-hidden="true"></ion-icon>
+                      {{ copiedContributionId === item.report_id ? 'Copiado' : 'Copiar' }}
+                    </button>
+                  </div>
+                } @else {
+                  <p class="contribution-code-unavailable">Este aporte es anterior al guardado de códigos. Si conservas el código original, introdúcelo arriba para guardarlo aquí.</p>
+                }
+                <a [routerLink]="['/cases', item.case_id]">Ver caso público <ion-icon name="chevron-forward-outline" aria-hidden="true"></ion-icon></a>
+              </div>
+            </article>
+          }
+        </div>
+      } @else {
+        <div class="empty-state">
+          <ion-icon name="document-text-outline" aria-hidden="true"></ion-icon>
+          <strong>Aún no hay aportes vinculados</strong>
+          <p>Los próximos aportes que envíes con esta cuenta aparecerán aquí. Puedes vincular uno anterior con su código privado.</p>
+        </div>
+      }
+    </section>
+  </main>
+</ion-content>

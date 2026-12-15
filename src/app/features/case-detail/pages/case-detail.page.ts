@@ -1,7 +1,7 @@
 import { Location } from '@angular/common';
 import { ChangeDetectorRef, Component, ElementRef, QueryList, ViewChildren, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { IonContent, IonIcon, IonToast } from '@ionic/angular';
+import { IonContent, IonIcon, IonModal, IonToast } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
   bookmarkOutline,
@@ -9,6 +9,7 @@ import {
   chatbubbleOutline,
   chevronBackOutline,
   chevronForwardOutline,
+  closeOutline,
   flagOutline,
   heart,
   heartOutline,
@@ -40,6 +41,7 @@ addIcons({
   chatbubbleOutline,
   chevronBackOutline,
   chevronForwardOutline,
+  closeOutline,
   flagOutline,
   ellipsisVertical,
   heart,
@@ -58,7 +60,7 @@ addIcons({
 @Component({
   selector: 'app-case-detail',
   templateUrl: './case-detail.page.html',
-  imports: [BackButtonComponent, BottomNavigationComponent, IonContent, IonIcon, IonToast, RouterLink, ShareLinkDialogComponent],
+  imports: [BackButtonComponent, BottomNavigationComponent, IonContent, IonIcon, IonModal, IonToast, RouterLink, ShareLinkDialogComponent],
 })
 export class CaseDetailPage {
   readonly restrictions = inject(AccountRestrictionService);
@@ -77,6 +79,8 @@ export class CaseDetailPage {
   shareLinkOpen = false;
   shareLinkUrl = '';
   optionsOpen = false;
+  imagePreviewUrl = '';
+  imagePreviewAlt = '';
   private socialRefreshTimer?: ReturnType<typeof setInterval>;
   private readonly liveSync = inject(LiveDataSyncService);
   private stopLiveWatch?: () => void;
@@ -92,6 +96,9 @@ export class CaseDetailPage {
     private readonly social: SocialBackendService,
     private readonly changeDetector: ChangeDetectorRef,
   ) {
+    if ((history.state as { caseUpdatePublished?: boolean }).caseUpdatePublished) {
+      queueMicrotask(() => this.showToast('La actualización se publicó.'));
+    }
     const caseId = this.route.snapshot.paramMap.get('id');
     this.caseDetail = publicCaseDetails.find((item) => item.id === caseId);
     if (!this.caseDetail && caseId) void this.loadPublishedCase(caseId);
@@ -156,13 +163,42 @@ export class CaseDetailPage {
       this.caseDetail = await this.publicCases.getPublishedCase(caseId) as PublicCaseDetail | null ?? undefined;
       this.saved = this.caseDetail ? this.savedContent.isCaseSaved(this.caseDetail.id) : false;
       this.following = this.caseDetail ? this.savedContent.isFollowing(this.caseDetail.publisherUsername) : false;
-      if (this.caseDetail) await this.refreshSocialState(this.caseDetail);
+      if (this.caseDetail) {
+        await Promise.all([this.refreshSocialState(this.caseDetail), this.refreshLatestUpdate(this.caseDetail)]);
+      }
     } catch (error) {
       console.error('No se pudo cargar el detalle del caso.', error);
     } finally {
       this.caseLoading = false;
       this.changeDetector.markForCheck();
     }
+  }
+
+  private async refreshLatestUpdate(item: PublicCaseDetail): Promise<void> {
+    if (item.isSample) return;
+    try {
+      const update = await this.social.getLatestPublicCaseUpdate(item.id);
+      item.update = update?.body_public;
+      item.updatePublishedAt = update?.published_at;
+      const signedUrls = await this.publicCases.getSignedPublicImageUrls(update?.attachment_paths ?? []);
+      item.updatePhotos = (update?.attachment_paths ?? []).flatMap((path) => {
+        const url = signedUrls.get(path);
+        return url ? [url] : [];
+      });
+      this.changeDetector.markForCheck();
+    } catch {
+      // Una falla al cargar actualizaciones no debe ocultar el detalle público del caso.
+    }
+  }
+
+  formatUpdateDate(value?: string): string {
+    if (!value) return 'Reciente';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return 'Reciente';
+    const age = Date.now() - date.getTime();
+    if (age < 60 * 60 * 1000) return 'Hace unos minutos';
+    if (age < 24 * 60 * 60 * 1000) return 'Hoy';
+    return new Intl.DateTimeFormat('es-DO', { day: 'numeric', month: 'short' }).format(date);
   }
 
   private async refreshSocialState(item: PublicCaseDetail): Promise<void> {
@@ -224,6 +260,24 @@ export class CaseDetailPage {
         });
       });
     }
+  }
+
+  openPhoto(index = this.photoIndex()): void {
+    this.selectPhoto(index);
+    const photo = this.currentPhoto;
+    if (!photo || !this.caseDetail) return;
+    this.imagePreviewUrl = photo;
+    this.imagePreviewAlt = `Fotografía pública ${index + 1} de ${this.caseDetail.personName}`;
+  }
+
+  openUpdatePhoto(url: string, index: number): void {
+    this.imagePreviewUrl = url;
+    this.imagePreviewAlt = `Foto ${index + 1} de la actualización del caso`;
+  }
+
+  closeImagePreview(): void {
+    this.imagePreviewUrl = '';
+    this.imagePreviewAlt = '';
   }
 
   async toggleSaved(): Promise<void> {

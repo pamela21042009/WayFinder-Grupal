@@ -12,7 +12,13 @@
       <p>Comparte una nueva información sobre este caso.</p>
     </section>
 
-    @if (caseDetail; as item) {
+    @if (caseLoading) {
+      <section class="missing-case" role="status">
+        <span><ion-icon name="time-outline" aria-hidden="true"></ion-icon></span>
+        <h2>Cargando el caso</h2>
+        <p>Estamos preparando la actualización para el caso seleccionado.</p>
+      </section>
+    } @else if (caseDetail; as item) {
       <form class="update-form" (ngSubmit)="publish()" novalidate>
         @if (draftSaved) { <p class="draft-status" role="status">Borrador guardado en este navegador para este caso.</p> }
         <article class="selected-case" aria-label="Caso seleccionado para la actualización">
@@ -34,11 +40,11 @@
 
         <section class="form-section attachment-section" aria-labelledby="attachment-heading">
           <h2 id="attachment-heading" class="section-label"><ion-icon name="image-outline" aria-hidden="true"></ion-icon>Adjunta archivos <span>(opcional)</span></h2>
-          <input #attachmentInput class="visually-hidden-file" id="update-attachments" type="file" accept="image/jpeg,image/png,image/webp,video/mp4" multiple [disabled]="attachments.length >= maxAttachments" (change)="selectAttachments($event)" />
+          <input #attachmentInput class="visually-hidden-file" id="update-attachments" type="file" accept="image/jpeg,image/png,image/webp" multiple [disabled]="attachments.length >= maxAttachments" (change)="selectAttachments($event)" />
           <button class="upload-zone" type="button" [disabled]="attachments.length >= maxAttachments" (click)="attachmentInput.click()">
             <span class="upload-symbol"><ion-icon name="cloud-upload-outline" aria-hidden="true"></ion-icon></span>
-            <strong>{{ attachments.length ? 'Añadir más archivos' : 'Toca para subir imágenes o videos' }}</strong>
-            <span>JPG, PNG, WEBP o MP4 · Máx. 10 MB por archivo</span>
+            <strong>{{ attachments.length ? 'Añadir más fotos' : 'Toca para subir fotos' }}</strong>
+            <span>JPG, PNG o WebP · Máx. 5 MB por foto · Hasta {{ maxAttachments }}</span>
             <small>{{ attachments.length }} de {{ maxAttachments }} archivos</small>
           </button>
           @if (attachmentError) { <p class="field-error" role="alert">{{ attachmentError }}</p> }
@@ -67,7 +73,7 @@
         <label class="sharing-confirmation"><input type="checkbox" name="sharingConfirmed" [(ngModel)]="sharingConfirmed" (ngModelChange)="markDraftEdited()" /><span>Confirmo que tengo autorización para compartir esta información públicamente.</span></label>
 
         <div class="form-actions">
-          <button class="primary-action" type="submit" [disabled]="description.trim().length < 10 || !sharingConfirmed || submitting"><ion-icon name="send-outline" aria-hidden="true"></ion-icon>{{ submitting ? 'Preparando…' : 'Publicar actualización' }}</button>
+          <button class="primary-action" type="submit" [disabled]="description.trim().length < 10 || !sharingConfirmed || submitting || published"><ion-icon name="send-outline" aria-hidden="true"></ion-icon>{{ submitting ? (attachments.length ? 'Subiendo y publicando…' : 'Publicando…') : published ? 'Publicada' : 'Publicar actualización' }}</button>
           <button class="secondary-action" type="button" [disabled]="!description.trim() && !attachments.length" (click)="saveDraft()">Guardar borrador</button>
         </div>
       </form>

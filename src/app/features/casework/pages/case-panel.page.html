@@ -4,7 +4,7 @@
     <section class="case-panel-page" aria-labelledby="case-panel-title">
       <div class="case-panel-heading">
         <div>
-          <span class="eyebrow">ESPACIO PRIVADO · DATOS DE MUESTRA</span>
+          <span class="eyebrow">ESPACIO PRIVADO</span>
           <h1 id="case-panel-title">Panel del expediente</h1>
           <p>Resumen y seguimiento del caso</p>
         </div>
@@ -32,12 +32,12 @@
       </article>
       <section class="case-panel-metrics" aria-label="Actividad pública del caso">
         <div>
-          <ion-icon name="heart-outline" aria-hidden="true"></ion-icon><strong>{{ panelCase.likes | number }}</strong
+          <ion-icon name="heart-outline" aria-hidden="true"></ion-icon><strong>{{ caseMetricsAvailable ? (panelCase.likes | number) : '—' }}</strong
           ><span>Me gusta</span>
         </div>
         <div>
           <ion-icon name="chatbubble-ellipses-outline" aria-hidden="true"></ion-icon
-          ><strong>{{ panelCase.comments | number }}</strong><span>Comentarios</span>
+          ><strong>{{ caseMetricsAvailable ? (panelCase.comments | number) : '—' }}</strong><span>Comentarios</span>
         </div>
       </section>
       }
@@ -62,7 +62,7 @@
           type="button"
           [attr.aria-pressed]="casePanelTab === 'timeline'"
           [class.active]="casePanelTab === 'timeline'"
-          (click)="casePanelTab = 'timeline'"
+          (click)="openCasePanelTimeline()"
         >
           Cronología
         </button>
@@ -86,18 +86,23 @@
           type="button"
           [attr.aria-pressed]="casePanelTab === 'settings'"
           [class.active]="casePanelTab === 'settings'"
-          (click)="casePanelTab = 'settings'"
+          (click)="openCasePanelSettings()"
         >
           Ajustes
         </button>
       </nav>
 
       @if (casePanelTab === 'summary') {
+      @if (publicUpdateCase; as updateCase) {
       <a
         class="primary-button case-panel-update"
-        [routerLink]="['/cases', entryCase?.id ?? caseId, 'updates', 'new']"
+        [routerLink]="['/cases', updateCase.id, 'updates', 'new']"
+        [state]="{ updateCase: updateCase }"
         ><ion-icon name="send-outline" aria-hidden="true"></ion-icon>Preparar actualización pública</a
       >
+      } @else if (entryCase) {
+      <p class="case-update-unavailable" role="status">Publica el caso antes de preparar una actualización pública.</p>
+      }
       <div class="case-panel-grid">
         <article class="panel-card case-progress-card">
           <div class="case-panel-card-heading">
@@ -111,23 +116,23 @@
           <p class="panel-copy">
             Área privada para revisar información recibida y organizar el seguimiento de este caso.
           </p>
-          <div class="progress-label"><span>Progreso del expediente</span><strong>2 de 3 pasos</strong></div>
-          <div class="progress-track"><span></span></div>
+          <div class="progress-label"><span>Progreso del expediente</span><strong>{{ caseProgressSteps }} de 3 pasos</strong></div>
+          <div class="progress-track"><span [style.width.%]="caseProgressPercent"></span></div>
           <ul class="timeline">
             <li class="done">
               <span></span>
               <div><strong>Expediente creado</strong><small>Registro inicial completado</small></div>
               <time>Completado</time>
             </li>
-            <li class="done">
+            <li [class.done]="caseReports.length > 0">
               <span></span>
-              <div><strong>Primer aporte recibido</strong><small>Disponible para revisión</small></div>
-              <time>Hoy</time>
+              <div><strong>Primer aporte recibido</strong><small>{{ caseReports.length ? 'Disponible en la bandeja privada' : 'Aún no se reciben aportes' }}</small></div>
+              <time>{{ firstContributionDate ?? 'Pendiente' }}</time>
             </li>
-            <li>
+            <li [class.done]="caseReviewStage === 'done'" [class.in-progress]="caseReviewStage === 'in-progress'">
               <span></span>
-              <div><strong>Revisión del equipo</strong><small>Pendiente de atención</small></div>
-              <time>Pendiente</time>
+              <div><strong>Revisión del equipo</strong><small>{{ caseReviewDescription }}</small></div>
+              <time>{{ caseReviewTimeLabel }}</time>
             </li>
           </ul>
         </article>
@@ -143,7 +148,7 @@
           <a class="report-row" [routerLink]="['/my-cases', caseId, 'reports', reportItem.id]">
             <span class="report-icon"><ion-icon name="document-text-outline" aria-hidden="true"></ion-icon></span>
             <span><strong>{{ reportItem.report_type === 'sighting' ? 'Posible avistamiento' : 'Información recibida' }}</strong><small>{{ formatSupportDate(reportItem.created_at) }}</small>
-              <em>{{ reportItem.report_status }}</em>
+              <em>{{ reportStatusLabel(reportItem.report_status) }}</em>
             </span>
             <ion-icon class="row-chevron" name="chevron-forward-outline" aria-hidden="true"></ion-icon>
           </a>
@@ -157,7 +162,8 @@
           Las coincidencias son sugerencias para revisión humana; no verifican identidades ni constituyen evidencia.
         </p>
       </div>
-      <button class="primary-button compact" type="button" (click)="runCaseAnalysis()" [disabled]="caseworkLoading">{{ caseworkLoading ? 'Analizando…' : 'Analizar reportes' }}</button>
+      <button class="primary-button compact" type="button" (click)="runCaseAnalysis()" [disabled]="caseworkLoading || analysisRunning">{{ analysisRunning ? 'Analizando…' : 'Analizar aportes nuevos' }}</button>
+      <p class="analysis-report-count">Aportes recibidos: <strong>{{ caseReports.length }}</strong>. Solo se procesan los que no se hayan analizado antes; se comparan con los aportes anteriores. Puedes abrirlos desde Resumen.</p>
       @if (actionError) { <p class="field-error" role="alert">{{ actionError }}</p> }
       @if (analysisMessage) { <p class="inline-success" role="status">{{ analysisMessage }}</p> }
       <div class="analysis-summary">
@@ -170,18 +176,38 @@
         @for (suggestion of analysisSuggestions; track suggestion.id) {
         <article class="suggestion-card">
           <div class="suggestion-top">
-            <span class="suggestion-tag">POSIBLE SIMILITUD</span
-            ><span class="match-score">{{ suggestion.human_review_status }}</span>
+            <span class="suggestion-tag">{{ analysisSuggestionTypeLabel(suggestion.suggestion_type) }}</span
+            ><span class="match-score">{{ analysisReviewStatusLabel(suggestion.human_review_status) }}</span>
           </div>
-          <h2>Reporte {{ suggestion.source_report_id }}</h2>
+          <h2>Aportes comparados</h2>
+          <div class="suggestion-reports">
+            <a class="suggestion-report-link" [routerLink]="['/my-cases', caseId, 'reports', suggestion.source_report_id]">
+              <span>Reporte original</span>
+              <strong>{{ analysisReportTypeLabel(suggestion.source_report_id) }}</strong>
+              <small>{{ analysisReportDateLabel(suggestion.source_report_id) }}</small>
+            </a>
+            <a class="suggestion-report-link" [routerLink]="['/my-cases', caseId, 'reports', suggestion.compared_report_id]">
+              <span>Reporte comparado</span>
+              <strong>{{ analysisReportTypeLabel(suggestion.compared_report_id) }}</strong>
+              <small>{{ analysisReportDateLabel(suggestion.compared_report_id) }}</small>
+            </a>
+          </div>
           <p>{{ suggestion.explanation }}</p>
           <div class="suggestion-actions">
-            <a class="secondary-button" [routerLink]="['/my-cases', caseId, 'reports', suggestion.source_report_id]"
-              >Revisar reporte original</a
-            ><button class="primary-button" type="button" [disabled]="suggestion.human_review_status !== 'pending'" (click)="reviewAnalysisSuggestion(suggestion.id, 'relevant')">Marcar relevante</button>
+            <button class="primary-button" type="button" [disabled]="suggestion.human_review_status !== 'pending'" (click)="reviewAnalysisSuggestion(suggestion.id, 'relevant')">Marcar relevante</button>
           </div>
         </article>
-        } @empty { <p>No hay sugerencias guardadas para este expediente todavía.</p> }
+        } @empty {
+          @if (caseworkLoading || analysisRunning) {
+            <p role="status">Comparando los aportes del expediente…</p>
+          } @else if (!analysisMessage && caseReports.length === 0) {
+            <p>Aún no hay aportes disponibles para analizar. Los aportes recibidos aparecen en Resumen.</p>
+          } @else if (!analysisMessage && caseReports.length > 0) {
+            <p>Hay aportes recibidos, pero todavía no se ha ejecutado el análisis. Pulsa “Analizar reportes” para buscar posibles coincidencias.</p>
+          } @else {
+            <p>No se generaron sugerencias en esta revisión. Esto no descarta que los aportes sean útiles; puedes revisarlos en Resumen.</p>
+          }
+        }
       </div>
       } @else if (casePanelTab === 'timeline') {
       <div class="timeline-toolbar">
@@ -197,15 +223,17 @@
       </div>
       <div class="event-list">
         @for (event of timelineEvents; track event.id) {
-        <article class="event-item">
-          <span class="event-dot green-dot"></span>
-          <div>
-            <span class="event-kind">{{ event.event_type | uppercase }}</span>
+        <article class="event-item event-timeline-card">
+          <span class="event-icon-badge"><ion-icon [name]="timelineEventIcon(event.event_type)" aria-hidden="true"></ion-icon></span>
+          <div class="event-item-content">
+            <div class="event-item-heading">
+              <span class="event-kind">{{ timelineEventTypeLabel(event.event_type) }}</span>
+              <span class="event-mark"><ion-icon name="lock-closed-outline" aria-hidden="true"></ion-icon>Privado</span>
+            </div>
             <h2>{{ event.title }}</h2>
             @if (event.description) { <p>{{ event.description }}</p> }
-            <small>{{ formatSupportDate(event.event_at) }} · Equipo del caso</small>
+            <small class="event-item-date"><ion-icon name="time-outline" aria-hidden="true"></ion-icon>{{ formatSupportDate(event.event_at) }} · Equipo autorizado</small>
           </div>
-          <span class="event-mark">Privado</span>
         </article>
         } @empty { <p>No hay eventos en la cronología de este expediente.</p> }
       </div>
@@ -249,7 +277,7 @@
             @for (invitation of teamInvitations; track invitation.id) {
               <article class="member-row team-invitation-row">
                 <span class="member-avatar invitation-avatar"><ion-icon name="mail-outline" aria-hidden="true"></ion-icon></span>
-                <span class="team-member-copy"><strong>{{ invitation.email }}</strong><small>{{ invitation.id }} · Pendiente de respuesta</small></span>
+                <span class="team-member-copy"><strong>{{ invitation.email }}</strong><small>Pendiente de respuesta</small></span>
                 <em class="role-pill">Pendiente</em>
                 <div class="team-invitation-actions">
                   <button class="team-menu-trigger" type="button" [attr.aria-label]="'Opciones de invitación para ' + invitation.email" [attr.aria-expanded]="openTeamMenuId === invitation.id" (click)="toggleTeamMenu(invitation.id, $event)">
@@ -268,7 +296,7 @@
         <form class="panel-card invite-card" #panelInviteForm="ngForm" (ngSubmit)="prepareTeamInvitation()">
           <span class="eyebrow">INVITAR A COLABORAR</span>
           <h2>Invita a una persona</h2>
-          <p>La invitación pendiente aparecerá en el equipo de este expediente.</p>
+          <p>Debe tener una cuenta WayFinder con el correo confirmado. La invitación aparecerá en sus Avisos y en Configuración → Invitaciones recibidas.</p>
           <label
             >Correo electrónico<input
               name="panelInviteEmail"
@@ -279,7 +307,7 @@
               maxlength="254"
               required
               autocomplete="email"
-              placeholder="persona@correo.com" />
+              placeholder="Correo" />
             @if (panelInviteEmailControl.invalid && (panelInviteEmailControl.touched || panelInviteForm.submitted)) {
               <small class="team-form-error">Escribe un correo válido.</small>
             }
@@ -290,11 +318,7 @@
             </select></label
           ><button class="primary-button" type="submit" [disabled]="panelInviteForm.invalid">
             <ion-icon name="mail-outline" aria-hidden="true"></ion-icon>Enviar invitación</button
-          >@if (inviteSent && invitationShareLink) {
-            <small class="invite-feedback">Si no recibieron el correo, copia este enlace y envíaselo a la persona invitada.</small>
-            <input aria-label="Enlace de invitación" [value]="invitationShareLink" readonly />
-            <button class="secondary-button" type="button" (click)="copyTeamInvitationLink()">Copiar enlace</button>
-          }
+          >
         </form>
       </div>
       @if (teamFeedback) {
@@ -388,31 +412,39 @@
         <p class="history-footnote">El historial real deberá generarse y protegerse desde el servidor.</p>
       </div>
       } @else {
-      <form class="settings-layout" (ngSubmit)="saveSettings()">
+      <form class="settings-layout" (ngSubmit)="savePanelSettings()">
         <div class="panel-card settings-main">
-          <span class="eyebrow">DATOS INTERNOS · EJEMPLO</span>
+          <span class="eyebrow">DATOS INTERNOS · PRIVADOS</span>
           <h2>Ajustes del expediente</h2>
-          <label>Nombre de referencia<input name="panelCaseName" value="Caso de ejemplo" /></label
-          ><label
-            >Estado del expediente<select name="panelCaseStatus" [(ngModel)]="caseStatus">
-              <option>En seguimiento</option>
-              <option>Pausado</option>
-              <option>Cerrado</option>
-            </select></label
-          ><label
-            >Nota interna<textarea
-              name="panelInternalNote"
-              rows="4"
-              placeholder="Nota visible solo al equipo"
-            ></textarea>
-          </label>
-          <p class="settings-warning">
-            <ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon> Esta vista es de muestra y no
-            guarda cambios todavía.
-          </p>
-          @if (caseSettingsSaved) {
-          <p class="inline-success">Se necesita el servicio de datos para guardar los cambios.</p>
-          }<button class="primary-button" type="submit">Guardar cambios</button>
+          @if (caseSettingsLoading) {
+          <p class="settings-warning" role="status">Cargando los ajustes guardados…</p>
+          } @else if (!caseSettingsLoaded && caseSettingsError) {
+          <p class="field-error" role="alert">{{ caseSettingsError }}</p>
+          <button class="secondary-button" type="button" (click)="loadPanelSettings()">Intentar de nuevo</button>
+          } @else {
+          <label>Nombre de referencia<input name="panelCaseName" [(ngModel)]="caseReferenceName" maxlength="100" required [disabled]="!caseSettingsCanManage" /></label>
+          <label>Estado del expediente<select name="panelCaseStatus" [(ngModel)]="caseStatus" [disabled]="!caseSettingsCanManage">
+            <option value="active">En seguimiento</option>
+            <option value="paused">Pausado</option>
+            <option value="closed">Cerrado</option>
+            <option value="located">Persona localizada</option>
+          </select></label>
+          <label>Nota interna <span class="optional-label">(opcional)</span><textarea name="panelInternalNote" [(ngModel)]="caseInternalNote" rows="4" maxlength="5000" placeholder="Añade una nota privada para el equipo" [disabled]="!caseSettingsCanManage"></textarea></label>
+          <p class="settings-warning"><ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon> La nota se agregará al expediente como una nueva entrada privada; no reemplaza las notas anteriores.</p>
+          @if (!caseSettingsCanManage) {
+          <p class="settings-warning" role="status">Solo el Responsable del caso puede cambiar estos ajustes.</p>
+          }
+          @if (caseSettingsError) { <p class="field-error" role="alert">{{ caseSettingsError }}</p> }
+          @if (caseSettingsSaved) { <p class="inline-success" role="status">Los ajustes se guardaron en el expediente.</p> }
+          <button class="primary-button" type="submit" [disabled]="!caseSettingsCanManage || caseSettingsLoading || caseSettingsSaving">
+            {{ caseSettingsSaving ? 'Guardando…' : 'Guardar cambios' }}
+          </button>
+          @if (caseSettingsNotes.length) {
+          <div class="settings-recent-notes"><h3>Notas internas recientes</h3>
+            @for (note of caseSettingsNotes; track note.id) { <p>{{ note.body }}</p> }
+          </div>
+          }
+          }
         </div>
         <aside class="panel-card settings-side">
           <span class="eyebrow">PRIVACIDAD</span>

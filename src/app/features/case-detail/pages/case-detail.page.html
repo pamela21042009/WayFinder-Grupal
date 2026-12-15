@@ -5,7 +5,9 @@
     <main class="case-detail-page">
       <section class="case-hero" aria-label="Fotografía principal del caso">
         @if (currentPhoto) {
-          <img [src]="currentPhoto" [alt]="'Fotografía pública de ' + item.personName" />
+          <button class="case-hero-photo" type="button" [attr.aria-label]="'Ampliar fotografía pública de ' + item.personName" (click)="openPhoto()">
+            <img [src]="currentPhoto" [alt]="'Fotografía pública de ' + item.personName" />
+          </button>
         }
         <div class="hero-scrim"></div>
         <app-back-button variant="hero" ariaLabel="Volver a la pantalla anterior" (pressed)="goBack()"></app-back-button>
@@ -40,11 +42,6 @@
 
         <p class="case-summary">{{ item.lastSeenDescription }}</p>
 
-        <aside class="public-notice">
-          <ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon>
-          <p>La información de esta publicación no está verificada. Comparte datos con responsabilidad y no acudas a ubicaciones ni confrontes a nadie.</p>
-        </aside>
-
         @if (item.photos.length) {
         <section class="photo-section" aria-labelledby="photos-heading">
           <div class="section-heading">
@@ -57,7 +54,7 @@
           </div>
           <div class="photo-gallery">
             @for (photo of item.photos; track $index; let index = $index) {
-              <button #photoThumbnail type="button" [class.current]="photoIndex() === index" [attr.aria-pressed]="photoIndex() === index" [attr.aria-label]="'Mostrar foto ' + (index + 1)" (click)="selectPhoto(index)">
+              <button #photoThumbnail type="button" [class.current]="photoIndex() === index" [attr.aria-pressed]="photoIndex() === index" [attr.aria-label]="'Ampliar foto ' + (index + 1)" (click)="openPhoto(index)">
                 <img [src]="photo" [alt]="'Foto ' + (index + 1) + ' de ' + item.personName" loading="lazy" />
               </button>
             }
@@ -92,8 +89,17 @@
 
         @if (item.update) {
           <aside class="case-detail-update">
-            <div class="case-detail-update-heading"><ion-icon name="refresh-outline" aria-hidden="true"></ion-icon><strong>Actualización del caso</strong><span>Hace 1 día</span></div>
+            <div class="case-detail-update-heading"><ion-icon name="refresh-outline" aria-hidden="true"></ion-icon><strong>Actualización del caso</strong><span>{{ formatUpdateDate(item.updatePublishedAt) }}</span></div>
             <p>{{ item.update }}</p>
+            @if (item.updatePhotos?.length) {
+              <div class="case-detail-update-photos" aria-label="Fotos adjuntas a la actualización">
+                @for (photo of item.updatePhotos; track photo; let index = $index) {
+                  <button type="button" [attr.aria-label]="'Ampliar foto ' + (index + 1) + ' de la actualización'" (click)="openUpdatePhoto(photo, index)">
+                    <img [src]="photo" [alt]="'Foto ' + (index + 1) + ' de la actualización'" loading="lazy" />
+                  </button>
+                }
+              </div>
+            }
           </aside>
         }
 
@@ -118,3 +124,11 @@
 <app-bottom-navigation activeSection="none"></app-bottom-navigation>
 <app-share-link-dialog [isOpen]="shareLinkOpen" [url]="shareLinkUrl" (dismissed)="shareLinkOpen = false"></app-share-link-dialog>
 <ion-toast [isOpen]="toastOpen" [message]="toastMessage" duration="2300" position="bottom" (didDismiss)="toastOpen = false"></ion-toast>
+<ion-modal class="image-preview-modal" [isOpen]="!!imagePreviewUrl" [backdropDismiss]="true" (didDismiss)="closeImagePreview()">
+  <ng-template>
+    <div class="image-preview-view">
+      <button class="image-preview-close" type="button" aria-label="Cerrar imagen" (click)="closeImagePreview()"><ion-icon name="close-outline" aria-hidden="true"></ion-icon></button>
+      <img [src]="imagePreviewUrl" [alt]="imagePreviewAlt" />
+    </div>
+  </ng-template>
+</ion-modal>

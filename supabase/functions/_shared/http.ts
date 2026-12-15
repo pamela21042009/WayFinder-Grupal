@@ -49,6 +49,31 @@ export function randomToken(): string {
   return btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
 }
 
+const reportTrackingCodeAlphabet = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+
+export function createReportTrackingCode(): { token: string; displayCode: string } {
+  const values: string[] = [];
+  const bytes = new Uint8Array(32);
+  while (values.length < 12) {
+    crypto.getRandomValues(bytes);
+    for (const byte of bytes) {
+      // 248 is divisible by 31, avoiding modulo bias for this alphabet.
+      if (byte < 248) values.push(reportTrackingCodeAlphabet[byte % reportTrackingCodeAlphabet.length]);
+      if (values.length === 12) break;
+    }
+  }
+  const token = values.join('');
+  return { token, displayCode: `${token.slice(0, 4)}-${token.slice(4, 8)}-${token.slice(8, 12)}` };
+}
+
+export function normalizeReportTrackingCode(value: string): string {
+  const trimmed = value.trim();
+  const compact = trimmed.replace(/[\s-]/g, '');
+  const validShortCode = new RegExp(`^[${reportTrackingCodeAlphabet}]{12}$`, 'i').test(compact);
+  // Keep previously issued case-sensitive long tokens compatible.
+  return validShortCode ? compact.toUpperCase() : trimmed;
+}
+
 export function methodAllowed(request: Request): boolean {
   return request.method === 'POST' || request.method === 'OPTIONS';
 }

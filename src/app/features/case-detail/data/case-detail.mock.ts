@@ -19,6 +19,8 @@ export interface PublicCaseDetail {
   published: string;
   photos: string[];
   update?: string;
+  updatePublishedAt?: string;
+  updatePhotos?: string[];
   likes: number;
   comments: number;
 }

@@ -1,0 +1,50 @@
+.invitations-content { --background: #f5f9f5; --color: #202b24; }
+.invitations-page { box-sizing: border-box; width: min(100%, 900px); min-height: 100%; margin: auto; padding: calc(env(safe-area-inset-top) + 12px) 20px calc(28px + env(safe-area-inset-bottom)); color: #202b24; font-family: var(--ion-font-family, 'Poppins', sans-serif); }
+.invitations-header { position: relative; display: grid; min-height: 53px; grid-template-columns: 44px 1fr 44px; align-items: center; }
+.invitations-brand { position: absolute; left: 50%; display: inline-flex; align-items: center; gap: 7px; transform: translateX(-50%); color: #267345; font-size: 19px; font-weight: 800; letter-spacing: .08em; text-decoration: none; white-space: nowrap; }
+.invitations-brand img { width: 40px; height: 40px; object-fit: contain; }
+.invitations-intro { margin: 25px 0 20px; }
+.invitations-page .eyebrow { color: #317a4d; font-size: 10px; font-weight: 800; letter-spacing: .14em; }
+.invitations-intro h1 { margin: 5px 0 0; color: #143d2c; font-size: clamp(26px, 7vw, 35px); font-weight: 760; letter-spacing: -.04em; line-height: 1.15; }
+.invitations-intro p, .invitation-state p { margin: 7px 0 0; color: #626f82; font-size: 13px; line-height: 1.5; }
+.invitation-list { display: grid; gap: 14px; }
+.invitation-card, .invitation-state { border: 1px solid #e8efea; border-radius: 22px; background: #fff; box-shadow: 0 6px 20px rgb(29 63 40 / 7%); }
+.invitations-page .invitation-card { max-width: none; margin: 0; padding: 17px; text-align: left; }
+.invitation-card-heading { display: grid; min-width: 0; grid-template-columns: 44px minmax(0, 1fr); align-items: start; gap: 12px; }
+.invitations-page .invitation-icon, .invitation-state .state-icon { display: grid; width: 44px; height: 44px; flex: 0 0 44px; place-items: center; margin: 0; border-radius: 15px; background: #eaf6ec; color: #21814e; font-size: 23px; }
+.invitation-summary { min-width: 0; }
+.invitation-summary-topline { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 8px; }
+.invitation-kicker { color: #528064; font-size: 9px; font-weight: 800; letter-spacing: .11em; line-height: 1.3; }
+.pending-label { padding: 6px 11px; border-radius: 20px; background: #fff4d9; color: #8c661d; font-size: 11px; font-weight: 700; }
+.expired-label { background: #edf0ee; color: #68756d; }
+.invitations-page .invitation-card h2 { margin: 4px 0 3px; color: #183a2b; font-size: 17px; font-weight: 750; line-height: 1.25; overflow-wrap: anywhere; }
+.invitation-state h2 { margin: 14px 0 4px; color: #183a2b; font-size: 17px; font-weight: 750; }
+.inviter-copy { margin: 0; color: #697686; font-size: 13px; line-height: 1.45; }
+.inviter-copy strong { color: #24352d; }
+.invitation-dates { display: flex; flex-wrap: wrap; gap: 7px 16px; margin-top: 15px; padding-top: 12px; border-top: 1px solid #edf1ee; color: #667384; font-size: 11px; }
+.invitation-dates span { display: inline-flex; align-items: center; gap: 5px; }
+.invitation-dates ion-icon { color: #317a4d; font-size: 15px; }
+.invitation-privacy-note { display: flex; width: 100%; min-width: 0; box-sizing: border-box; align-items: flex-start; gap: 9px; margin-top: 13px; padding: 11px 12px; border: 1px solid #d9ebdc; border-radius: 14px; background: linear-gradient(110deg, #eaf7ec, #f4faf4); color: #52685a; font-size: 11px; line-height: 1.5; text-align: left; }
+.invitation-privacy-note ion-icon { flex: 0 0 18px; margin-top: 1px; color: #27834c; font-size: 18px; }
+.invitation-privacy-note span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.expired-note { margin: 14px 0 0; color: #68756d; font-size: 12px; line-height: 1.45; }
+.invitation-actions { display: grid; grid-template-columns: .8fr 1.3fr; gap: 9px; margin-top: 15px; }
+.invitation-actions button, .retry-button { min-height: 43px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; border-radius: 24px; cursor: pointer; font: 700 12px var(--ion-font-family, 'Poppins', sans-serif); transition: transform .14s ease, opacity .14s ease; }
+.invitation-actions button:active, .retry-button:active { transform: scale(.98); }
+.invitation-actions button:disabled { cursor: wait; opacity: .65; }
+.decline-button { border: 1px solid #dce7df; background: #fff; color: #53655a; }
+.accept-button, .retry-button { border: 1px solid #247d4b; background: #23844f; color: #fff; }
+.invitation-state { display: flex; min-height: 220px; flex-direction: column; align-items: center; justify-content: center; padding: 24px; text-align: center; }
+.state-spinner { width: 36px; height: 36px; margin: 4px; color: #21814e; }
+.invitation-state h2 { margin-top: 13px; }
+.invitation-state p { max-width: 390px; margin-top: 3px; }
+.invitations-page .error-state .state-icon { background: #fff4d9; color: #91691e; }
+.retry-button { margin-top: 17px; }
+@media (max-width: 390px) {
+  .invitations-page { padding-right: 14px; padding-left: 14px; }
+  .invitation-actions { grid-template-columns: 1fr; }
+  .invitation-card-heading { grid-template-columns: 40px minmax(0, 1fr); gap: 10px; }
+  .invitations-page .invitation-icon { width: 40px; height: 40px; flex-basis: 40px; }
+  .invitation-kicker { max-width: 130px; font-size: 8px; }
+  .pending-label { flex: 0 0 auto; padding: 5px 9px; }
+}

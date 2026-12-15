@@ -12,6 +12,31 @@ export type CaseReportRow = {
   created_at: string;
 };
 
+export type ReportInternalNoteRow = {
+  id: string;
+  case_id: string;
+  report_id: string;
+  author_user_id: string;
+  body: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type IncomingCaseInvitation = {
+  invitation_id: string;
+  case_id: string;
+  case_label: string;
+  inviter_name: string;
+  created_at: string;
+  expires_at: string;
+};
+
+export type CaseInternalSettings = {
+  internal_reference: string | null;
+  internal_status: 'active' | 'paused' | 'closed' | 'located';
+  can_manage: boolean;
+};
+
 @Injectable({ providedIn: 'root' })
 export class CaseworkBackendService {
   private readonly supabase = inject(SupabaseService);
@@ -51,11 +76,48 @@ export class CaseworkBackendService {
     }
   }
 
-  async listReportReviews(reportId: string) {
-    const { data, error } = await this.supabase.client.from('report_reviews')
-      .select('id,classification,internal_note,created_at,reviewer_user_id').eq('report_id', reportId).order('created_at', { ascending: false });
+  async getReportNotePermissions(reportId: string) {
+    const [{ data: userData, error: userError }, report] = await Promise.all([
+      this.supabase.client.auth.getUser(),
+      this.getReport(reportId),
+    ]);
+    if (userError || !userData.user || !report) throw new Error('No se pudo comprobar el acceso a las notas del reporte.');
+    const { data: isOwner, error } = await this.supabase.client.rpc('is_case_role_member', {
+      p_case_id: report.case_id,
+      p_roles: ['owner'],
+    });
+    if (error) throw error;
+    return { userId: userData.user.id, isOwner: isOwner === true };
+  }
+
+  async listReportInternalNotes(reportId: string): Promise<ReportInternalNoteRow[]> {
+    const { data, error } = await this.supabase.client.from('case_notes')
+      .select('id,case_id,report_id,author_user_id,body,created_at,updated_at')
+      .eq('report_id', reportId).order('created_at', { ascending: false });
     if (error) throw error;
     return data ?? [];
+  }
+
+  async createReportInternalNote(caseId: string, reportId: string, body: string): Promise<ReportInternalNoteRow> {
+    const { data: userData, error: userError } = await this.supabase.client.auth.getUser();
+    if (userError || !userData.user) throw new Error('Inicia sesión para guardar una nota.');
+    const { data, error } = await this.supabase.client.from('case_notes').insert({
+      case_id: caseId, report_id: reportId, author_user_id: userData.user.id, body: body.trim(),
+    }).select('id,case_id,report_id,author_user_id,body,created_at,updated_at').single();
+    if (error || !data) throw new Error('No se pudo guardar la nota. Comprueba tu acceso al expediente e inténtalo de nuevo.');
+    return data;
+  }
+
+  async updateReportInternalNote(noteId: string, body: string): Promise<ReportInternalNoteRow> {
+    const { data, error } = await this.supabase.client.from('case_notes').update({ body: body.trim() })
+      .eq('id', noteId).select('id,case_id,report_id,author_user_id,body,created_at,updated_at').maybeSingle();
+    if (error || !data) throw new Error('No se pudo editar la nota. Comprueba que tengas permiso para modificarla.');
+    return data;
+  }
+
+  async deleteReportInternalNote(noteId: string): Promise<void> {
+    const { data, error } = await this.supabase.client.from('case_notes').delete().eq('id', noteId).select('id').maybeSingle();
+    if (error || !data) throw new Error('No se pudo eliminar la nota. Comprueba que tengas permiso para eliminarla.');
   }
 
   async listAttachments(reportId: string) {
@@ -74,13 +136,13 @@ export class CaseworkBackendService {
     if (error || !data?.attachmentId) throw new Error('No se pudo guardar el archivo privado. Comprueba que report-files esté desplegada, que sea PNG/JPG/WebP y que no supere 5 MB.');
   }
 
-  async downloadReportAttachment(reportId: string, attachmentId: string) {
+  async getReportAttachmentPreviewUrl(reportId: string, attachmentId: string) {
     const form = new FormData();
-    form.append('action', 'download');
+    form.append('action', 'view');
     form.append('reportId', reportId);
     form.append('attachmentId', attachmentId);
     const { data, error } = await this.supabase.client.functions.invoke('report-files', { body: form });
-    if (error || !data?.signedUrl) throw new Error('No se pudo crear un enlace temporal para este adjunto.');
+    if (error || !data?.signedUrl) throw new Error('No se pudo mostrar la imagen privada. Comprueba que la función report-files esté actualizada.');
     return String(data.signedUrl);
   }
 
@@ -88,6 +150,14 @@ export class CaseworkBackendService {
     const { data, error } = await this.supabase.client.from('case_reports')
       .select('id,case_id,report_type,description,event_date_approx,general_area,report_status,created_at')
       .eq('id', reportId).maybeSingle();
+    if (error) throw error;
+    return data;
+  }
+
+  async getReportContact(reportId: string) {
+    const { data, error } = await this.supabase.client.from('report_private_sources')
+      .select('contact_name,source_relationship,contact_email,contact_phone')
+      .eq('report_id', reportId).maybeSingle();
     if (error) throw error;
     return data;
   }
@@ -100,14 +170,15 @@ export class CaseworkBackendService {
     return data ?? [];
   }
 
-  async addTimelineEvent(input: { caseId: string; title: string; description: string; eventAt: string; eventType?: string }) {
+  async addTimelineEvent(input: { caseId: string; title: string; description: string; eventType?: string }) {
     const { data: userData, error: userError } = await this.supabase.client.auth.getUser();
     if (userError || !userData.user) throw new Error('Inicia sesión para agregar eventos al expediente.');
-    const { error } = await this.supabase.client.from('case_timeline_events').insert({
+    const { data, error } = await this.supabase.client.from('case_timeline_events').insert({
       case_id: input.caseId, event_type: input.eventType ?? 'case', title: input.title.trim(),
-      description: input.description.trim(), event_at: input.eventAt, created_by: userData.user.id,
-    });
-    if (error) throw error;
+      description: input.description.trim(), created_by: userData.user.id,
+    }).select('id,case_id,event_type,title,description,event_at,created_at').single();
+    if (error || !data) throw new Error(error?.message ?? 'El evento no quedó confirmado en el expediente.');
+    return data;
   }
 
   async addClue(input: { caseId: string; title: string; description: string }) {
@@ -128,7 +199,7 @@ export class CaseworkBackendService {
 
   async getCaseNotes(caseId: string) {
     const { data, error } = await this.supabase.client.from('case_notes')
-      .select('id,body,created_at,author_user_id').eq('case_id', caseId).order('created_at', { ascending: false });
+      .select('id,body,created_at,author_user_id').eq('case_id', caseId).order('created_at', { ascending: false }).limit(3);
     if (error) throw error;
     return data ?? [];
   }
@@ -140,10 +211,58 @@ export class CaseworkBackendService {
     return data;
   }
 
+  async getCaseInternalSettings(caseId: string): Promise<CaseInternalSettings> {
+    const { data, error } = await this.supabase.client.rpc('get_case_internal_settings', { p_case_id: caseId });
+    if (error) throw new Error('No se pudieron cargar los ajustes del expediente. Revisa que esté aplicada la migración de ajustes internos.');
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row) throw new Error('No tienes acceso a los ajustes de este expediente.');
+    return row as CaseInternalSettings;
+  }
+
+  async saveCaseInternalSettings(input: { caseId: string; reference: string; status: 'active' | 'paused' | 'closed' | 'located'; note: string }): Promise<CaseInternalSettings> {
+    const { data, error } = await this.supabase.client.rpc('update_case_internal_settings', {
+      p_case_id: input.caseId,
+      p_internal_reference: input.reference.trim(),
+      p_internal_status: input.status,
+      p_note: input.note.trim() || null,
+    });
+    if (error) {
+      const message = /case_owner_required/i.test(error.message)
+        ? 'Solo el Responsable puede cambiar los ajustes del expediente.'
+        : 'No se pudieron guardar los ajustes. Revisa tu acceso e inténtalo de nuevo.';
+      throw new Error(message);
+    }
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row) throw new Error('El servidor no confirmó el guardado de los ajustes.');
+    return row as CaseInternalSettings;
+  }
+
   async runAnalysis(caseId: string) {
     const { data, error } = await this.supabase.client.functions.invoke('analyze-case', { body: { caseId } });
-    if (error || !data) throw new Error('No se pudo analizar el expediente. Verifica que analyze-case esté desplegada.');
-    return data as { runId: string; suggestionCount: number; disclaimer: string };
+    if (error || !data) {
+      let code = '';
+      const context = (error as { context?: unknown } | null)?.context;
+      if (context instanceof Response) {
+        try {
+          const response = await context.clone().json() as { error?: unknown };
+          if (typeof response.error === 'string') code = response.error;
+        } catch {
+          // Use the deployment or network hint if the response is not JSON.
+        }
+      }
+      const messages: Record<string, string> = {
+        authentication_required: 'Tu sesión venció. Vuelve a iniciar sesión para analizar este expediente.',
+        invalid_case: 'No se pudo identificar el expediente que quieres analizar.',
+        case_access_required: 'Necesitas ser Responsable o Editor para analizar los aportes de este expediente.',
+        reports_unavailable: 'No se pudieron leer los aportes privados del expediente.',
+        analysis_tracking_unavailable: 'Falta preparar el registro de análisis incremental en Supabase. Ejecuta la migración indicada en supabase/README.local.md.',
+        analysis_tracking_save_failed: 'No se pudo registrar qué aportes fueron analizados. Revisa los permisos de la tabla de seguimiento en Supabase.',
+        analysis_failed: 'El análisis no pudo guardarse. Revisa la función analyze-case y sus permisos en Supabase.',
+        request_failed: 'La función analyze-case rechazó la solicitud. Revisa sus registros en Supabase.',
+      };
+      throw new Error(messages[code] ?? 'No se pudo ejecutar el análisis. Comprueba tu conexión y que la función analyze-case esté desplegada en Supabase.');
+    }
+    return data as { runId: string | null; newReportCount: number; suggestionCount: number; noNewReports: boolean; disclaimer: string };
   }
 
   async createSupportRequest(input: { topic: string; subject: string; message: string; contactEmail?: string }) {
@@ -286,8 +405,51 @@ export class CaseworkBackendService {
 
   async createInvitation(caseId: string, email: string) {
     const { data, error } = await this.supabase.client.functions.invoke('case-invitations', { body: { action: 'create', caseId, email } });
-    if (error || !data?.token) throw new Error('No se pudo crear la invitación. Verifica que case-invitations esté desplegada y que seas responsable del caso.');
-    return data as { created: boolean; token: string; expiresInDays: number; emailSent?: boolean; invitationUrl?: string | null };
+    let reason = typeof data?.error === 'string' ? data.error : '';
+    if (error) {
+      const context = (error as { context?: unknown }).context;
+      if (context instanceof Response) {
+        try {
+          const body = await context.clone().json() as { error?: unknown };
+          if (typeof body.error === 'string') reason = body.error;
+        } catch { /* Keep the generic function error. */ }
+      }
+    }
+    if (error || !data?.created) {
+      const messages: Record<string, string> = {
+        invited_user_not_found: 'No encontramos una cuenta con ese correo confirmado. Revisa que escribiste el correo asociado a su cuenta de WayFinder.',
+        invitation_already_pending: 'Ya existe una invitación pendiente para ese correo en este expediente.',
+        cannot_invite_self: 'No puedes invitar tu propia cuenta al expediente.',
+        case_owner_required: 'Solo el Responsable puede invitar personas a este expediente.',
+      };
+      throw new Error(messages[reason] ?? 'No se pudo crear la invitación. Verifica que case-invitations esté desplegada y que seas responsable del caso.');
+    }
+    return data as { created: boolean; expiresInDays: number };
+  }
+
+  async listIncomingInvitations(): Promise<{ invitations: IncomingCaseInvitation[]; accountEmail: string }> {
+    const client = this.supabase.client;
+    const [sessionResult, invitationResult] = await Promise.all([
+      client.auth.getSession(),
+      client.rpc('list_my_case_invitations'),
+    ]);
+    const accountEmail = sessionResult.data.session?.user.email?.toLowerCase() ?? '';
+    if (sessionResult.error || !accountEmail) throw new Error('Inicia sesión para consultar tus invitaciones.');
+    const { data, error } = invitationResult;
+    if (error) throw new Error('No se pudieron cargar las invitaciones. Revisa que la migración de invitaciones esté aplicada y vuelve a intentarlo.');
+    return {
+      invitations: (data ?? []) as IncomingCaseInvitation[],
+      accountEmail,
+    };
+  }
+
+  async respondToIncomingInvitation(invitationId: string, accept: boolean): Promise<string> {
+    const { data, error } = await this.supabase.client.rpc('respond_my_case_invitation', {
+      p_invitation_id: invitationId,
+      p_accept: accept,
+    });
+    if (error || !data) throw new Error('La invitación venció, ya fue respondida o no pertenece al correo de tu cuenta.');
+    return String(data);
   }
 
   async revokeAccess(caseId: string, target: { invitationId?: string; memberId?: string }) {
@@ -295,9 +457,4 @@ export class CaseworkBackendService {
     if (error) throw new Error('No se pudo revocar el acceso. Comprueba que eres responsable del caso.');
   }
 
-  async respondToInvitation(token: string, accept: boolean) {
-    const { data, error } = await this.supabase.client.functions.invoke('case-invitations', { body: { action: accept ? 'accept' : 'reject', token } });
-    if (error || !data?.caseId) throw new Error('La invitación no es válida, venció o no pertenece al correo de tu cuenta.');
-    return String(data.caseId);
-  }
 }

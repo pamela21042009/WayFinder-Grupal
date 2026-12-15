@@ -32,7 +32,7 @@ import { publicProfiles, type PublicProfile, type PublicProfileActivity } from '
 import { BlockedProfilesService } from '../../../core/services/blocked-profiles.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { PublicCasesService } from '../../../core/services/public-cases.service';
-import { SocialBackendService } from '../../../core/services/social-backend.service';
+import { SocialBackendService, type PublicProfileUpdate } from '../../../core/services/social-backend.service';
 import { LiveDataSyncService } from '../../../core/services/live-data-sync.service';
 
 addIcons({
@@ -123,16 +123,13 @@ export class ProfilePage {
           followers: 0,
           following: 0,
           followingProfile: false,
-          activity: this.liveCaseDetails.map((item) => ({
-            id: `public-case-${item.id}`,
-            kind: 'case',
-            caseId: item.id,
-            title: 'Publicó un caso',
-            message: 'Consulta la publicación pública de este caso.',
-            published: item.published,
-          })),
+          activity: [],
         };
-        const summary = await this.socialBackend.getProfileSummary(profile.username);
+        const [summary, updates] = await Promise.all([
+          this.socialBackend.getProfileSummary(profile.username),
+          this.socialBackend.getPublishedUpdatesByAuthor(profile.user_id).catch(() => []),
+        ]);
+        this.profile.activity = this.buildProfileActivity(this.liveCaseDetails, updates);
         this.isFollowing.set(summary?.viewer_follows ?? false);
         this.profile.followingProfile = summary?.viewer_followed_by ?? false;
         this.followers.set(summary?.follower_count ?? 0);
@@ -176,6 +173,7 @@ export class ProfilePage {
         this.publicCasesService.listPublishedByUsername(username),
         this.socialBackend.getProfileSummary(username),
       ]);
+      const updates = profile ? await this.socialBackend.getPublishedUpdatesByAuthor(profile.user_id).catch(() => []) : [];
       if (profile) {
         const initials = profile.display_name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? '').join('') || 'WF';
         this.profile = {
@@ -189,10 +187,7 @@ export class ProfilePage {
       this.liveCaseDetails = cases as PublicCaseDetail[];
       if (this.profile) {
         this.profile.publishedCases = this.liveCaseDetails.length;
-        this.profile.activity = this.liveCaseDetails.map((item) => ({
-          id: `public-case-${item.id}`, kind: 'case', caseId: item.id,
-          title: 'Publicó un caso', message: 'Consulta la publicación pública de este caso.', published: item.published,
-        }));
+        this.profile.activity = this.buildProfileActivity(this.liveCaseDetails, updates);
         this.profile.following = summary?.following_count ?? this.profile.following;
         this.profile.followingProfile = summary?.viewer_followed_by ?? false;
       }
@@ -204,6 +199,35 @@ export class ProfilePage {
     } finally {
       this.liveRefreshPending = false;
     }
+  }
+
+  private buildProfileActivity(cases: PublicCaseDetail[], updates: PublicProfileUpdate[]): PublicProfileActivity[] {
+    const caseActivity: PublicProfileActivity[] = cases.map((item) => ({
+      id: `public-case-${item.id}`,
+      kind: 'case',
+      caseId: item.id,
+      title: 'Publicó un caso',
+      message: 'Consulta la publicación pública de este caso.',
+      published: item.published,
+    }));
+    const updateActivity: PublicProfileActivity[] = updates.map((update) => ({
+      id: update.id,
+      kind: 'update',
+      caseId: update.case_id,
+      title: 'Actualización del caso',
+      message: update.body_public,
+      published: this.formatActivityDate(update.published_at),
+    }));
+    return [...updateActivity, ...caseActivity];
+  }
+
+  private formatActivityDate(value: string): string {
+    const publishedAt = new Date(value);
+    if (Number.isNaN(publishedAt.getTime())) return 'Reciente';
+    const elapsed = Date.now() - publishedAt.getTime();
+    if (elapsed < 60 * 60 * 1000) return 'Hace unos minutos';
+    if (elapsed < 24 * 60 * 60 * 1000) return 'Hoy';
+    return new Intl.DateTimeFormat('es-DO', { day: 'numeric', month: 'short' }).format(publishedAt);
   }
 
   private get visibleActivity(): Array<PublicProfileActivity & { caseDetail: PublicCaseDetail }> {

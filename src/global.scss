@@ -10,6 +10,8 @@
 @use './app/features/profile/pages/change-password.page';
 @use './app/features/profile/pages/connected-devices.page';
 @use './app/features/profile/pages/settings.page';
+@use './app/features/profile/pages/my-contributions.page';
+@use './app/features/profile/pages/received-invitations.page';
 @use './app/features/profile/pages/help.page';
 @use './app/features/profile/pages/restricted-account.page';
 @use './app/features/content-unavailable/pages/content-unavailable.page';
@@ -123,6 +125,29 @@ body {
   font-family: var(--ion-font-family);
   color: var(--app-text);
   background: var(--app-background);
+}
+
+/*
+ * Evita el zoom automático al enfocar campos en WebViews móviles.
+ * Regla global y reversible: al quitar este bloque se restaura el tamaño previo.
+ */
+@media (max-width: 767px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  textarea,
+  select,
+  ion-input,
+  ion-input::part(native),
+  ion-textarea,
+  ion-textarea::part(native),
+  ion-select,
+  ion-select::part(text) {
+    font-size: 16px !important;
+  }
+}
+
+/* Mantiene despejada la zona del teclado; la navegación reaparece al cerrarlo. */
+html.keyboard-open app-bottom-navigation {
+  display: none !important;
 }
 
 /* Tema oscuro global: se aplica a todas las rutas Ionic y a las pantallas propias. */

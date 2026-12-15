@@ -60,7 +60,7 @@
             @for (invitation of invitations; track invitation.id) {
               <article class="member-row team-invitation-row">
                 <span class="member-avatar invitation-avatar"><ion-icon name="mail-outline" aria-hidden="true"></ion-icon></span>
-                <span class="team-member-copy"><strong>{{ invitation.email }}</strong><small>{{ invitation.id }} · Pendiente de respuesta</small></span>
+                <span class="team-member-copy"><strong>{{ invitation.email }}</strong><small>Pendiente de respuesta</small></span>
                 <em class="role-pill">Pendiente</em>
                 <div class="team-invitation-actions">
                   <button class="team-menu-trigger" type="button" [attr.aria-label]="'Opciones de invitación para ' + invitation.email" [attr.aria-expanded]="openMenuId === invitation.id" (click)="toggleMenu(invitation.id, $event)">
@@ -79,7 +79,7 @@
         <form class="panel-card invite-card" #inviteForm="ngForm" (ngSubmit)="prepareInvitation()">
           <span class="eyebrow">INVITAR A COLABORAR</span>
           <h2>Invita a una persona</h2>
-          <p>La invitación pendiente aparecerá en el equipo de este expediente.</p>
+          <p>Debe tener una cuenta WayFinder con el correo confirmado. La invitación aparecerá en sus Avisos y en Configuración → Invitaciones recibidas.</p>
           <label
             >Correo electrónico<input
               name="inviteEmail"
@@ -102,11 +102,6 @@
           ><button class="primary-button" type="submit" [disabled]="inviteForm.invalid">
             <ion-icon name="mail-outline"></ion-icon> Enviar invitación</button
           >
-          @if (inviteSent && invitationShareLink) {
-            <small class="invite-feedback">Si no recibieron el correo, copia este enlace y envíaselo a la persona invitada.</small>
-            <input aria-label="Enlace de invitación" [value]="invitationShareLink" readonly />
-            <button class="secondary-button" type="button" (click)="copyInvitationLink()">Copiar enlace</button>
-          }
         </form>
       </div>
       @if (feedback) {

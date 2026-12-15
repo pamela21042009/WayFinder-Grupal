@@ -48,6 +48,14 @@ const appRoutes: Routes = [
     loadComponent: () => import('./features/profile/pages/connections.page').then((m) => m.ConnectionsPage),
   },
   {
+    path: 'account/contributions',
+    loadComponent: () => import('./features/profile/pages/my-contributions.page').then((m) => m.MyContributionsPage),
+  },
+  {
+    path: 'account/invitations',
+    loadComponent: () => import('./features/profile/pages/received-invitations.page').then((m) => m.ReceivedInvitationsPage),
+  },
+  {
     path: 'account/security/password',
     loadComponent: () => import('./features/profile/pages/change-password.page').then((m) => m.ChangePasswordPage),
   },
@@ -159,9 +167,7 @@ const appRoutes: Routes = [
   },
   {
     path: 'invitations/:invitationId',
-    data: { view: 'invitation-received' },
-    loadComponent: () =>
-      import('./features/casework/pages/invitation-received.page').then((m) => m.InvitationReceivedPage),
+    redirectTo: 'account/invitations',
   },
   {
     path: 'moderation',

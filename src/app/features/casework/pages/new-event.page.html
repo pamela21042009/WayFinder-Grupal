@@ -28,7 +28,7 @@
             <div>
               <span class="eyebrow">NUEVO REGISTRO</span>
               <h2>¿Qué ocurrió en el caso?</h2>
-              <p>Esta nota solo será visible para los colaboradores autorizados.</p>
+          <p>Este evento solo será visible para los colaboradores autorizados.</p>
             </div>
           </div>
           <label class="event-field"
@@ -40,20 +40,14 @@
               maxlength="100"
               placeholder="Ej. Se recibió información adicional"
           /></label>
-          <label class="event-field"
-            >Fecha y hora <span>*</span
-            ><app-date-time-picker
-              [value]="eventDate"
-              (valueChange)="setEventDate($event)"
-              presentation="date-time"
-              ariaLabel="Seleccionar fecha y hora del evento"
-              [invalid]="!!eventDateError"
-              title="Selecciona fecha y hora"
-              confirmText="Usar fecha y hora"
-          /></label>
-          @if (eventDateError) {
-          <p class="field-error" role="alert">{{ eventDateError }}</p>
-          }
+          <div class="event-field">
+            Fecha y hora de registro
+            <div class="event-auto-time">
+              <ion-icon name="time-outline" aria-hidden="true"></ion-icon>
+              <strong>{{ eventDateDisplay }}</strong>
+            </div>
+            <small>Se asigna automáticamente al guardar. Si el hecho ocurrió antes, indícalo en la descripción.</small>
+          </div>
           <fieldset class="event-type-field">
             <legend>Tipo de evento <span>*</span></legend>
             <div class="event-type-options">
@@ -91,8 +85,9 @@
           </aside>
           <div class="event-create-actions">
             <a class="secondary-button" [routerLink]="eventBackLink" [queryParams]="eventBackQueryParams">Cancelar</a
-            ><button class="primary-button" type="submit">
-              <ion-icon name="add-outline" aria-hidden="true"></ion-icon> Agregar a la cronología
+            ><button class="primary-button" type="submit" [disabled]="entrySaving">
+              <ion-icon [name]="entrySaving ? 'time-outline' : 'add-outline'" aria-hidden="true"></ion-icon>
+              {{ entrySaving ? 'Guardando evento…' : 'Agregar a la cronología' }}
             </button>
           </div>
           @if (actionError) { <p class="field-error" role="alert">{{ actionError }}</p> }

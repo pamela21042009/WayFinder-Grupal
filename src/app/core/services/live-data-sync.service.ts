@@ -2,7 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import type { RealtimeChannel, RealtimePostgresChangesPayload } from '@supabase/supabase-js';
 import { SupabaseService } from './supabase.service';
 
-export type LiveDataTopic = 'feed' | 'comments' | 'social' | 'connections' | 'saved' | 'profile' | 'notifications' | 'resume';
+export type LiveDataTopic = 'feed' | 'comments' | 'social' | 'connections' | 'saved' | 'profile' | 'notifications' | 'casework' | 'resume';
 
 export interface LiveDataEvent {
   topic: LiveDataTopic;
@@ -88,6 +88,7 @@ export class LiveDataSyncService {
     listen('saved_cases', 'saved', userId ? `user_id=eq.${userId}` : undefined);
     listen('profiles', 'profile');
     if (userId) listen('notifications', 'notifications', `recipient_user_id=eq.${userId}`);
+    if (userId) listen('case_timeline_events', 'casework');
 
     this.channel = channel.subscribe((status) => {
       this.realtimeConnected.set(status === 'SUBSCRIBED');

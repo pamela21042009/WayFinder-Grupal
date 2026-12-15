@@ -21,7 +21,6 @@ export class CaseCollaboratorsPage extends CaseworkPageState {
   private readonly team = inject(CaseTeamService);
   teamMembers: CaseTeamMember[] = [];
   teamInvitations: CaseTeamInvitation[] = [];
-  invitationShareLink = '';
 
   openMenuId: string | null = null;
   confirmation: { kind: 'member' | 'invitation'; id: string; name: string } | null = null;
@@ -98,28 +97,13 @@ export class CaseCollaboratorsPage extends CaseworkPageState {
     const email = this.inviteEmail.trim();
     if (!email) return;
     this.actionError = '';
-    this.invitationShareLink = '';
     try {
       const result = await this.team.invite(this.caseId, email);
-      this.invitationShareLink = result.invitationUrl || `${window.location.origin}/invitations/${encodeURIComponent(result.token)}`;
-      this.feedback = result.emailSent
-        ? `Correo enviado a ${email}. La invitación vence en ${result.expiresInDays} días.`
-        : `La invitación se guardó, pero no se pudo enviar el correo. Copia el enlace y envíaselo a ${email}.`;
+      this.feedback = `Invitación enviada a los Avisos de ${email}. Vence en ${result.expiresInDays} días.`;
       this.inviteEmail = '';
-      this.inviteSent = true;
       await this.loadTeam();
     } catch (error) {
       this.actionError = error instanceof Error ? error.message : 'No se pudo crear la invitación.';
-    }
-  }
-
-  async copyInvitationLink(): Promise<void> {
-    if (!this.invitationShareLink) return;
-    try {
-      await navigator.clipboard.writeText(this.invitationShareLink);
-      this.feedback = 'Enlace copiado. Envíalo solo al correo invitado.';
-    } catch {
-      this.actionError = 'No se pudo copiar automáticamente. Selecciona y copia el enlace mostrado.';
     }
   }
 

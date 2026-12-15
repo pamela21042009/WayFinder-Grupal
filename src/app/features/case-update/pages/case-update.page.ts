@@ -1,5 +1,5 @@
 import { Location } from '@angular/common';
-import { Component, OnDestroy, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnDestroy, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { IonContent, IonIcon, IonToast } from '@ionic/angular';
@@ -14,6 +14,7 @@ import {
   notificationsOutline,
   sendOutline,
   shieldCheckmarkOutline,
+  timeOutline,
   trashOutline,
   warningOutline,
 } from 'ionicons/icons';
@@ -21,6 +22,8 @@ import { publicCaseDetails, type PublicCaseDetail } from '../../case-detail/data
 import { BackButtonComponent } from '../../../shared/components/back-button/back-button.component';
 import { BrandMarkComponent } from '../../../shared/components/brand-mark/brand-mark.component';
 import { CaseUpdateDraftsService } from '../../../core/services/case-update-drafts.service';
+import { PublicCasesService } from '../../../core/services/public-cases.service';
+import { SocialBackendService } from '../../../core/services/social-backend.service';
 
 interface UpdateAttachment {
   file: File;
@@ -38,6 +41,7 @@ addIcons({
   notificationsOutline,
   sendOutline,
   shieldCheckmarkOutline,
+  timeOutline,
   trashOutline,
   warningOutline,
 });
@@ -52,6 +56,9 @@ export class CaseUpdatePage implements OnDestroy {
   private readonly location = inject(Location);
   private readonly router = inject(Router);
   private readonly drafts = inject(CaseUpdateDraftsService);
+  private readonly publicCases = inject(PublicCasesService);
+  private readonly social = inject(SocialBackendService);
+  private readonly changeDetector = inject(ChangeDetectorRef);
   private draftReady: Promise<void> = Promise.resolve();
   private formEdited = false;
   readonly cases = publicCaseDetails;
@@ -65,12 +72,37 @@ export class CaseUpdatePage implements OnDestroy {
   toastOpen = false;
   toastMessage = '';
   submitting = false;
+  published = false;
   draftSaved = false;
+  caseLoading = true;
 
   constructor() {
-    this.caseDetail = this.cases.find((item) => item.id === (this.route.snapshot.paramMap.get('id') ?? ''));
+    const caseId = this.route.snapshot.paramMap.get('id') ?? '';
+    const navigationState = history.state as { updateCase?: PublicCaseDetail };
+    const passedCase = navigationState.updateCase?.id === caseId ? navigationState.updateCase : undefined;
+    this.caseDetail = passedCase
+      ?? this.cases.find((item) => item.id === caseId)
+      ?? (caseId === 'WF-EJEMPLO-01' ? this.cases[0] : undefined);
     if (this.caseDetail) {
       this.draftReady = this.restoreDraft(this.caseDetail.id);
+      this.caseLoading = false;
+    } else if (/^[0-9a-f-]{36}$/i.test(caseId)) {
+      void this.loadPublishedCase(caseId);
+    } else {
+      this.caseLoading = false;
+    }
+  }
+
+  private async loadPublishedCase(caseId: string): Promise<void> {
+    this.caseLoading = true;
+    try {
+      this.caseDetail = await this.publicCases.getPublishedCase(caseId) ?? undefined;
+      if (this.caseDetail) this.draftReady = this.restoreDraft(this.caseDetail.id);
+    } catch {
+      this.caseDetail = undefined;
+    } finally {
+      this.caseLoading = false;
+      this.changeDetector.markForCheck();
     }
   }
 
@@ -102,19 +134,18 @@ export class CaseUpdatePage implements OnDestroy {
     const additions: UpdateAttachment[] = [];
     for (const file of files.slice(0, slots)) {
       const isImage = ['image/jpeg', 'image/png', 'image/webp'].includes(file.type);
-      const isVideo = file.type === 'video/mp4';
-      if (!isImage && !isVideo) {
-        this.attachmentError = 'Usa imágenes JPG, PNG o WEBP, o videos MP4.';
+      if (!isImage) {
+        this.attachmentError = 'Por ahora solo puedes adjuntar fotos JPG, PNG o WebP.';
         continue;
       }
-      if (file.size > 10 * 1024 * 1024) {
-        this.attachmentError = `${file.name} supera el máximo de 10 MB.`;
+      if (file.size > 5 * 1024 * 1024) {
+        this.attachmentError = `${file.name} supera el máximo de 5 MB.`;
         continue;
       }
       const duplicate = this.attachments.some(({ file: selected }) =>
         selected.name === file.name && selected.size === file.size && selected.lastModified === file.lastModified,
       );
-      if (!duplicate) additions.push({ file, previewUrl: URL.createObjectURL(file), kind: isImage ? 'image' : 'video' });
+      if (!duplicate) additions.push({ file, previewUrl: URL.createObjectURL(file), kind: 'image' });
     }
     this.attachments = [...this.attachments, ...additions];
     if (additions.length) this.markDraftEdited();
@@ -154,6 +185,7 @@ export class CaseUpdatePage implements OnDestroy {
       });
       this.draftSaved = true;
       this.showToast('Borrador guardado en este navegador para este caso.');
+      this.changeDetector.markForCheck();
     } catch (error) {
       const reason = error instanceof Error ? error.message : 'Inténtalo de nuevo.';
       this.showToast(`No se pudo guardar el borrador. ${reason}`);
@@ -178,16 +210,70 @@ export class CaseUpdatePage implements OnDestroy {
       });
       this.draftSaved = true;
       if (draft.description || draft.attachments.length) this.showToast('Se recuperó el borrador guardado para este caso.');
+      this.changeDetector.markForCheck();
     } catch {
       // La pantalla sigue disponible aunque el almacenamiento local no responda.
     }
   }
 
-  publish(): void {
+  async publish(): Promise<void> {
     if (!this.caseDetail || this.description.trim().length < 10 || !this.sharingConfirmed || this.submitting) return;
+    if (this.caseDetail.isSample) {
+      this.showToast('Los casos de ejemplo no aceptan publicaciones. Abre un caso publicado de tu cuenta.');
+      return;
+    }
+    if (this.attachments.length) {
+      if (this.attachments.some(({ kind }) => kind !== 'image')) {
+        this.attachmentError = 'Quita los videos del borrador. Las actualizaciones admiten fotos JPG, PNG o WebP.';
+        this.changeDetector.markForCheck();
+        return;
+      }
+    }
+
     this.submitting = true;
-    this.showToast('La actualización está lista, pero todavía no se ha publicado.');
-    window.setTimeout(() => (this.submitting = false), 1200);
+    this.attachmentError = '';
+    this.changeDetector.markForCheck();
+    let uploadedPaths: string[] = [];
+    try {
+      await this.draftReady;
+      uploadedPaths = await this.publicCases.uploadCaseUpdatePhotos(
+        this.caseDetail.id,
+        this.attachments.map(({ file }) => file),
+      );
+      await this.social.publishCaseUpdate(this.caseDetail.id, this.description, this.notifyFollowers, uploadedPaths);
+      this.published = true;
+      try {
+        await this.drafts.remove(this.caseDetail.id);
+        this.draftSaved = false;
+      } catch {
+        // La publicación ya quedó confirmada en Supabase; un fallo local al limpiar no la revierte.
+      }
+      const caseId = this.caseDetail.id;
+      await this.router.navigate(['/cases', caseId], { state: { caseUpdatePublished: true } });
+    } catch (error) {
+      const status = (error as { status?: number } | null)?.status;
+      if (uploadedPaths.length && status !== undefined && status >= 400 && status < 500) {
+        await this.publicCases.removeCasePhotos(uploadedPaths);
+      }
+      if (this.published) {
+        this.showToast('La actualización ya se publicó. Vuelve al caso para verla.');
+        return;
+      }
+      const message = error instanceof Error ? error.message : '';
+      if (/Solo el Responsable|owner|permission denied|not authorized/i.test(message)) {
+        this.showToast('Solo el Responsable puede publicar esta actualización.');
+      } else if (/Publica el caso|no longer|not available/i.test(message)) {
+        this.showToast('Este caso ya no está disponible para publicar actualizaciones.');
+      } else if (/5 MB|image|Foto|foto|pertenecen a este caso|menores o de edad desconocida|autorización pública/i.test(message)) {
+        this.attachmentError = message;
+        this.changeDetector.markForCheck();
+      } else {
+        this.showToast('No se pudo publicar la actualización. Revisa tu conexión e inténtalo de nuevo.');
+      }
+    } finally {
+      this.submitting = false;
+      this.changeDetector.markForCheck();
+    }
   }
 
   showToast(message: string): void {

@@ -61,7 +61,7 @@ serve(async (request) => {
       return json(request, { attachmentId: attachment.id, mimeType: 'image/png', processingStatus: 'clean' });
     }
 
-    if (action === 'download') {
+    if (action === 'view' || action === 'download') {
       stage = 'attachment_read';
       const attachmentId = String(form.get('attachmentId') ?? '');
       const { data: attachment, error: attachmentError } = await actor.from('report_attachments')
@@ -73,7 +73,11 @@ serve(async (request) => {
       });
       if (auditError) return json(request, { error: 'audit_unavailable' }, 503);
       stage = 'signed_url';
-      const { data: signed, error } = await admin.storage.from('report-attachments').createSignedUrl(attachment.object_path, 300, { download: true });
+      const { data: signed, error } = await admin.storage.from('report-attachments').createSignedUrl(
+        attachment.object_path,
+        300,
+        action === 'download' ? { download: true } : { download: false },
+      );
       if (error || !signed) return json(request, { error: 'attachment_unavailable' }, 404);
       return json(request, { signedUrl: signed.signedUrl, expiresInSeconds: 300 });
     }

@@ -8,22 +8,40 @@
       <h1>Recibimos tu aporte</h1>
       <p>El equipo del caso podrá revisarlo. El envío no confirma la información ni la convierte en evidencia.</p>
       <div class="reference-box">
-        <span>CÓDIGO PRIVADO PARA CONSULTAR EL ESTADO</span><strong>{{ reportTrackingToken }}</strong>
+        <span>CÓDIGO PRIVADO PARA CONSULTAR EL ESTADO</span>
+        <div class="reference-code-row">
+          <strong [attr.aria-label]="'Código privado: ' + reportTrackingTokenPreview">{{ reportTrackingTokenPreview }}</strong>
+          <button class="copy-private-code" type="button" (click)="copyReportTrackingToken()" [disabled]="reportTrackingTokenCopying" [attr.aria-label]="reportTrackingTokenCopying ? 'Copiando código' : reportTrackingTokenCopied ? 'Código copiado' : 'Copiar código privado'">
+            <ion-icon [name]="reportTrackingTokenCopying ? 'time-outline' : reportTrackingTokenCopied ? 'checkmark-circle-outline' : 'copy-outline'" aria-hidden="true"></ion-icon>
+            {{ reportTrackingTokenCopying ? 'Copiando…' : reportTrackingTokenCopied ? 'Copiado' : 'Copiar código' }}
+          </button>
+        </div>
         @if (reportReference) { <small>Referencia: {{ reportReference }}</small> }
         <small>Guarda este código. Solo tú deberías compartirlo.</small>
+        @if (reportTrackingTokenCopied) { <small class="copy-code-feedback" role="status">Copiaste el código completo.</small> }
       </div>
-      @if (visitorReportStatus) { <p role="status">Estado actual del aporte: <strong>{{ visitorReportStatus }}</strong></p> }
-      @if (reportStatusLoading) { <p>Consultando el estado del aporte…</p> }
-      @if (actionError) { <p class="field-error" role="alert">{{ actionError }}</p> }
-      <button class="secondary-button" type="button" (click)="loadVisitorReportStatus()" [disabled]="reportStatusLoading">Consultar estado</button>
+      <div class="visitor-report-state" aria-live="polite">
+        @if (visitorReportStatus) { <p role="status">Estado actual del aporte: <strong>{{ visitorReportStatus }}</strong></p> }
+        @if (reportStatusLoading) { <p>Consultando el estado del aporte…</p> }
+        @if (actionError) { <p class="field-error" role="alert">{{ actionError }}</p> }
+      </div>
+      <div class="success-card-actions">
+        <button class="secondary-button status-query-button" type="button" (click)="loadVisitorReportStatus()" [disabled]="reportStatusLoading">
+          {{ reportStatusLoading ? 'Consultando…' : 'Consultar estado' }}
+        </button>
+        <div class="success-actions">
+          @if (publicCaseId) { <a class="primary-button" [routerLink]="['/cases', publicCaseId]"><ion-icon name="eye-outline"></ion-icon> Volver al caso público</a> }
+          <a class="secondary-button" routerLink="/home">Volver al inicio</a>
+        </div>
+      </div>
       } @else {
       <h1>No se envió ningún aporte</h1>
       <p>Para enviar información, vuelve a abrir el formulario desde un caso público.</p>
-      }
       <div class="success-actions">
         @if (publicCaseId) { <a class="primary-button" [routerLink]="['/cases', publicCaseId]"><ion-icon name="eye-outline"></ion-icon> Volver al caso público</a> }
         <a class="secondary-button" routerLink="/home">Volver al inicio</a>
       </div>
+      }
     </section>
   </main>
 </ion-content>
