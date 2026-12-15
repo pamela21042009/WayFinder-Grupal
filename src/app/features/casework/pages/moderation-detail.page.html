@@ -1,0 +1,42 @@
+<ion-content class="casework-content" [fullscreen]="true">
+  <main class="casework-page">
+    <app-casework-page-header [view]="'moderation-detail'" [state]="this"></app-casework-page-header>
+    <section class="content-section moderation-screen moderation-detail-screen">
+      <div class="moderation-title moderation-detail-title">
+        <div><span class="eyebrow">REVISIÓN ASIGNADA · {{ moderationTarget?.id ?? complaintId }}</span><h1>Revisión confidencial</h1><p>Registra una decisión para la solicitud que te asignaron.</p></div>
+        <span class="review-flag">{{ moderationTarget?.status ?? 'No disponible' }}</span>
+      </div>
+      @if (actionError) { <p class="field-error" role="alert">{{ actionError }}</p> }
+      @if (moderationTarget; as item) {
+      <div class="moderation-detail-grid">
+        <article class="panel-card complaint-content">
+          <span class="eyebrow">{{ item.targetType === 'withdrawal_request' ? 'SOLICITUD DE PRIVACIDAD' : item.targetType === 'support_request' ? 'SOLICITUD DE SOPORTE' : 'DENUNCIA' }}</span>
+          <h2>{{ item.reason || item.category || 'Solicitud de revisión' }}</h2>
+          @if (item.target_id) { <p>Referencia del contenido: {{ item.target_id }}</p> }
+          @if (item.details || item.message || item.sensitive_details) {
+            <div class="complaint-submitted-details"><span class="eyebrow">DETALLES PRIVADOS</span><p>{{ item.details || item.message || item.sensitive_details }}</p></div>
+          }
+          @if (item.contact_data?.email) { <div class="complaint-contact-detail"><ion-icon name="mail-outline"></ion-icon><span><small>Contacto para esta solicitud</small><strong>{{ item.contact_data.email }}</strong></span></div> }
+          <div class="moderator-context"><strong>Revisión humana</strong><p>La denuncia o solicitud contiene alegaciones pendientes de revisión. Registra una evaluación; no confirma automáticamente los hechos ni aplica acciones públicas.</p></div>
+        </article>
+        <form class="panel-card moderation-decision" (ngSubmit)="saveModeration()">
+          <span class="eyebrow">DECISIÓN DE REVISIÓN</span><h2>Registrar evaluación</h2>
+          <label>Resultado <span>*</span>
+            <select name="moderationDecision" [(ngModel)]="moderationDecision" required>
+              <option value="" disabled>Selecciona una acción</option>
+              <option>Solicitar más contexto</option>
+              <option>Aplicar medida de protección</option>
+              <option>Descartar denuncia</option>
+              <option>No se identifica infracción en esta revisión</option>
+            </select>
+          </label>
+          <label>Nota interna <span>*</span><textarea name="moderationNote" [(ngModel)]="moderationNote" required minlength="5" maxlength="3000" rows="5" placeholder="Registra el motivo de la decisión."></textarea></label>
+          @if (restrictionFormError) { <p class="restriction-validation-error" role="alert">{{ restrictionFormError }}</p> }
+          <button class="primary-button" type="submit">Guardar decisión</button>
+          @if (moderationSaved) { <p class="inline-success" role="status">La decisión quedó guardada en Supabase.</p> }
+        </form>
+      </div>
+      } @else if (!actionError) { <p>Cargando solicitud asignada…</p> }
+    </section>
+  </main>
+</ion-content>

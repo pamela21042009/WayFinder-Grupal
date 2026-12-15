@@ -1,0 +1,61 @@
+<ion-content class="casework-content" [fullscreen]="true">
+  <main class="casework-page">
+    <app-casework-page-header [view]="'analysis'" [state]="this"></app-casework-page-header>
+    <section class="content-section">
+      <button class="back-link" type="button" (click)="goBack(['/my-cases', caseId])">
+        <ion-icon name="arrow-back-outline"></ion-icon> Volver al expediente
+      </button>
+      <div class="detail-hero compact-hero">
+        <div class="case-avatar hero-avatar"><ion-icon name="sparkles-outline"></ion-icon></div>
+        <div class="hero-copy">
+          <span class="eyebrow">EXPEDIENTE PRIVADO · {{ caseId }}</span>
+          <h1>Análisis de pistas</h1>
+          <p>Sugerencias privadas para revisión humana</p>
+        </div>
+        <button class="primary-button compact" type="button" [disabled]="caseworkLoading" (click)="runCaseAnalysis()">{{ caseworkLoading ? 'Analizando…' : 'Analizar reportes' }}</button>
+      </div>
+      <nav class="case-nav" aria-label="Secciones del expediente">
+        <a [routerLink]="['/my-cases', caseId]">Resumen</a
+        ><a class="active" [routerLink]="['/my-cases', caseId, 'analysis']">Análisis</a
+        ><a [routerLink]="['/my-cases', caseId, 'timeline']">Cronología</a
+        ><a [routerLink]="['/my-cases', caseId, 'collaborators']">Equipo</a
+        ><a [routerLink]="['/my-cases', caseId, 'history']">Historial</a
+        ><a [routerLink]="['/my-cases', caseId, 'settings']">Ajustes</a>
+      </nav>
+      <div class="analysis-banner">
+        <ion-icon name="information-circle-outline"></ion-icon>
+        <p>
+          El análisis solo sugiere posibles coincidencias entre reportes del expediente. No verifica identidades ni constituye evidencia; revisa siempre la información original.
+        </p>
+      </div>
+      <div class="analysis-summary">
+        <div>
+          <span class="eyebrow">SUGERENCIAS DISPONIBLES</span><strong>{{ analysisSuggestions.length }}</strong><span>resultados del expediente</span>
+        </div>
+        <span class="analysis-status">Guardadas en Supabase</span>
+      </div>
+      @if (analysisMessage) { <p class="inline-success" role="status">{{ analysisMessage }}</p> }
+      @if (actionError) { <p class="field-error" role="alert">{{ actionError }}</p> }
+      <div class="suggestion-list">
+        @for (suggestion of analysisSuggestions; track suggestion.id) {
+        <article class="suggestion-card">
+          <div class="suggestion-top">
+            <span class="suggestion-tag">{{ suggestion.suggestion_type === 'possible_duplicate' ? 'POSIBLE DUPLICADO' : 'POSIBLE SIMILITUD' }}</span
+            ><span class="match-score">{{ suggestion.human_review_status === 'pending' ? 'Pendiente de revisión' : 'Revisión registrada' }}</span>
+          </div>
+          <h2>Reporte {{ suggestion.source_report_id }}</h2>
+          <p>{{ suggestion.explanation }}</p>
+          <div class="suggestion-reason">
+            <strong>Otro reporte relacionado</strong><span>{{ suggestion.compared_report_id }}</span
+            ><small>No es una confirmación; el equipo debe revisar el contenido original.</small>
+          </div>
+          <div class="suggestion-actions">
+            <a class="secondary-button" [routerLink]="['/my-cases', caseId, 'reports', suggestion.source_report_id]">Ver reporte</a
+            ><button class="primary-button" type="button" [disabled]="suggestion.human_review_status !== 'pending'" (click)="reviewAnalysisSuggestion(suggestion.id, 'relevant')">Marcar para revisión</button>
+          </div>
+        </article>
+        } @empty { <p class="empty-state">Todavía no hay sugerencias. Usa “Analizar reportes” cuando el expediente tenga al menos dos aportes.</p> }
+      </div>
+    </section>
+  </main>
+</ion-content>

@@ -1,0 +1,73 @@
+<article class="case-card">
+  <header class="post-header">
+    @if (authorAvatarAvailable) { <img class="author-avatar" [src]="post.authorAvatar" alt="" (error)="markAuthorAvatarUnavailable()" /> }
+    @else { <div class="author-avatar" aria-hidden="true">{{ post.authorInitials }}</div> }
+    <div class="post-author">
+      <a class="post-author-profile" [routerLink]="['/profile', post.authorUsername]">{{ post.author }}</a>
+      <span>{{ post.published }} <span aria-hidden="true">·</span> <ion-icon name="globe-outline" aria-label="Público"></ion-icon>@if (post.isSample) { <small class="sample-data-label">Datos de muestra</small> }</span>
+    </div>
+    <div class="post-menu-container">
+      <button class="icon-action post-menu" type="button" [attr.aria-label]="'Más opciones para la publicación de ' + post.subject" aria-haspopup="menu" [attr.aria-expanded]="menuOpen" [attr.aria-controls]="'post-options-' + post.id" (click)="toggleMenu($event)">
+        <ion-icon name="ellipsis-horizontal" aria-hidden="true"></ion-icon>
+      </button>
+      @if (menuOpen) {
+        <div class="post-options-menu" [id]="'post-options-' + post.id" role="menu" [attr.aria-label]="'Opciones del caso de ' + post.subject">
+          <button type="button" role="menuitem" (click)="toggleSaved()">
+            <ion-icon [name]="(post.saved ?? savedContent.isCaseSaved(post.id)) ? 'bookmark' : 'bookmark-outline'" aria-hidden="true"></ion-icon>
+            <span>{{ (post.saved ?? savedContent.isCaseSaved(post.id)) ? 'Quitar de guardados' : 'Guardar caso' }}</span>
+          </button>
+          <button type="button" role="menuitem" (click)="toggleFollowing()">
+            <ion-icon [name]="post.following ? 'notifications-off-outline' : 'notifications-outline'" aria-hidden="true"></ion-icon>
+            <span>{{ post.following ? 'Dejar de seguir caso' : 'Seguir caso' }}</span>
+          </button>
+          <button class="report-menu-action" type="button" role="menuitem" (click)="report()">
+            <ion-icon name="flag-outline" aria-hidden="true"></ion-icon>
+            <span>Denunciar publicación</span>
+          </button>
+        </div>
+      }
+    </div>
+  </header>
+
+  <div class="case-content">
+    @if (post.image) {
+    <div class="case-image-wrap">
+      <a class="case-image-link" [routerLink]="['/cases', post.id]" [attr.aria-label]="'Ver el caso de ' + post.subject">
+        @if (post.image) {
+        <img class="case-image" [src]="post.image" [alt]="'Fotografía de ' + post.subject" loading="lazy" />
+        } @else { <span class="case-image-placeholder" aria-label="Sin foto pública"><ion-icon name="information-circle" aria-hidden="true"></ion-icon></span> }
+      </a>
+    </div>
+    }
+    <div class="case-details">
+      <h2><a [routerLink]="['/cases', post.id]">{{ post.subject }}</a></h2>
+      <ul class="case-meta">
+        <li><ion-icon name="location-outline" aria-hidden="true"></ion-icon><span>Última referencia pública: {{ post.city }}</span></li>
+        <li><ion-icon name="calendar-outline" aria-hidden="true"></ion-icon><span>Reportado: {{ post.reported }}</span></li>
+      </ul>
+      <p class="case-description">{{ post.description }}</p>
+    </div>
+  </div>
+
+  <div class="case-actions" aria-label="Interacciones de la publicación">
+    <button type="button" [disabled]="!restrictions.canUse('like') || post.reactionPending" [class.liked]="post.liked" [attr.aria-pressed]="post.liked" [attr.aria-label]="post.liked ? 'Quitar reacción' : 'Reaccionar'" [attr.aria-busy]="post.reactionPending" (click)="reactionToggled.emit(post)">
+      <ion-icon [name]="post.liked ? 'heart' : 'heart-outline'" aria-hidden="true"></ion-icon><span>{{ formatCount(post.likes) }}</span>
+    </button>
+    <button type="button" [attr.aria-label]="'Ver ' + post.comments + ' comentarios'" (click)="commentsRequested.emit(post)">
+      <ion-icon name="chatbubble-outline" aria-hidden="true"></ion-icon><span>{{ post.comments }}</span>
+    </button>
+    <button class="share-action" type="button" aria-label="Compartir caso" (click)="shareRequested.emit(post)">
+      <ion-icon name="share-social-outline" aria-hidden="true"></ion-icon><span>Compartir</span>
+    </button>
+    <button class="information-action" type="button" (click)="informationRequested.emit(post)">
+      <ion-icon name="information-circle" aria-hidden="true"></ion-icon><span>Tengo información</span>
+    </button>
+  </div>
+
+  @if (post.update) {
+    <aside class="case-update">
+      <div class="update-heading"><ion-icon name="megaphone-outline" aria-hidden="true"></ion-icon><strong>Actualización del caso</strong><span>Hace 1 día</span></div>
+      <p>{{ post.update }}</p>
+    </aside>
+  }
+</article>

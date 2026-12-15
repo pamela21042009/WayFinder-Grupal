@@ -1,0 +1,78 @@
+<ion-content class="invitations-content" [fullscreen]="true">
+  <main class="invitations-page">
+    <header class="invitations-header">
+      <app-back-button ariaLabel="Volver a configuración" routerLink="/settings" variant="large"></app-back-button>
+      <app-brand-mark brandClass="invitations-brand" destination="/home" [imageSize]="43"></app-brand-mark>
+      <span aria-hidden="true"></span>
+    </header>
+
+    <section class="invitations-intro">
+      <span class="eyebrow">CUENTA Y EXPEDIENTES</span>
+      <h1>Invitaciones recibidas</h1>
+      <p>Revisa quién te invita y decide si quieres colaborar en su expediente.</p>
+    </section>
+
+    @if (loading) {
+      <section class="invitation-state" aria-live="polite">
+        <ion-spinner class="state-spinner" name="crescent" aria-hidden="true"></ion-spinner>
+        <h2>Buscando invitaciones</h2>
+        <p>Estamos revisando las invitaciones asociadas al correo de tu cuenta.</p>
+      </section>
+    } @else if (loadError) {
+      <section class="invitation-state error-state" role="alert">
+        <ion-icon class="state-icon" name="mail-outline" aria-hidden="true"></ion-icon>
+        <h2>No se pudieron cargar</h2>
+        <p>{{ loadError }}</p>
+        <button class="retry-button" type="button" (click)="loadInvitations()">
+          <ion-icon name="refresh-outline" aria-hidden="true"></ion-icon> Intentar de nuevo
+        </button>
+      </section>
+    } @else if (!invitations.length) {
+      <section class="invitation-state">
+        <ion-icon class="state-icon" name="mail-outline" aria-hidden="true"></ion-icon>
+        <h2>No tienes invitaciones pendientes</h2>
+        <p>Esta bandeja revisa las invitaciones enviadas a <strong>{{ accountEmail }}</strong>. Si recibiste un aviso pero no aparece aquí, comprueba que estás usando la cuenta asociada a ese correo.</p>
+      </section>
+    } @else {
+      <section class="invitation-list" aria-label="Invitaciones pendientes">
+        @for (invitation of invitations; track invitation.invitation_id) {
+          <article class="invitation-card">
+            <div class="invitation-card-heading">
+              <span class="invitation-icon"><ion-icon name="mail-outline" aria-hidden="true"></ion-icon></span>
+              <div class="invitation-summary">
+                <div class="invitation-summary-topline">
+                  <span class="invitation-kicker">INVITACIÓN AL EXPEDIENTE</span>
+                  <span class="pending-label" [class.expired-label]="isExpired(invitation)">{{ isExpired(invitation) ? 'Vencida' : 'Pendiente' }}</span>
+                </div>
+                <h2>{{ invitation.case_label }}</h2>
+                <p class="inviter-copy"><strong>{{ invitation.inviter_name }}</strong> te invita como Editor.</p>
+              </div>
+            </div>
+            <div class="invitation-dates">
+              <span><ion-icon name="time-outline" aria-hidden="true"></ion-icon> Enviada {{ invitation.created_at | date:'d MMM y' }}</span>
+              <span>Vence {{ invitation.expires_at | date:'d MMM y' }}</span>
+            </div>
+            <aside class="invitation-privacy-note">
+              <ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon>
+              <span>Al aceptar, podrás colaborar como Editor. Los datos de contacto de informantes siguen reservados al Responsable.</span>
+            </aside>
+            @if (isExpired(invitation)) {
+              <p class="expired-note">Esta invitación venció. Pídele al Responsable que te envíe una nueva desde el expediente.</p>
+            } @else {
+              <div class="invitation-actions">
+                <button class="decline-button" type="button" [disabled]="!!busyInvitationId" (click)="respond(invitation, false)">
+                  @if (busyInvitationId === invitation.invitation_id) { Procesando… } @else { <ion-icon name="close-outline" aria-hidden="true"></ion-icon> Rechazar }
+                </button>
+                <button class="accept-button" type="button" [disabled]="!!busyInvitationId" (click)="respond(invitation, true)">
+                  @if (busyInvitationId === invitation.invitation_id) { Procesando… } @else { <ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon> Aceptar invitación }
+                </button>
+              </div>
+            }
+          </article>
+        }
+      </section>
+    }
+  </main>
+</ion-content>
+
+<ion-toast [isOpen]="toastOpen" [message]="toastMessage" duration="2600" position="bottom" (didDismiss)="toastOpen = false"></ion-toast>

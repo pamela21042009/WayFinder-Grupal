@@ -1,0 +1,58 @@
+<ion-content class="created-content" [fullscreen]="true">
+  <main class="created-page">
+    <header class="created-header">
+      <app-brand-mark brandClass="created-brand" destination="/home" [imageSize]="38"></app-brand-mark>
+    </header>
+
+    @if (draft; as item) {
+      <section class="created-intro" aria-labelledby="created-title">
+        <span class="created-check"><ion-icon name="checkmark-circle" aria-hidden="true"></ion-icon></span>
+        <span class="created-eyebrow">REVISIÓN COMPLETADA</span>
+        <h1 id="created-title">¡Todo listo!</h1>
+        <p>{{ item.isPublished ? 'El caso se guardó y ya está publicado.' : 'El caso se guardó como borrador.' }}</p>
+      </section>
+
+      <aside class="created-notice"><ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon><p>La publicación muestra solo información pública y general. Las pistas y los datos privados se administran por separado.</p></aside>
+
+      <article class="created-case-card" aria-label="Resumen del caso revisado">
+        @if ((!item.isMinorCase || item.minorPublicInfoAuthorized) && item.primaryPhotoUrl) { <img class="created-case-photo" [src]="item.primaryPhotoUrl" alt="Foto de portada del caso" /> }
+        @else { <span class="created-case-placeholder"><ion-icon name="image-outline" aria-hidden="true"></ion-icon></span> }
+        <div class="created-case-info">
+          <span class="case-status"><ion-icon name="checkmark-circle" aria-hidden="true"></ion-icon>{{ item.isPublished ? 'Publicado' : 'Borrador guardado' }}</span>
+          <h2>{{ item.isMinorCase ? 'Persona menor de edad' : item.fullName }}</h2>
+          @if (item.approximateAge && !item.isMinorCase) { <p><ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon>Edad aproximada: {{ item.approximateAge }} años</p> }
+          <p><ion-icon name="calendar-clear-outline" aria-hidden="true"></ion-icon>{{ formattedDate }}</p>
+          <p><ion-icon name="location-outline" aria-hidden="true"></ion-icon>{{ item.city }}, {{ item.country }}</p>
+          @if (item.caseId) { <small>Referencia: {{ item.caseId }}</small> }
+        </div>
+      </article>
+
+      <section class="created-records" aria-label="Qué se preparará al registrar el caso">
+        <article><span><ion-icon name="eye-outline" aria-hidden="true"></ion-icon></span><div><strong>Publicación pública</strong><small>{{ item.isPublished ? 'Disponible para la comunidad con los datos públicos permitidos.' : 'Se mostrará cuando completes la publicación.' }}</small></div><ion-icon class="record-arrow" name="arrow-forward-outline" aria-hidden="true"></ion-icon></article>
+        <article><span><ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon></span><div><strong>Expediente del caso</strong><small>El espacio privado se enlazará al caso para organizar información y colaboración.</small></div><ion-icon class="record-arrow" name="arrow-forward-outline" aria-hidden="true"></ion-icon></article>
+      </section>
+
+      @if (item.isMinorCase) { <p class="minor-created-note"><ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon>La publicación oculta nombre, edad exacta, fecha y ubicación precisa. @if (item.minorPublicInfoAuthorized) { Mostrará la foto y los rasgos generales con la autorización confirmada. } @else { No mostrará fotos ni descripción general sin autorización. }</p> }
+
+      <h2 class="created-actions-heading">¿Qué puedes hacer ahora?</h2>
+      <div class="created-actions">
+        <button type="button" disabled><ion-icon name="notifications-outline" aria-hidden="true"></ion-icon><span><strong>Activar notificaciones</strong><small>Disponible después del registro</small></span><ion-icon class="action-arrow" name="arrow-forward-outline" aria-hidden="true"></ion-icon></button>
+        <button type="button" [disabled]="!item.isPublished" (click)="shareCase()"><ion-icon name="share-social-outline" aria-hidden="true"></ion-icon><span><strong>Compartir el caso</strong><small>{{ item.isPublished ? 'Comparte el enlace de la publicación.' : 'Disponible cuando publiques el caso.' }}</small></span><ion-icon class="action-arrow" name="arrow-forward-outline" aria-hidden="true"></ion-icon></button>
+        @if (item.caseId && item.isPublished) { <a [routerLink]="['/cases', item.caseId]"><ion-icon name="eye-outline" aria-hidden="true"></ion-icon><span><strong>Ver el caso</strong><small>Abre la publicación pública.</small></span><ion-icon class="action-arrow" name="arrow-forward-outline" aria-hidden="true"></ion-icon></a> }
+        <a routerLink="/home"><ion-icon name="home-outline" aria-hidden="true"></ion-icon><span><strong>Volver al inicio</strong><small>Explora otros casos en WayFinder</small></span><ion-icon class="action-arrow" name="arrow-forward-outline" aria-hidden="true"></ion-icon></a>
+      </div>
+
+      <a class="created-done" routerLink="/home">Listo <ion-icon name="checkmark-circle" aria-hidden="true"></ion-icon></a>
+    } @else {
+      <section class="created-empty">
+        <span><ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon></span>
+        <h1>No hay un registro para revisar</h1>
+        <p>Completa el formulario para ver aquí su resumen.</p>
+        <a routerLink="/cases/new"><ion-icon name="arrow-back-outline" aria-hidden="true"></ion-icon>Volver al formulario</a>
+      </section>
+    }
+  </main>
+</ion-content>
+
+<ion-toast [isOpen]="toastOpen" [message]="toastMessage" duration="2500" position="bottom" (didDismiss)="toastOpen = false"></ion-toast>
+<app-share-link-dialog [isOpen]="shareLinkOpen" [url]="shareLinkUrl" title="Compartir caso" (closed)="shareLinkOpen = false"></app-share-link-dialog>

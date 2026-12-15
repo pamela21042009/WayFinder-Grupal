@@ -1,0 +1,63 @@
+.connected-devices-content { --background: #f5f9f5; --color: #202b24; }
+.connected-devices-page { position: relative; box-sizing: border-box; width: min(100%, 760px); min-height: 100%; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 10px) 20px calc(35px + env(safe-area-inset-bottom)); color: #202b24; font-family: var(--ion-font-family, 'Poppins', sans-serif); }
+.connected-devices-page::before { position: absolute; z-index: 0; top: -90px; right: -10%; left: -10%; height: 350px; border-radius: 0 0 48% 52%; background: radial-gradient(ellipse at 13% 15%, rgb(204 237 209 / 78%), transparent 48%), radial-gradient(ellipse at 88% 10%, rgb(218 243 221 / 76%), transparent 45%), linear-gradient(160deg, #e8f6e9 0%, #f9fcf9 76%); content: ''; pointer-events: none; }
+.connected-devices-page > * { position: relative; z-index: 1; }
+.connected-devices-header { position: relative; display: grid; min-height: 53px; grid-template-columns: 44px 1fr 44px; align-items: center; }
+.connected-devices-header app-brand-mark { justify-self: center; }
+.connected-devices-brand { position: absolute; left: 50%; display: inline-flex; align-items: center; gap: 7px; transform: translateX(-50%); color: #267345; font-size: clamp(17px, 4.6vw, 23px); font-weight: 800; letter-spacing: .09em; text-decoration: none; white-space: nowrap; }
+.connected-devices-brand img { width: 42px; height: 42px; object-fit: contain; }
+.devices-intro { margin: 22px 0 21px; }
+.devices-intro h1 { margin: 0; color: #123f35; font-size: clamp(25px, 6.5vw, 36px); font-weight: 750; letter-spacing: -.04em; line-height: 1.18; }
+.devices-intro p { margin: 8px 0 0; color: #626780; font-size: clamp(14px, 3.8vw, 17px); line-height: 1.45; }
+.devices-safety-callout, .devices-warning { display: flex; align-items: flex-start; gap: 13px; padding: 17px; border: 1px solid #d4ecd9; border-radius: 22px; background: linear-gradient(135deg, #e8f7ea, #f1faf2); }
+.devices-safety-callout > ion-icon { flex: 0 0 auto; margin-top: 1px; color: #21824b; font-size: 35px; }
+.devices-safety-callout strong, .warning-copy strong { color: #16483a; font-size: 15px; font-weight: 700; }
+.devices-safety-callout p, .warning-copy p { margin: 4px 0 0; color: #626780; font-size: 12px; line-height: 1.5; }
+.device-section { margin-top: 20px; padding: 15px 15px 5px; border: 1px solid #edf0ed; border-radius: 22px; background: rgb(255 255 255 / 96%); box-shadow: 0 3px 14px rgb(31 65 43 / 5%); }
+.device-section > h2, .section-toggle { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px; margin: 0; padding: 0 0 12px; border: 0; border-bottom: 1px solid #e6e9e6; background: transparent; color: #152c47; text-align: left; font: 700 17px var(--ion-font-family, 'Poppins', sans-serif); }
+.device-section > h2 span, .section-toggle > span { color: inherit; }
+.section-toggle { cursor: pointer; }
+.section-toggle > ion-icon { color: #287a49; font-size: 20px; }
+.device-row { position: relative; display: grid; min-width: 0; grid-template-columns: 62px minmax(0, 1fr) 30px; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid #e8ebe8; }
+.device-row:last-child { border-bottom: 0; }
+.device-avatar { display: grid; width: 60px; height: 60px; place-items: center; border-radius: 50%; background: #e5f5e8; color: #1e8550; }
+.device-avatar ion-icon { font-size: 34px; }
+.device-avatar-laptop { color: #17483a; }
+.device-copy { min-width: 0; }
+.device-name-line { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 6px; }
+.device-copy h3 { overflow: hidden; margin: 0; color: #172c47; font-size: 15px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.device-copy p { overflow-wrap: anywhere; margin: 3px 0 0; color: #626780; font-size: 11px; line-height: 1.4; }
+.current-device { display: inline-flex; align-items: center; gap: 3px; padding: 3px 7px; border: 1px solid #8bc99b; border-radius: 16px; background: #eef9f0; color: #287746; font-size: 9px; font-weight: 650; white-space: nowrap; }
+.current-device ion-icon { font-size: 12px; }
+.device-actions { position: relative; display: grid; place-items: center; }
+.device-menu-button, .dialog-close { display: grid; width: 34px; height: 38px; place-items: center; border: 0; border-radius: 50%; background: transparent; color: #24814b; cursor: pointer; }
+.device-menu-button ion-icon { font-size: 21px; }
+.device-menu { position: absolute; z-index: 3; top: 35px; right: 0; width: 164px; padding: 5px; border: 1px solid #e4ebe5; border-radius: 13px; background: #fff; box-shadow: 0 8px 25px rgb(24 49 33 / 16%); }
+.device-menu button { display: flex; width: 100%; min-height: 40px; align-items: center; gap: 8px; padding: 7px 9px; border: 0; border-radius: 9px; background: #fff; color: #a13f39; cursor: pointer; font: 600 12px var(--ion-font-family, 'Poppins', sans-serif); text-align: left; }
+.device-menu button:hover { background: #fff3f1; }
+.device-menu button ion-icon { font-size: 17px; }
+.closed-section { padding-bottom: 9px; }
+.closed-list .device-row { grid-template-columns: 62px minmax(0, 1fr); }
+.closed-avatar { background: #eef0ef; color: #6b7780; }
+.empty-sessions { margin: 14px 0; color: #69766e; font-size: 12px; }
+.devices-warning { display: grid; gap: 13px; margin-top: 20px; padding: 17px; }
+.warning-copy { display: flex; align-items: flex-start; gap: 11px; }
+.warning-copy > ion-icon { flex: 0 0 auto; color: #27824d; font-size: 32px; }
+.devices-warning > button { display: flex; width: 100%; min-height: 47px; align-items: center; justify-content: center; gap: 8px; padding: 9px 13px; border: 1px solid #54a36a; border-radius: 25px; background: #fff; color: #277646; cursor: pointer; font: 650 12px var(--ion-font-family, 'Poppins', sans-serif); }
+.devices-warning > button:disabled { cursor: not-allowed; opacity: .55; }
+.devices-warning > button ion-icon { font-size: 19px; }
+.devices-warning > small { color: #68766d; font-size: 10px; line-height: 1.4; text-align: center; }
+.device-overlay { position: fixed; z-index: 20; inset: 0; display: grid; place-items: center; padding: 20px; background: rgb(15 27 21 / 38%); }
+.device-dialog { position: relative; width: min(100%, 390px); padding: 25px 21px 20px; border: 1px solid #e6eee7; border-radius: 22px; background: #fff; box-shadow: 0 16px 45px rgb(12 32 20 / 22%); text-align: center; }
+.dialog-close { position: absolute; top: 8px; right: 8px; color: #637267; }
+.dialog-close ion-icon { font-size: 20px; }
+.dialog-icon { color: #27824d; font-size: 38px; }
+.device-dialog h2 { margin: 9px 0 6px; color: #17483a; font-size: 18px; font-weight: 700; }
+.device-dialog p { margin: 0; color: #626780; font-size: 13px; line-height: 1.55; }
+.dialog-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 19px; }
+.dialog-primary, .dialog-secondary { min-height: 43px; padding: 8px 12px; border-radius: 23px; cursor: pointer; font: 650 13px var(--ion-font-family, 'Poppins', sans-serif); }
+.dialog-primary { width: 100%; margin-top: 18px; border: 0; background: #27824d; color: #fff; }
+.dialog-actions .dialog-primary { margin: 0; }
+.dialog-secondary { border: 1px solid #d7e1d9; background: #fff; color: #59655d; }
+@media (min-width: 620px) { .connected-devices-page { padding-right: 30px; padding-left: 30px; } .devices-intro { margin-top: 27px; } .device-row { grid-template-columns: 72px minmax(0, 1fr) 36px; gap: 15px; padding: 15px 0; } .device-avatar { width: 68px; height: 68px; } .device-copy h3 { font-size: 17px; } .device-copy p { font-size: 13px; } .devices-safety-callout strong, .warning-copy strong { font-size: 17px; } .devices-safety-callout p, .warning-copy p { font-size: 14px; } .devices-warning { padding: 21px; } .devices-warning > button { min-height: 52px; font-size: 14px; } }
+@media (max-width: 380px) { .connected-devices-page { padding-right: 13px; padding-left: 13px; } .device-section { padding-right: 11px; padding-left: 11px; } .device-row { grid-template-columns: 50px minmax(0, 1fr) 26px; gap: 8px; } .device-avatar { width: 49px; height: 49px; } .device-avatar ion-icon { font-size: 29px; } .device-copy h3 { font-size: 13px; } .device-copy p { font-size: 10px; } .current-device { font-size: 8px; } }

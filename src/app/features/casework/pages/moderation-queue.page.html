@@ -1,0 +1,52 @@
+<ion-content class="casework-content" [fullscreen]="true">
+  <main class="casework-page">
+    <app-casework-page-header [view]="'moderation-queue'" [state]="this"></app-casework-page-header>
+    <section class="content-section moderation-screen">
+      <div class="moderation-title">
+        <div>
+          <span class="eyebrow">HERRAMIENTAS INTERNAS</span>
+          <h1>Cola de moderación</h1>
+          <p>Solicitudes que te asignaron para revisión. Solo aparecen las tareas autorizadas para tu cuenta.</p>
+          <a class="text-link" routerLink="/admin/roles">Administración de roles globales <ion-icon name="chevron-forward-outline"></ion-icon></a>
+        </div>
+        <span class="restricted-badge"><ion-icon name="lock-closed-outline"></ion-icon> Acceso restringido</span>
+      </div>
+      @if (actionError) { <p class="field-error" role="alert">{{ actionError }}</p> }
+      <button class="secondary-button" type="button" (click)="loadAssignedItems()">Actualizar cola</button>
+      <div class="moderation-stats">
+        <article><span>Pendientes</span><strong>{{ pendingModerationCount }}</strong></article>
+        <article><span>En revisión</span><strong>{{ reviewingModerationCount }}</strong></article>
+        <article><span>Resueltas</span><strong>{{ resolvedModerationCount }}</strong></article>
+      </div>
+      @if (isAdministrator) {
+      <section class="panel-card queue-panel">
+        <div class="inbox-heading"><div><span class="eyebrow">ADMINISTRACIÓN</span><h2>Solicitudes sin asignar ({{ administratorQueue.length }})</h2></div></div>
+        @for (item of administratorQueue; track item.id) {
+          <div class="queue-row">
+            <span class="queue-priority normal">{{ item.reason || item.category || item.request_type || 'Solicitud' }}</span>
+            <span class="queue-copy"><strong>{{ item.targetType === 'moderation_report' ? 'Denuncia' : item.targetType === 'support_request' ? 'Soporte' : 'Privacidad / retiro' }}</strong><small>{{ item.id }} · {{ formatSupportDate(item.created_at) }}</small></span>
+            <select aria-label="Elegir moderador" [value]="selectedModerators[item.id] ?? ''" (change)="selectedModerators[item.id] = $any($event.target).value"><option value="">Elegir moderador</option>@for (moderator of moderatorAccounts; track moderator.id) { <option [value]="moderator.id">{{ moderator.email }}</option> }</select>
+            <button class="secondary-button" type="button" (click)="assignItem(item)">Asignar</button>
+          </div>
+        } @empty { <p>No hay solicitudes pendientes para asignar.</p> }
+      </section>
+      }
+      <div class="panel-card queue-panel">
+        <div class="inbox-heading">
+          <div><span class="eyebrow">TAREAS ASIGNADAS</span><h2>Requieren atención</h2></div>
+          <span class="restricted-badge"><ion-icon name="lock-closed-outline"></ion-icon> Privado</span>
+        </div>
+        @for (item of assignedItems; track item.assignmentId) {
+        <a class="queue-row" [routerLink]="['/moderation/complaints', item.id]" [queryParams]="{ assignmentId: item.assignmentId }">
+          <span class="queue-priority normal">{{ item.targetType === 'moderation_report' ? 'Denuncia' : item.targetType === 'withdrawal_request' ? 'Privacidad / retiro' : 'Soporte' }}</span>
+          <span class="queue-copy"><strong>{{ item.reason || item.category || 'Solicitud asignada' }}</strong><small>{{ item.id }} · {{ formatSupportDate(item.created_at) }}</small></span>
+          <span class="review-flag">{{ item.status }}</span>
+          <ion-icon class="row-chevron" name="chevron-forward-outline"></ion-icon>
+        </a>
+        } @empty {
+          <p class="support-queue-empty">No tienes solicitudes asignadas. Un administrador debe asignarte una.</p>
+        }
+      </div>
+    </section>
+  </main>
+</ion-content>

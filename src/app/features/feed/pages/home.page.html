@@ -1,0 +1,76 @@
+<ion-content class="feed-content" [fullscreen]="true">
+  <main class="feed-page">
+    <header class="feed-header">
+      <app-brand-mark brandClass="feed-brand" destination="/home" [imageSize]="46"></app-brand-mark>
+      <div class="header-actions">
+        <a class="icon-action saved-action" routerLink="/saved" aria-label="Casos guardados y personas seguidas"><ion-icon name="bookmark-outline" aria-hidden="true"></ion-icon></a>
+        <a class="icon-action notification-action" routerLink="/notifications" [attr.aria-label]="unreadNotificationsCount ? 'Avisos, ' + unreadNotificationsCount + ' sin leer' : 'Avisos'"><ion-icon name="notifications-outline" aria-hidden="true"></ion-icon>@if (unreadNotificationsCount > 0) { <span class="notification-count-badge" aria-hidden="true">{{ unreadNotificationsCount > 99 ? '99+' : unreadNotificationsCount }}</span> }</a>
+        <a class="profile-avatar" routerLink="/account" aria-label="Abrir mi perfil">
+          @if (authService.currentProfile(); as account) {
+            @if (profileAvatarAvailable) { <img [src]="profileAvatarUrl" alt="" (error)="markProfileAvatarUnavailable()" /> }
+            @else { <span>{{ profileInitials(account.display_name) }}</span> }
+          } @else { <span>U</span> }
+        </a>
+      </div>
+    </header>
+
+    <section class="feed-tools" aria-label="Buscar y filtrar casos">
+      <label class="feed-search">
+        <ion-icon name="search-outline" aria-hidden="true"></ion-icon>
+        <input type="search" name="feedSearch" [ngModel]="searchTerm" (ngModelChange)="searchPublishedCases($event)" placeholder="Buscar personas, nombres, ubicaciones..." aria-label="Buscar casos y personas" />
+        @if (searchTerm) {
+          <button class="clear-search" type="button" aria-label="Limpiar búsqueda" (click)="searchPublishedCases('')">×</button>
+        }
+      </label>
+
+      <div class="feed-tabs" role="tablist" aria-label="Orden del feed">
+        @for (tab of tabs; track tab.id) {
+          <button type="button" role="tab" [attr.aria-selected]="activeTab === tab.id" [class.active]="activeTab === tab.id" (click)="selectTab(tab.id)">{{ tab.label }}</button>
+        }
+      </div>
+    </section>
+
+    <section class="feed-list" aria-label="Casos públicos" [attr.aria-busy]="loadingCases">
+      @if (loadingCases && !posts.length) {
+        <div class="feed-empty" role="status" aria-live="polite">
+          <ion-icon name="search-outline" aria-hidden="true"></ion-icon>
+          <h2>Cargando casos</h2>
+          <p>Estamos buscando publicaciones disponibles.</p>
+        </div>
+      } @else {
+      @for (post of visiblePosts; track post.id) {
+        <app-post-card
+          [post]="post"
+          (reactionToggled)="toggleLike($event)"
+          (shareRequested)="sharePost($event)"
+          (commentsRequested)="openComments($event)"
+          (informationRequested)="openReport($event)"
+          (complaintRequested)="openComplaint($event)"
+          (actionMessage)="showToast($event)"
+        ></app-post-card>
+      } @empty {
+        <div class="feed-empty">
+          <ion-icon name="search-outline" aria-hidden="true"></ion-icon>
+          @if (activeTab === 'following' && !searchTerm.trim()) {
+            <h2>Aún no sigues casos o perfiles</h2>
+            <p>Cuando sigas a alguien o un caso, sus publicaciones aparecerán aquí.</p>
+          } @else {
+            <h2>No encontramos casos</h2>
+            <p>{{ searchTerm.trim() ? 'Prueba con otro nombre o ubicación.' : 'Vuelve más tarde para ver nuevas publicaciones.' }}</p>
+          }
+        </div>
+      }
+      }
+    </section>
+    @if (hasMoreCases) {
+      <button class="feed-load-more" type="button" [disabled]="loadingMoreCases" (click)="loadMoreCases()">
+        {{ loadingMoreCases ? 'Cargando…' : 'Cargar más casos' }}
+      </button>
+    }
+  </main>
+</ion-content>
+
+<app-bottom-navigation activeSection="home" (homeSelected)="selectTab('for-you')"></app-bottom-navigation>
+<app-share-link-dialog [isOpen]="shareLinkOpen" [url]="shareLinkUrl" (dismissed)="shareLinkOpen = false"></app-share-link-dialog>
+
+<ion-toast [isOpen]="toastOpen" [message]="toastMessage" duration="2300" position="bottom" (didDismiss)="toastOpen = false"></ion-toast>

@@ -1,0 +1,112 @@
+<ion-content class="casework-content" [fullscreen]="true">
+  <main class="casework-page">
+    <app-casework-page-header [view]="'history'" [state]="this"></app-casework-page-header>
+    <section class="content-section">
+      <button class="back-link" type="button" (click)="goBack(['/my-cases', caseId])">
+        <ion-icon name="arrow-back-outline"></ion-icon> Volver al expediente
+      </button>
+      <div class="detail-hero compact-hero">
+        <div class="case-avatar hero-avatar"><ion-icon name="document-text-outline"></ion-icon></div>
+        <div class="hero-copy">
+          <span class="eyebrow">CASO DE DATOS DE EJEMPLO · {{ caseId }}</span>
+          <h1>Historial de actividad</h1>
+          <p>Registro de cambios y acciones de muestra</p>
+        </div>
+      </div>
+      <nav class="case-nav" aria-label="Secciones del expediente">
+        <a [routerLink]="['/my-cases', caseId]">Resumen</a
+        ><a [routerLink]="['/my-cases', caseId, 'analysis']">Análisis</a
+        ><a [routerLink]="['/my-cases', caseId, 'timeline']">Cronología</a
+        ><a [routerLink]="['/my-cases', caseId, 'collaborators']">Equipo</a
+        ><a class="active" [routerLink]="['/my-cases', caseId, 'history']">Historial</a
+        ><a [routerLink]="['/my-cases', caseId, 'settings']">Ajustes</a>
+      </nav>
+      <div class="panel-card history-card">
+        <div class="history-heading">
+          <div>
+            <span class="eyebrow">REGISTRO DEL EXPEDIENTE</span>
+            <h2>Actividad reciente</h2>
+          </div>
+          <span class="private-badge"><ion-icon name="lock-closed-outline"></ion-icon> Solo lectura</span>
+        </div>
+        <div class="history-table-wrap">
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th>Fecha y hora</th>
+                <th>Acción</th>
+                <th>Realizado por</th>
+                <th>Detalle</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (activity of teamActivities; track activity.id) {
+                <tr>
+                  <td><span class="history-mobile-label" aria-hidden="true">Fecha y hora</span><span>{{ formatSupportDate(activity.createdAt) }}</span></td>
+                  <td><span class="history-mobile-label" aria-hidden="true">Acción</span><span class="history-type case-type">{{ activity.action }}</span></td>
+                  <td><span class="history-mobile-label" aria-hidden="true">Realizado por</span><span>Responsable (muestra local)</span></td>
+                  <td><span class="history-mobile-label" aria-hidden="true">Detalle</span><span>{{ activity.detail }}</span></td>
+                </tr>
+              }
+              <tr>
+                <td>
+                  <span class="history-mobile-label" aria-hidden="true">Fecha y hora</span
+                  ><span>17 nov. · 10:43 a. m.</span>
+                </td>
+                <td>
+                  <span class="history-mobile-label" aria-hidden="true">Acción</span
+                  ><span class="history-type analysis-type">Análisis</span>
+                </td>
+                <td><span class="history-mobile-label" aria-hidden="true">Realizado por</span><span>Sistema</span></td>
+                <td>
+                  <span class="history-mobile-label" aria-hidden="true">Detalle</span
+                  ><span>Sugerencias de ejemplo generadas</span>
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <span class="history-mobile-label" aria-hidden="true">Fecha y hora</span
+                  ><span>17 nov. · 10:42 a. m.</span>
+                </td>
+                <td>
+                  <span class="history-mobile-label" aria-hidden="true">Acción</span
+                  ><span class="history-type report-type">Reporte</span>
+                </td>
+                <td>
+                  <span class="history-mobile-label" aria-hidden="true">Realizado por</span
+                  ><span>Colaborador/a (ejemplo)</span>
+                </td>
+                <td>
+                  <span class="history-mobile-label" aria-hidden="true">Detalle</span
+                  ><span>Aporte de muestra recibido</span>
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <span class="history-mobile-label" aria-hidden="true">Fecha y hora</span
+                  ><span>16 nov. · 4:15 p. m.</span>
+                </td>
+                <td>
+                  <span class="history-mobile-label" aria-hidden="true">Acción</span
+                  ><span class="history-type case-type">Expediente</span>
+                </td>
+                <td>
+                  <span class="history-mobile-label" aria-hidden="true">Realizado por</span
+                  ><span>Responsable (ejemplo)</span>
+                </td>
+                <td>
+                  <span class="history-mobile-label" aria-hidden="true">Detalle</span
+                  ><span>Expediente de ejemplo creado</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="history-footnote">
+          Las acciones del equipo guardadas desde esta demostración aparecen aquí localmente. En producción, el
+          historial deberá ser inmutable y controlado por el servidor.
+        </p>
+      </div>
+    </section>
+  </main>
+</ion-content>

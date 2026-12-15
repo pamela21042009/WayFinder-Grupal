@@ -1,0 +1,25 @@
+:host { display: contents; }
+
+.back-control {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border: 1px solid #e3ebe4;
+  border-radius: 50%;
+  background: #fff;
+  color: #2f7047;
+  box-shadow: 0 4px 14px rgb(29 63 40 / 7%);
+  cursor: pointer;
+  font: inherit;
+  font-size: 21px;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.back-control:focus-visible { outline: 3px solid #8fc79a; outline-offset: 3px; }
+.back-control:active { transform: scale(.97); }
+.small-control { width: 40px; height: 40px; }
+.large-control { width: 44px; height: 44px; border: 0; font-size: 22px; box-shadow: 0 5px 16px rgb(31 76 48 / 9%); }
+.outlined-large-control { width: 44px; height: 44px; border-color: #e4ece5; font-size: 22px; box-shadow: 0 4px 14px rgb(29 63 40 / 8%); }
+.hero-control { position: absolute; z-index: 1; top: calc(env(safe-area-inset-top) + 14px); left: 18px; width: 46px; height: 46px; border: 0; background: rgb(255 255 255 / 94%); box-shadow: 0 4px 15px rgb(0 0 0 / 12%); font-size: 23px; }

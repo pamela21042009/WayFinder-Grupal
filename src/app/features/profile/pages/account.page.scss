@@ -1,0 +1,91 @@
+.account-content { --background: #f5f9f5; --color: #202b24; }
+.account-page { position: relative; box-sizing: border-box; width: min(100%, 900px); min-height: 100%; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 9px) 22px calc(108px + env(safe-area-inset-bottom)); color: #202b24; font-family: var(--ion-font-family, 'Poppins', sans-serif); }
+.account-page::before { position: absolute; z-index: 0; top: -100px; right: 0; left: 0; height: 350px; border-radius: 0 0 48% 52%; background: radial-gradient(ellipse at 13% 15%, rgb(204 237 209 / 80%), transparent 48%), radial-gradient(ellipse at 88% 10%, rgb(218 243 221 / 80%), transparent 45%), linear-gradient(160deg, #e8f6e9 0%, #f9fcf9 76%); content: ''; pointer-events: none; }
+.account-page > * { position: relative; z-index: 1; }
+.account-header { display: flex; min-height: 54px; align-items: center; justify-content: space-between; }
+.account-brand { display: inline-flex; align-items: center; gap: 8px; color: #267345; font-size: clamp(18px, 4.8vw, 24px); font-weight: 800; letter-spacing: .1em; text-decoration: none; }
+.account-brand img { width: 43px; height: 43px; object-fit: contain; }
+.account-settings-shortcut { display: grid; width: 42px; height: 42px; place-items: center; border: 0; border-radius: 50%; background: transparent; color: #2f7548; cursor: pointer; }
+.account-settings-shortcut ion-icon { font-size: 26px; }
+.account-profile-card { padding: 8px 6px 4px; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.account-profile-main { display: grid; grid-template-columns: 102px minmax(0, 1fr); align-items: center; gap: 16px; }
+.account-avatar-wrap { position: relative; width: 96px; height: 96px; margin: auto; }
+.account-avatar { display: grid; width: 100%; height: 100%; place-items: center; border: 4px solid #fff; border-radius: 50%; outline: 2px solid #398151; background: linear-gradient(145deg, #d9ecdd, #9fc7a7); color: #225d3a; font-size: 28px; font-weight: 800; box-shadow: 0 4px 15px rgb(27 73 42 / 12%); }
+.account-avatar-image { display: block; object-fit: cover; }
+.account-profile-copy { display: grid; min-width: 0; gap: 3px; }
+.account-name { overflow-wrap: anywhere; color: #172d26; font-size: clamp(18px, 4.8vw, 24px); font-weight: 750; letter-spacing: -.035em; }
+.account-handle { color: #77817e; font-size: 13px; }
+.account-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 10px; padding-top: 8px; border-top: 1px solid #dfe7e0; }
+.account-stats > div { display: flex; min-width: 0; flex-direction: column; align-items: center; gap: 2px; }
+.account-stats > div + div { border-left: 1px solid #dfe6e0; }
+.account-stats strong { color: #1b2d25; font-size: clamp(14px, 4vw, 18px); font-weight: 750; line-height: 1.1; }
+.account-stats span { color: #647068; font-size: clamp(8px, 2.4vw, 10px); text-align: center; }
+.account-profile-bio { margin: 12px 0 0; padding-top: 0; color: #35453a; font-size: 12px; line-height: 1.45; }
+.account-sample-note { display: block; margin-top: 9px; color: #87928a; font-size: 9px; text-align: right; }
+.account-profile-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin: 12px 0 19px; }
+.profile-action-button { display: flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 13px; font: 650 13px var(--ion-font-family, 'Poppins', sans-serif); cursor: pointer; text-decoration: none; }
+.edit-profile-button { border: 1px solid #d9e6dc; background: #fff; color: #285d3c; }
+.share-profile-button { border: 1px solid #2f7548; background: #2f7548; color: #fff; }
+.account-cases-shortcut { display: grid; grid-template-columns: 42px minmax(0, 1fr) 22px; min-height: 64px; align-items: center; gap: 11px; padding: 9px 13px; margin: 0 0 20px; border: 1px solid #dcebe0; border-radius: 17px; background: linear-gradient(110deg, #edf8ef, #f8fcf8); color: #253b2d; text-decoration: none; box-shadow: 0 4px 12px rgb(29 63 40 / 4%); }
+.account-cases-shortcut-icon { display: grid; width: 40px; height: 40px; place-items: center; border-radius: 13px; background: #dcefe0; color: #2e7548; }
+.account-cases-shortcut-icon ion-icon { font-size: 22px; }
+.account-cases-shortcut-copy { display: grid; min-width: 0; gap: 3px; }
+.account-cases-shortcut-copy strong { color: #245d39; font-size: 13px; font-weight: 700; }
+.account-cases-shortcut-copy small { overflow: hidden; color: #66766a; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.account-cases-shortcut-chevron { color: #2e7548; font-size: 19px; }
+.account-section { margin: 0 0 19px; scroll-margin-top: 20px; }
+.account-section h2 { display: flex; align-items: center; gap: 9px; margin: 0 0 9px 3px; color: #17372a; font-size: clamp(17px, 4.3vw, 21px); font-weight: 750; letter-spacing: -.025em; }
+.account-section h2 > ion-icon { flex: 0 0 auto; color: #2e7548; font-size: 24px; }
+.account-content-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0 0 12px; border-bottom: 1px solid #dce6de; }
+.account-content-tabs button { position: relative; min-height: 45px; border: 0; background: transparent; color: #6d7770; font: 600 13px var(--ion-font-family, 'Poppins', sans-serif); cursor: pointer; }
+.account-content-tabs button.active { color: #2d7548; }
+.account-content-tabs button.active::after { position: absolute; right: 10px; bottom: -1px; left: 10px; height: 3px; border-radius: 3px 3px 0 0; background: #2f7548; content: ''; }
+.account-profile-content { min-height: 80px; }
+.account-cases-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
+.account-case-card { display: flex; min-width: 0; overflow: hidden; flex-direction: column; border: 1px solid #e9eee9; border-radius: 17px; background: #fff; box-shadow: 0 4px 14px rgb(29 63 40 / 6%); color: #26362c; }
+.account-case-link { min-width: 0; color: inherit; text-decoration: none; }
+.account-case-image-wrap { position: relative; aspect-ratio: 1.05; overflow: hidden; background: #e8efe8; }
+.account-case-image-wrap img { width: 100%; height: 100%; object-fit: cover; }
+.account-case-status { position: absolute; right: 7px; bottom: 7px; left: 7px; display: flex; width: fit-content; max-width: calc(100% - 14px); align-items: center; gap: 4px; padding: 5px 8px; border-radius: 14px; background: #fff4d8; color: #805b12; font-size: 9px; font-weight: 700; }
+.account-case-status ion-icon { flex: 0 0 auto; font-size: 13px; }
+.account-case-copy { display: grid; gap: 3px; padding: 10px; }
+.account-case-copy strong { overflow: hidden; color: #192e25; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.account-case-copy span { overflow: hidden; color: #647068; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.account-case-copy small { color: #89938c; font-size: 9px; }
+.account-edit-case-button { display: flex; min-height: 35px; align-items: center; justify-content: center; margin: 0 9px 9px; border: 1px solid #cfe1d2; border-radius: 11px; background: #f5faf5; color: #2c7045; font-size: 10px; font-weight: 700; text-decoration: none; }
+.account-cases-empty { display: grid; grid-column: 1 / -1; justify-items: center; gap: 5px; padding: 24px 16px; border: 1px dashed #cddbd0; border-radius: 17px; background: rgb(255 255 255 / 70%); color: #6b786e; text-align: center; }
+.account-cases-empty ion-icon { color: #3b8052; font-size: 26px; }
+.account-cases-empty strong { color: #284c36; font-size: 13px; }
+.account-cases-empty span { font-size: 11px; }
+.account-menu-card { padding: 0 14px; border: 1px solid #edf1ed; border-radius: 22px; background: #fff; box-shadow: 0 5px 16px rgb(29 63 40 / 5%); }
+.account-menu-row { display: flex; width: 100%; min-height: 53px; align-items: center; gap: 13px; padding: 0 2px; border: 0; background: transparent; color: #26352c; cursor: pointer; text-align: left; text-decoration: none; font: 500 13px var(--ion-font-family, 'Poppins', sans-serif); }
+.account-menu-row + .account-menu-row { border-top: 1px solid #edf0ed; }
+.account-menu-row > ion-icon:first-child { flex: 0 0 25px; color: #34794c; font-size: 23px; }
+.account-menu-row > span { flex: 1; }
+.row-chevron { flex: 0 0 auto; color: #286d45; font-size: 21px; }
+.account-sign-out { display: flex; width: min(100%, 330px); min-height: 48px; align-items: center; justify-content: center; gap: 9px; margin: 6px auto 18px; border: 1px solid #cc7772; border-radius: 28px; background: #fff8f7; color: #a83e38; cursor: pointer; font: 700 14px var(--ion-font-family, 'Poppins', sans-serif); }
+.account-sign-out ion-icon { font-size: 21px; }
+.account-menu-row:focus-visible, .account-case-link:focus-visible, .account-edit-case-button:focus-visible, .account-settings-shortcut:focus-visible, .account-cases-shortcut:focus-visible, .profile-action-button:focus-visible, .account-sign-out:focus-visible { outline: 3px solid rgb(47 112 71 / 28%); outline-offset: 2px; }
+
+@media (min-width: 640px) {
+  .account-page { padding-right: 30px; padding-left: 30px; }
+  .account-profile-card { padding: 10px 12px 4px; }
+  .account-profile-main { grid-template-columns: 124px minmax(0, 1fr); gap: 22px; }
+  .account-profile-bio { font-size: 13px; }
+  .account-avatar-wrap { width: 112px; height: 112px; }
+  .account-menu-row { min-height: 58px; font-size: 14px; }
+  .account-cases-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 15px; }
+}
+
+@media (max-width: 390px) {
+  .account-page { padding-right: 13px; padding-left: 13px; }
+  .account-profile-card { padding: 6px 2px 4px; }
+  .account-profile-main { grid-template-columns: 78px minmax(0, 1fr); gap: 11px; }
+  .account-avatar-wrap { width: 74px; height: 74px; }
+  .account-avatar { font-size: 22px; }
+  .account-name { font-size: 17px; }
+  .account-profile-bio { margin-top: 10px; padding-top: 9px; font-size: 11px; }
+  .account-menu-card { padding: 0 11px; border-radius: 19px; }
+  .account-menu-row { min-height: 51px; gap: 9px; font-size: 12px; }
+  .account-case-copy { padding: 8px; }
+}

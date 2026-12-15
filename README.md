@@ -1,144 +1,163 @@
 # WayFinder
 
-Aplicación creada con Ionic y Angular. El proyecto utiliza Angular Standalone y Capacitor para facilitar la futura ejecución en Android e iOS.
+WayFinder conecta la difusión pública de casos de personas desaparecidas con un espacio privado para recibir y organizar información sobre cada caso. La app permite consultar casos, compartir información, colaborar en expedientes y gestionar interacciones desde una misma plataforma.
+
+> **Uso responsable:** para desarrollo y demostraciones, usa únicamente casos ficticios o autorizados. Un reporte o una coincidencia es información para revisión humana; no confirma hechos ni sustituye a las autoridades. Mantén privados los datos de contacto de informantes, las ubicaciones precisas y los archivos adjuntos privados.
+
+## Contenido
+
+- [Funciones](#funciones)
+- [Tecnologías](#tecnologías)
+- [Requisitos](#requisitos)
+- [Instalación y ejecución](#instalación-y-ejecución)
+- [Configuración de Supabase](#configuración-de-supabase)
+- [Comandos útiles](#comandos-útiles)
+- [Estructura del proyecto](#estructura-del-proyecto)
+- [Privacidad y seguridad](#privacidad-y-seguridad)
+- [Equipo](#equipo)
+
+## Funciones
+
+- Registro e inicio de sesión con correo, verificación y recuperación de contraseña.
+- Perfiles públicos y publicación de casos con sus imágenes.
+- Feed y exploración de casos y perfiles.
+- Comentarios, reacciones, seguimiento, contenido guardado y mensajería privada.
+- Aportes privados vinculados a un caso, con código de seguimiento.
+- Expedientes por caso para organizar reportes, notas, pistas, eventos, análisis y colaboradores.
+- Avisos, invitaciones a expedientes y herramientas de moderación.
+
+Los datos públicos y privados se manejan por separado. Los casos de menores tienen una publicación pública limitada; WayFinder V1 no permite cuentas para menores de edad.
+
+## Tecnologías
+
+| Área | Tecnología |
+| --- | --- |
+| Aplicación web | Angular 22, TypeScript 6, Ionic 9 |
+| Aplicación móvil | Capacitor 8 (proyectos Android e iOS incluidos) |
+| Servicios de datos | Supabase: Auth, PostgreSQL, Storage, Realtime y Edge Functions |
+| Iconos y estilos | Ionicons, SCSS y Poppins |
+| Pruebas automatizadas | Vitest y Playwright |
+
+Las versiones exactas de dependencias están fijadas en `package-lock.json`. La versión de Node se indica en `.nvmrc`.
 
 ## Requisitos
 
-- Node.js `24.16.0` (Angular 22 requiere Node.js `24.15.0` o posterior en la rama 24).
-- npm `11.13.0` (incluido con Node.js).
-- Git, para clonar el repositorio y compartir cambios.
-- Visual Studio Code, recomendado como editor.
+- Node.js `24.16.0`.
+- npm `11.13.0`.
+- Git.
+- Una cuenta/proyecto de Supabase para ejecutar la app conectada a los servicios remotos.
+- Para compilar o ejecutar la app móvil: Android Studio y Android SDK para Android; Xcode en macOS para iOS.
 
-Estas son las versiones comunes del equipo. Node.js está indicado en `.nvmrc` y Node.js/npm están declarados en `package.json`; `.npmrc` hace que npm rechace otras versiones. Compruébalas antes de instalar:
+Comprueba las versiones instaladas:
 
 ```bash
 node --version
 npm --version
 ```
 
-La salida esperada es `v24.16.0` y `11.13.0`. Si npm muestra otra versión, instala la fijada para el equipo:
+En Windows, NVM for Windows puede instalar y activar la versión del proyecto:
 
-```bash
-npm install -g npm@11.13.0
-```
-
-## Versiones del proyecto
-
-| Herramienta o paquete | Versión |
-| --- | --- |
-| Node.js | `24.16.0` |
-| npm | `11.13.0` |
-| Angular (`@angular/core`) | `22.2.4` |
-| Angular CLI (`@angular/cli`) | `22.2.5` |
-| Ionic Framework (`@ionic/angular`) | `9.0.10` |
-| Capacitor (`@capacitor/core` y CLI) | `8.6.0` |
-| Ionic CLI (`@ionic/cli`, global) | `7.2.1` |
-| TypeScript | `6.0.x` |
-
-Las dependencias de la aplicación se instalan desde `package-lock.json`. Angular CLI ya está incluido localmente; no instales Angular CLI globalmente.
-
-## Instalación
-
-### Preparar las herramientas
-
-Instala Node.js `24.16.0`. En Windows, puedes usar NVM para Windows:
-
-```bash
+```powershell
 nvm install 24.16.0
 nvm use 24.16.0
-```
-
-Fija también npm en `11.13.0` y comprueba las versiones:
-
-```bash
 npm install -g npm@11.13.0
-node --version
-npm --version
 ```
 
-La salida debe ser `v24.16.0` y `11.13.0`. Instala la versión de Ionic CLI usada por el equipo:
+## Instalación y ejecución
 
-```bash
-npm install -g @ionic/cli@7.2.1
-```
-
-### Obtener el proyecto
-
-La primera vez, clona el repositorio y entra en su carpeta raíz:
+Clona el repositorio y entra en la carpeta:
 
 ```bash
 git clone <URL_DEL_REPOSITORIO>
 cd WayFinder-Grupal
 ```
 
-Si ya tienes una copia local, actualízala desde la rama compartida antes de trabajar:
-
-```bash
-git pull origin main
-```
-
-Instala las dependencias exactas del proyecto desde `package-lock.json`:
+Instala las dependencias exactas del lockfile:
 
 ```bash
 npm ci
 ```
 
-## Desarrollo en el navegador
-
-Desde la raíz del repositorio, inicia la aplicación con Ionic CLI:
+Inicia el servidor de desarrollo:
 
 ```bash
-ionic serve
+npm start
 ```
 
-El servidor de desarrollo abre la aplicación en el navegador y actualiza la vista al guardar cambios. Para detenerlo, vuelve a la terminal y pulsa `Ctrl+C`.
+Abre la dirección local que indique Angular en la terminal. Para detener el servidor, usa `Ctrl+C`.
 
-## Compilación
+## Configuración de Supabase
 
-Para compilar la aplicación:
+La conexión del cliente está centralizada en `src/app/core/services/supabase.service.ts` y lee la configuración desde los archivos de `src/environments/`.
 
-```bash
-npm run build
-```
+- `environment.ts` se usa en desarrollo.
+- `environment.prod.ts` debe contener la URL y la clave pública del proyecto destinado a producción antes de compilar para ese entorno.
+- En el navegador solo se permite una **publishable/anon key**. Nunca pongas `service_role`, contraseñas de base de datos ni secretos de Edge Functions en Angular.
+- Los secretos de Edge Functions se configuran en Supabase y no se guardan en el repositorio.
 
-## Estructura inicial
+Las tablas, políticas RLS, funciones SQL, índices y cambios versionados están en [`supabase/migrations/`](supabase/migrations/). Las Edge Functions están en [`supabase/functions/`](supabase/functions/). Antes de ejecutar SQL, revisa el orden, los requisitos y el estado de cada migración en [`supabase/README.md`](supabase/README.md); no vuelvas a ejecutar una migración ya aplicada.
 
-- `src/app/`: componentes y rutas principales de Angular.
-- `src/app/home/`: pantalla inicial de la plantilla.
-- `e2e/`: pruebas de extremo a extremo con Playwright.
-- `capacitor.config.ts`: configuración para empaquetar la aplicación como app nativa.
-- `package.json` y `package-lock.json`: dependencias y versiones del proyecto.
+Para configurar o desplegar servicios, consulta ese README. El proyecto conserva también `supabase/config.toml` para las opciones locales de Supabase CLI; usar Docker o la CLI no es necesario para desarrollar la interfaz ni para aplicar el SQL desde el SQL Editor del Dashboard.
 
-## Notas para el equipo
+## Comandos útiles
 
-- Ejecuta los comandos desde la raíz del repositorio.
-- Conserva `package-lock.json` en Git y usa `npm ci` para instalaciones reproducibles.
-- Si agregas o actualizas dependencias, ejecuta `npm install` y sube juntos `package.json` y `package-lock.json`.
-- No subas `node_modules` ni `.angular`: son carpetas locales generadas automáticamente. `npm ci` vuelve a crear `node_modules`; Angular genera su caché `.angular` al ejecutar la app. Ambas están excluidas por `.gitignore`.
-- Antes de empezar a trabajar, actualiza tu copia con `git pull`; después comparte los cambios mediante commits y `git push`.
-- La preparación actual está orientada al navegador. Android Studio y el SDK se configurarán cuando se comience a probar la app en Android.
-
-## Mensajes de commit
-
-Usa el formato `tipo: descripción breve` para que el equipo identifique fácilmente el propósito de cada commit. Los tipos se escriben normalmente en inglés y la descripción puede estar en español.
-
-| Tipo | Cuándo usarlo |
+| Comando | Uso |
 | --- | --- |
-| `feat` | Agrega una funcionalidad. |
-| `fix` | Corrige un error. |
-| `docs` | Cambia documentación, como este README. |
-| `chore` | Tareas de mantenimiento o configuración. |
-| `refactor` | Reorganiza código sin cambiar su comportamiento. |
-| `style` | Cambios de formato que no alteran la lógica. |
-| `test` | Agrega o modifica pruebas. |
-| `build` | Cambia dependencias o el proceso de compilación. |
-| `ci` | Cambia automatizaciones de integración continua. |
+| `npm start` | Ejecutar Angular en modo desarrollo. |
+| `npm run build` | Generar la compilación de producción. |
+| `npm run watch` | Compilar continuamente en configuración de desarrollo. |
+| `npm run eslint` | Revisar reglas de ESLint. |
+| `npm run prettier -- --check` | Comprobar formato de archivos TypeScript y HTML. |
+| `npm run test:unit` | Ejecutar pruebas unitarias con Vitest. |
+| `npm run test:e2e` | Ejecutar pruebas end-to-end con Playwright. |
+| `npm test` | Ejecutar pruebas unitarias y end-to-end. |
 
-Ejemplos:
+Las pruebas end-to-end pueden requerir instalar los navegadores de Playwright la primera vez:
+
+```bash
+npx playwright install
+```
+
+## Estructura del proyecto
 
 ```text
-feat: agrega inicio de sesión
-fix: corrige la validación del formulario
-docs: documenta la instalación del proyecto
-chore: configura versiones de Node y npm
+.
+├── android/                  Proyecto nativo Android de Capacitor
+├── docs/                     Visión del producto, planes y documentación
+├── e2e/                      Pruebas end-to-end
+├── ios/                       Proyecto nativo iOS de Capacitor
+├── src/
+│   ├── app/
+│   │   ├── core/             Servicios y guards compartidos
+│   │   ├── features/         Funcionalidades agrupadas por dominio
+│   │   ├── shared/           Componentes reutilizables
+│   │   └── tests/            Pruebas del cliente
+│   ├── environments/         Configuración de desarrollo y producción
+│   └── theme/                Estilos globales y temas
+├── supabase/
+│   ├── functions/            Edge Functions
+│   ├── migrations/           SQL versionado
+│   └── README.md             Guía de base de datos y servicios
+├── capacitor.config.ts       Configuración de Capacitor
+├── package.json              Scripts y dependencias
+└── package-lock.json         Versiones exactas instalables
 ```
+
+Las funciones de `src/app/features/` incluyen autenticación, feed, exploración, casos, expedientes, comentarios, mensajes, avisos, contenido guardado, perfiles y actualización de casos.
+
+## Privacidad y seguridad
+
+- Los permisos se validan en Supabase mediante políticas y funciones del servidor; ocultar una acción en la interfaz no sustituye esa validación.
+- Los reportes de visitantes, contactos y adjuntos privados no deben exponerse en el feed ni en perfiles públicos.
+- No incluyas credenciales privadas, tokens, contraseñas ni información real de informantes en commits, capturas o documentación.
+- Usa datos ficticios o autorizados en pruebas y demostraciones.
+- Los análisis automáticos generan sugerencias para revisión humana; no verifican reportes ni constituyen evidencia.
+
+Consulta [`docs/PROJECT_OVERVIEW.md`](docs/PROJECT_OVERVIEW.md) para las reglas del producto y [`docs/PLAN_REPARTO_BACKEND.pdf`](docs/PLAN_REPARTO_BACKEND.pdf) para el reparto de trabajo del backend.
+
+## Equipo
+
+Proyecto realizado por:
+
+- **Ashley Pamela Reding Hernandez**
+- **Michael Ramirez Feliz**

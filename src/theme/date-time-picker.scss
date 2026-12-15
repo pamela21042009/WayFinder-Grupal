@@ -1,0 +1,26 @@
+app-date-time-picker { display: block; box-sizing: border-box; width: 100%; min-width: 0; }
+app-date-time-picker .date-picker-trigger { box-sizing: border-box; display: flex; width: 100%; min-width: 0; max-width: 100%; min-height: 42px; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; padding: 0 12px; border: 1px solid var(--app-border, #e1e9e2); border-radius: 9px; background: var(--app-surface, #fff); color: var(--app-text, #202722); cursor: pointer; font: 500 12px var(--ion-font-family, 'Poppins', sans-serif); text-align: left; }
+app-date-time-picker .date-picker-trigger > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+app-date-time-picker .date-picker-trigger ion-icon { flex: none; color: var(--case-green, #267345); font-size: 18px; }
+app-date-time-picker .date-picker-trigger[aria-invalid='true'] { border-color: #b83a36; }
+app-date-time-picker .date-picker-trigger:focus-visible { outline: 3px solid rgb(47 112 71 / 28%); outline-offset: 2px; }
+app-case-registration app-date-time-picker .date-picker-trigger { min-height: 45px; margin-top: 0; border-radius: 13px; background: #fbfdfb; font-weight: 400; }
+
+ion-modal.shared-date-picker-modal { --width: min(100% - 28px, 430px); --height: auto; --border-radius: 20px; --background: var(--app-surface, #fff); --box-shadow: 0 18px 50px rgb(22 53 34 / 24%); }
+ion-modal.shared-date-picker-modal::part(backdrop) { background: rgb(15 28 20 / 42%); }
+.date-picker-dialog { box-sizing: border-box; max-height: 90vh; overflow-y: auto; padding: 18px; color: var(--app-text, #202722); font-family: var(--ion-font-family, 'Poppins', sans-serif); }
+.date-picker-dialog header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.date-picker-dialog header h2 { margin: 3px 0 0; color: #123c34; font-size: 17px; }
+.date-picker-dialog header .eyebrow { color: #66816d; font-size: 9px; font-weight: 700; letter-spacing: .08em; }
+.date-picker-dialog header > button { width: 32px; height: 32px; border: 0; border-radius: 50%; background: #edf6ef; color: #267345; font-size: 23px; }
+.date-picker-dialog ion-datetime { display: block; width: 100%; min-width: 0; --background: var(--app-surface, #fff); --background-rgb: 255, 255, 255; --title-color: #123c34; --wheel-highlight-background: #e7f5ea; --wheel-fade-background-rgb: 255, 255, 255; color: var(--app-text, #24342b); }
+.date-picker-dialog footer { display: grid; grid-template-columns: 1fr 1.3fr; gap: 9px; margin-top: 12px; }
+.date-picker-dialog footer button { min-width: 0; min-height: 42px; border-radius: 22px; font: 600 12px var(--ion-font-family, 'Poppins', sans-serif); }
+.date-cancel-button { border: 1px solid #bdd9c4; background: #fff; color: #267345; }
+.date-confirm-button { border: 0; background: #267345; color: #fff; }
+html.app-dark ion-modal.shared-date-picker-modal { --background: #151d19; }
+html.app-dark .date-picker-dialog { color: #f2f6f4; }
+html.app-dark .date-picker-dialog header h2 { color: #eef8f0; }
+html.app-dark .date-picker-dialog header > button { background: #20352a; color: #7ce5a0; }
+html.app-dark .date-picker-dialog ion-datetime { --background: #151d19; --background-rgb: 21, 29, 25; --title-color: #eef8f0; --wheel-highlight-background: #20352a; --wheel-fade-background-rgb: 21, 29, 25; color: #f2f6f4; }
+html.app-dark .date-cancel-button { border-color: #356947; background: #151d19; color: #7ce5a0; }

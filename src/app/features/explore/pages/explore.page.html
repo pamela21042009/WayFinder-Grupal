@@ -1,0 +1,181 @@
+<ion-content class="explore-content" [fullscreen]="true">
+  <main class="explore-page">
+    <header class="explore-header">
+      <app-brand-mark brandClass="explore-brand" destination="/home" [imageSize]="46"></app-brand-mark>
+      <div class="explore-header-actions">
+        <a class="explore-icon-button saved-shortcut" routerLink="/saved" aria-label="Casos guardados y personas seguidas"><ion-icon name="bookmark-outline" aria-hidden="true"></ion-icon></a>
+        <a class="explore-icon-button notification-action" routerLink="/notifications" [attr.aria-label]="unreadNotificationsCount ? 'Avisos, ' + unreadNotificationsCount + ' sin leer' : 'Avisos'"><ion-icon name="notifications-outline" aria-hidden="true"></ion-icon>@if (unreadNotificationsCount > 0) { <span class="notification-count-badge" aria-hidden="true">{{ unreadNotificationsCount > 99 ? '99+' : unreadNotificationsCount }}</span> }</a>
+        <a class="explore-profile-avatar" routerLink="/account" aria-label="Abrir mi perfil">
+          @if (profile(); as account) {
+            @if (account.avatar_public_path && avatarAvailable(authService.getPublicAvatarUrl(account.avatar_public_path))) { <img [src]="authService.getPublicAvatarUrl(account.avatar_public_path)" alt="" (error)="markAvatarUnavailable(authService.getPublicAvatarUrl(account.avatar_public_path))" /> }
+            @else { <span>{{ initials(account.display_name) }}</span> }
+          } @else { <span>U</span> }
+        </a>
+      </div>
+    </header>
+
+    <section class="explore-intro">
+      <h1>Explorar</h1>
+      <p>Descubre casos, busca personas<br class="desktop-break" /> y mantente informado.</p>
+    </section>
+
+    <section class="explore-search-section" aria-label="Buscar y filtrar publicaciones">
+      <label class="explore-search">
+        <ion-icon name="search-outline" aria-hidden="true"></ion-icon>
+        <input type="search" name="exploreSearch" [ngModel]="searchTerm" (ngModelChange)="searchExplore($event)" placeholder="Buscar casos, personas o actualizaciones..." aria-label="Buscar casos, personas o actualizaciones" />
+        @if (searchTerm) {
+          <button class="explore-clear-search" type="button" aria-label="Limpiar búsqueda" (click)="searchExplore('')">×</button>
+        }
+      </label>
+      <button class="filter-toggle" type="button" [attr.aria-expanded]="showFilters" aria-controls="explore-filters" aria-label="Mostrar filtros" (click)="toggleFilters()">
+        <ion-icon name="options-outline" aria-hidden="true"></ion-icon>
+      </button>
+    </section>
+
+    @if (searchTerm.trim().replace('@', '').length >= 2 && activeFilter === 'all') {
+      <section class="explore-search-suggestions" aria-label="Sugerencias de perfiles" aria-live="polite">
+        <h2><ion-icon name="people-outline" aria-hidden="true"></ion-icon>Personas</h2>
+        @if (loadingContent && !profiles.length) {
+          <p class="profile-suggestion-status">Buscando perfiles…</p>
+        } @else if (searchProfileSuggestions.length) {
+          @for (person of searchProfileSuggestions; track person.id) {
+            <a class="profile-suggestion" [routerLink]="['/profile', person.username]">
+              @if (avatarAvailable(person.avatar)) { <img [src]="person.avatar" [alt]="'Foto de ' + person.displayName" (error)="markAvatarUnavailable(person.avatar)" /> }
+              @else { <span class="profile-suggestion-fallback" aria-hidden="true">{{ person.initials }}</span> }
+              <span><strong>{{ person.displayName }}</strong><small>@{{ person.username }}</small></span>
+              <ion-icon name="arrow-forward" aria-hidden="true"></ion-icon>
+            </a>
+          }
+        } @else {
+          <p class="profile-suggestion-status">No encontramos usuarios con ese nombre.</p>
+        }
+      </section>
+    }
+
+    @if (showFilters) {
+      <section class="explore-filter-panel" id="explore-filters" aria-label="Filtros de búsqueda">
+        <label>País
+          <select [(ngModel)]="selectedCountry" name="countryFilter" aria-label="Filtrar por país">
+            @for (country of countries; track country) { <option [value]="country">{{ country }}</option> }
+          </select>
+        </label>
+        <label>Ciudad
+          <select [(ngModel)]="selectedCity" name="cityFilter" aria-label="Filtrar por ciudad">
+            @for (city of cities; track city) { <option [value]="city">{{ city }}</option> }
+          </select>
+        </label>
+        <label>Fecha
+          <select [(ngModel)]="selectedDate" name="dateFilter" aria-label="Filtrar por fecha">
+            @for (date of dateRanges; track date) { <option [value]="date">{{ date }}</option> }
+          </select>
+        </label>
+        <label>Estado
+          <select [(ngModel)]="selectedStatus" name="statusFilter" aria-label="Filtrar por estado">
+            @for (status of statuses; track status) { <option [value]="status">{{ status }}</option> }
+          </select>
+        </label>
+        <button class="reset-filters" type="button" (click)="resetFilters()">Limpiar filtros</button>
+      </section>
+    }
+
+    <div class="explore-filter-chips" role="tablist" aria-label="Tipo de contenido">
+      @for (filter of filters; track filter.id) {
+        <button type="button" role="tab" [attr.aria-selected]="activeFilter === filter.id" [class.active]="activeFilter === filter.id" (click)="selectFilter(filter.id)">
+          <ion-icon [name]="filter.icon" aria-hidden="true"></ion-icon><span>{{ filter.label }}</span>
+        </button>
+      }
+    </div>
+
+    @if (activeFilter !== 'updates' && activeFilter !== 'people' && !searchTerm.trim().startsWith('@')) {
+      <section class="explore-section featured-cases-section" aria-labelledby="featured-title">
+        <div class="explore-section-heading">
+          <h2 id="featured-title"><ion-icon name="trending-up-outline" aria-hidden="true"></ion-icon>Casos destacados</h2>
+          <button type="button" (click)="selectFilter('cases')">Ver todos <ion-icon name="arrow-forward" aria-hidden="true"></ion-icon></button>
+        </div>
+
+        @for (item of filteredCases; track item.id) {
+          <article class="featured-case">
+            <a class="featured-case-image-link" [routerLink]="['/cases', item.id]" [attr.aria-label]="'Ver el caso de ' + item.personName">
+              @if (item.image) { <img [src]="item.image" [alt]="'Fotografía de ' + item.personName" loading="lazy" /> }
+              @else { <span class="case-image-placeholder" aria-label="Sin fotografía pública"><ion-icon name="people-outline" aria-hidden="true"></ion-icon></span> }
+            </a>
+            <div class="featured-case-info">
+              <span class="case-status"><ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon>{{ item.status }}</span>
+              <h3><a [routerLink]="['/cases', item.id]">{{ item.personName }}</a></h3>
+              <div class="featured-meta">
+                <span><ion-icon name="location-outline" aria-hidden="true"></ion-icon>{{ item.city }}</span>
+                <span><ion-icon name="calendar-outline" aria-hidden="true"></ion-icon>{{ item.reported }}</span>
+              </div>
+              <p>{{ item.description }}</p>
+            </div>
+            <button class="featured-share" type="button" [attr.aria-label]="'Compartir caso de ' + item.personName" (click)="shareCase(item)"><ion-icon name="share-social-outline" aria-hidden="true"></ion-icon></button>
+          </article>
+        } @empty {
+          <div class="explore-empty"><ion-icon name="search-outline" aria-hidden="true"></ion-icon><strong>No encontramos resultados</strong><span>Prueba con otra búsqueda o cambia los filtros.</span></div>
+        }
+      </section>
+    }
+
+    @if (activeFilter === 'people') {
+      <section class="explore-section people-results-section" aria-labelledby="people-results-title">
+        <div class="explore-section-heading">
+          <h2 id="people-results-title"><ion-icon name="people-outline" aria-hidden="true"></ion-icon>Personas</h2>
+          @if (profiles.length) { <span>{{ filteredProfiles.length }} resultados</span> }
+        </div>
+        @if (loadingContent && !profiles.length) {
+          <div class="explore-empty" role="status">Buscando perfiles…</div>
+        } @else if (filteredProfiles.length) {
+          @for (person of filteredProfiles; track person.id) {
+            <a class="explore-person-card" [routerLink]="['/profile', person.username]">
+              @if (avatarAvailable(person.avatar)) { <img [src]="person.avatar" [alt]="'Foto de ' + person.displayName" (error)="markAvatarUnavailable(person.avatar)" loading="lazy" /> }
+              @else { <span class="person-avatar-fallback" aria-hidden="true">{{ person.initials }}</span> }
+              <span class="explore-person-copy"><strong>{{ person.displayName }}</strong><small>@{{ person.username }}</small>@if (person.bio) { <span>{{ person.bio }}</span> }</span>
+              <ion-icon name="arrow-forward" aria-hidden="true"></ion-icon>
+            </a>
+          }
+        } @else if (searchTerm.trim().length >= 2) {
+          <div class="explore-empty"><ion-icon name="people-outline" aria-hidden="true"></ion-icon><strong>No encontramos personas</strong><span>Prueba con otro nombre o usuario.</span></div>
+        } @else {
+          <div class="explore-empty"><ion-icon name="search-outline" aria-hidden="true"></ion-icon><strong>Busca un perfil</strong><span>Escribe un nombre o @usuario para encontrar personas.</span></div>
+        }
+      </section>
+    }
+
+    <section class="explore-section categories-section" aria-labelledby="categories-title">
+      <h2 id="categories-title">Categorías</h2>
+      <div class="explore-categories">
+        <button type="button" (click)="selectFilter('cases')"><ion-icon name="people-outline" aria-hidden="true"></ion-icon><span>Personas<br />desaparecidas</span></button>
+        <button type="button" (click)="selectFilter('updates')"><ion-icon name="calendar-outline" aria-hidden="true"></ion-icon><span>Actualizaciones</span></button>
+        <button type="button" (click)="toggleFilters()"><ion-icon name="location-outline" aria-hidden="true"></ion-icon><span>Por ubicación</span></button>
+        <button type="button" (click)="selectedDate = 'Últimos 7 días'; selectFilter('cases')"><ion-icon name="star-outline" aria-hidden="true"></ion-icon><span>Casos recientes</span></button>
+      </div>
+    </section>
+
+    @if (filteredUpdates.length > 0) {
+      <section class="explore-section updates-section" aria-labelledby="updates-title">
+        <div class="explore-section-heading">
+          <h2 id="updates-title"><ion-icon name="refresh-outline" aria-hidden="true"></ion-icon>Últimas actualizaciones</h2>
+          <button type="button" (click)="selectFilter('updates')">Ver todas <ion-icon name="arrow-forward" aria-hidden="true"></ion-icon></button>
+        </div>
+        @for (update of filteredUpdates; track update.id) {
+          <article class="explore-update-card">
+            @if (avatarAvailable(update.avatar)) { <img class="update-avatar" [src]="update.avatar" [alt]="'Foto de ' + update.author" (error)="markAvatarUnavailable(update.avatar)" loading="lazy" /> }
+            @else { <div class="update-avatar" aria-hidden="true">{{ update.initials }}</div> }
+            <div class="explore-update-copy">
+              <a class="explore-update-author" [routerLink]="['/profile', update.authorUsername]">{{ update.author }}</a>
+              <span>{{ update.published }} <span aria-hidden="true">·</span> <ion-icon name="globe-outline" aria-label="Público"></ion-icon></span>
+              <p>{{ update.message }}</p>
+              <small>{{ update.caseName }}</small>
+            </div>
+            <span class="update-type"><ion-icon name="refresh-outline" aria-hidden="true"></ion-icon>Actualización</span>
+          </article>
+        }
+      </section>
+    }
+  </main>
+</ion-content>
+
+<app-bottom-navigation activeSection="explore"></app-bottom-navigation>
+<app-share-link-dialog [isOpen]="shareLinkOpen" [url]="shareLinkUrl" (dismissed)="shareLinkOpen = false"></app-share-link-dialog>
+
+<ion-toast [isOpen]="toastOpen" [message]="toastMessage" duration="2300" position="bottom" (didDismiss)="toastOpen = false"></ion-toast>

@@ -1,0 +1,75 @@
+ <ion-content class="casework-content" [fullscreen]="true">
+  <main class="casework-page">
+    <app-casework-page-header [view]="'comment-conversion'" [state]="this"></app-casework-page-header>
+    <section class="content-section comment-review-screen">
+      <div class="comment-review-heading">
+        <span class="eyebrow">REVISIÓN DEL EXPEDIENTE · {{ commentId }}</span>
+        <h1>Revisar comentario</h1>
+        <p>Evalúa si este comentario contiene información útil para preparar un reporte privado.</p>
+      </div>
+      <article class="comment-review-source">
+        <div class="comment-review-source-heading">
+          <span class="comment-review-icon"
+            ><ion-icon name="chatbubble-ellipses-outline" aria-hidden="true"></ion-icon
+          ></span>
+          <div><span class="eyebrow">ORIGEN · COMENTARIO PÚBLICO</span><strong>Comentario de muestra</strong></div>
+          <span class="sample-badge">Ejemplo</span>
+        </div>
+        <blockquote>“Tengo un dato adicional que podría ayudar al equipo a revisar el caso.”</blockquote>
+        <div class="comment-review-source-meta">
+          <span class="member-avatar editor-avatar">U</span
+          ><span><strong>Usuario de muestra</strong><small>Publicado en un caso de ejemplo</small></span>
+        </div>
+        <aside class="comment-review-notice">
+          <ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon
+          ><span>El comentario original se conserva como referencia. No se copian datos de contacto privados.</span>
+        </aside>
+      </article>
+      <form class="comment-review-form" (ngSubmit)="convertComment()">
+        <div class="comment-review-form-heading">
+          <span class="eyebrow">PREPARAR PARA REVISIÓN</span>
+          <h2>Clasifica la información</h2>
+          <p>El reporte quedará dentro del expediente para que el equipo lo revise.</p>
+        </div>
+        <label
+          >Tipo de información <span>*</span
+          ><select name="conversionType" [(ngModel)]="conversionType" required>
+            <option>Información adicional</option>
+            <option>Posible avistamiento</option>
+            <option>Documento o referencia</option>
+            <option>Otro dato</option>
+          </select></label
+        >
+        <label
+          >Nota privada del equipo <small>Opcional</small
+          ><textarea
+            name="conversionNote"
+            [(ngModel)]="conversionNote"
+            rows="4"
+            maxlength="500"
+            placeholder="Añade contexto interno sin alterar el comentario original."
+          ></textarea
+          ><small class="comment-note-count">{{ conversionNote.length }} / 500</small></label
+        >
+        <aside class="comment-private-notice">
+          <ion-icon name="lock-closed-outline" aria-hidden="true"></ion-icon>
+          <div>
+            <strong>Se mantiene privado</strong
+            ><span
+              >Preparar el reporte no publica el comentario ni lo convierte en información verificada. Requiere revisión
+              humana.</span
+            >
+          </div>
+        </aside>
+        <button class="primary-button comment-review-submit" type="submit">
+          <ion-icon name="document-text-outline" aria-hidden="true"></ion-icon>Preparar reporte privado
+        </button>
+        @if (conversionSaved) {
+        <p class="inline-success" role="status">
+          La preparación es de muestra. Para guardar el reporte se necesita conectar el servicio de datos.
+        </p>
+        }
+      </form>
+    </section>
+  </main>
+</ion-content>

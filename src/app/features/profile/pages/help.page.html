@@ -1,0 +1,136 @@
+<ion-content class="help-content" [fullscreen]="true">
+  <main class="help-page">
+    <header class="help-header">
+      <app-back-button ariaLabel="Volver a configuración" routerLink="/settings" variant="large"></app-back-button>
+      <app-brand-mark brandClass="help-brand" destination="/home" [imageSize]="43"></app-brand-mark>
+      <span aria-hidden="true"></span>
+    </header>
+
+    <section class="help-intro" aria-labelledby="help-title">
+      <h1 id="help-title">Centro de ayuda</h1>
+      <p>Estamos aquí para ayudarte.</p>
+    </section>
+
+    <label class="help-search" for="help-search-input">
+      <ion-icon name="search-outline" aria-hidden="true"></ion-icon>
+      <input id="help-search-input" type="search" [(ngModel)]="searchTerm" placeholder="Buscar ayuda..." autocomplete="off" />
+    </label>
+
+    <section class="help-section help-topics-section" aria-labelledby="help-topics-title">
+      <h2 id="help-topics-title"><ion-icon name="bulb-outline" aria-hidden="true"></ion-icon>Temas principales</h2>
+      <div class="help-topics-grid">
+        @for (topic of topics; track topic.id) {
+          <button class="help-topic-card" [class.topic-selected]="activeCategory === topic.id" type="button" [attr.aria-pressed]="activeCategory === topic.id" (click)="selectTopic(topic.id)">
+            <ion-icon [name]="topic.icon" aria-hidden="true"></ion-icon>
+            <span>{{ topic.title }}</span>
+            <ion-icon class="help-chevron" name="chevron-forward-outline" aria-hidden="true"></ion-icon>
+          </button>
+        }
+      </div>
+    </section>
+
+    <section class="help-section faq-section" aria-labelledby="faq-title">
+      <h2 id="faq-title"><ion-icon name="help-circle-outline" aria-hidden="true"></ion-icon>Preguntas frecuentes</h2>
+      <div class="help-faq-card">
+        @for (faq of visibleFaqs; track faq.id) {
+          <article class="help-faq-item" [class.faq-open]="expandedFaqId === faq.id">
+            <button class="help-faq-question" type="button" [attr.aria-expanded]="expandedFaqId === faq.id" [attr.aria-controls]="'answer-' + faq.id" (click)="toggleFaq(faq.id)">
+              <span>{{ faq.question }}</span>
+              <ion-icon name="chevron-forward-outline" aria-hidden="true"></ion-icon>
+            </button>
+            @if (expandedFaqId === faq.id) {
+              <p class="help-faq-answer" [id]="'answer-' + faq.id">{{ faq.answer }}</p>
+            }
+          </article>
+        } @empty {
+          <div class="help-empty-state">
+            <ion-icon name="search-outline" aria-hidden="true"></ion-icon>
+            <strong>No encontramos una respuesta</strong>
+            <span>Prueba con otra palabra o elige un tema distinto.</span>
+          </div>
+        }
+      </div>
+      @if (activeCategory) {
+        <button class="help-show-all" type="button" (click)="activeCategory = null">Mostrar todas las preguntas</button>
+      }
+    </section>
+
+    <section class="help-contact-card" aria-labelledby="help-contact-title">
+      <span class="help-contact-icon"><ion-icon name="headset-outline" aria-hidden="true"></ion-icon></span>
+      <div class="help-contact-copy">
+        <h2 id="help-contact-title">¿Necesitas más ayuda?</h2>
+        <p>Si no encuentras la respuesta, contáctanos. Nuestro equipo estará encantado de ayudarte.</p>
+        <button class="help-contact-button" type="button" (click)="contactSupport()">
+          <ion-icon name="chatbubble-ellipses-outline" aria-hidden="true"></ion-icon>Contactar con soporte
+        </button>
+      </div>
+    </section>
+
+    <section class="help-resource-card" aria-labelledby="help-resource-title">
+      <ion-icon name="document-text-outline" aria-hidden="true"></ion-icon>
+      <div class="help-resource-copy">
+        <h2 id="help-resource-title">Recursos útiles</h2>
+        <p>Consejos para usar WAYFINDER de forma segura y responsable.</p>
+        <button type="button" (click)="guideOpen = !guideOpen" [attr.aria-expanded]="guideOpen">
+          {{ guideOpen ? 'Ocultar guía' : 'Ver guía de uso' }}<ion-icon name="arrow-forward-outline" aria-hidden="true"></ion-icon>
+        </button>
+      </div>
+      @if (guideOpen) {
+        <div class="help-guide-details">
+          <p><strong>1.</strong> Comparte solo información pública y autorizada.</p>
+          <p><strong>2.</strong> No publiques teléfonos, direcciones ni ubicaciones exactas.</p>
+          <p><strong>3.</strong> Si tienes una pista, usa Tengo información y no confrontes a nadie.</p>
+        </div>
+      }
+    </section>
+
+    <p class="help-footer">Juntos, podemos hacer la diferencia <span aria-hidden="true">💚</span></p>
+  </main>
+</ion-content>
+
+<ion-modal class="support-contact-modal" [isOpen]="supportFormOpen" [backdropDismiss]="false" (didDismiss)="supportFormOpen = false" aria-labelledby="support-form-title">
+  <ng-template>
+    <section class="support-modal-content" aria-labelledby="support-form-title">
+      <header class="support-modal-heading">
+        <span class="support-modal-icon"><ion-icon name="headset-outline" aria-hidden="true"></ion-icon></span>
+        <button class="support-modal-close" type="button" aria-label="Cerrar formulario" (click)="supportFormOpen = false">×</button>
+        <span class="eyebrow">CENTRO DE AYUDA</span>
+        <h2 id="support-form-title">Contactar con soporte</h2>
+        <p>Cuéntanos qué necesitas y el equipo podrá revisar tu solicitud.</p>
+      </header>
+
+      <form class="support-form" #supportFormRef="ngForm" (ngSubmit)="submitSupportRequest()">
+        <label for="support-topic">¿Sobre qué necesitas ayuda?</label>
+        <select id="support-topic" name="supportTopic" [(ngModel)]="supportTopic" #supportTopicControl="ngModel" required [class.invalid]="supportTopicControl.invalid && (supportTopicControl.touched || supportFormRef.submitted)" [attr.aria-invalid]="supportTopicControl.invalid && (supportTopicControl.touched || supportFormRef.submitted)" aria-describedby="support-topic-error">
+          <option value="account">Mi cuenta</option>
+          <option value="technical">Problema técnico</option>
+          <option value="privacy">Privacidad o seguridad</option>
+          <option value="restriction-review">Revisión de una restricción</option>
+          <option value="other">Otro tema</option>
+        </select>
+        @if (supportTopicControl.invalid && (supportTopicControl.touched || supportFormRef.submitted)) { <small class="support-field-error" id="support-topic-error">Selecciona un tema.</small> }
+
+        <label for="support-subject">Asunto</label>
+        <input id="support-subject" name="supportSubject" [(ngModel)]="supportSubject" #supportSubjectControl="ngModel" required minlength="5" maxlength="100" placeholder="Resume tu consulta" [class.invalid]="(supportSubjectControl.invalid || !supportSubject.trim()) && (supportSubjectControl.touched || supportFormRef.submitted)" [attr.aria-invalid]="(supportSubjectControl.invalid || !supportSubject.trim()) && (supportSubjectControl.touched || supportFormRef.submitted)" aria-describedby="support-subject-error" />
+        @if ((supportSubjectControl.invalid || !supportSubject.trim()) && (supportSubjectControl.touched || supportFormRef.submitted)) { <small class="support-field-error" id="support-subject-error">@if (!supportSubject.trim()) { Escribe un asunto. } @else if (supportSubjectControl.errors?.['minlength']) { El asunto debe tener al menos 5 caracteres. } @else { El asunto no puede superar 100 caracteres. }</small> }
+
+        <label for="support-message">Describe el problema</label>
+        <textarea id="support-message" name="supportMessage" [(ngModel)]="supportMessage" #supportMessageControl="ngModel" required minlength="15" maxlength="1000" rows="5" placeholder="Incluye los detalles necesarios para poder ayudarte." [class.invalid]="(supportMessageControl.invalid || supportMessage.trim().length < 15) && (supportMessageControl.touched || supportFormRef.submitted)" [attr.aria-invalid]="(supportMessageControl.invalid || supportMessage.trim().length < 15) && (supportMessageControl.touched || supportFormRef.submitted)" aria-describedby="support-message-error"></textarea>
+        @if ((supportMessageControl.invalid || supportMessage.trim().length < 15) && (supportMessageControl.touched || supportFormRef.submitted)) { <small class="support-field-error" id="support-message-error">@if (!supportMessage.trim()) { Describe tu consulta. } @else if (supportMessage.trim().length < 15) { Describe el problema con al menos 15 caracteres. } @else { El mensaje no puede superar 1000 caracteres. }</small> }
+        <div class="support-character-count">{{ supportMessage.length }} / 1000</div>
+
+        <label for="support-email">Correo para responder <span>(opcional)</span></label>
+        <input id="support-email" name="supportEmail" [(ngModel)]="supportEmail" #supportEmailControl="ngModel" type="email" maxlength="254" autocomplete="email" placeholder="tu@correo.com" [class.invalid]="supportEmailControl.invalid && (supportEmailControl.touched || supportFormRef.submitted)" [attr.aria-invalid]="supportEmailControl.invalid && (supportEmailControl.touched || supportFormRef.submitted)" aria-describedby="support-email-error" />
+        @if (supportEmailControl.invalid && (supportEmailControl.touched || supportFormRef.submitted)) { <small class="support-field-error" id="support-email-error">Escribe un correo válido o deja el campo vacío.</small> }
+
+        <aside class="support-privacy-note"><ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon><span>No incluyas contraseñas, direcciones exactas ni información privada de otras personas.</span></aside>
+        <div class="support-form-actions">
+          <button class="support-cancel-button" type="button" (click)="supportFormOpen = false">Cancelar</button>
+          <button class="support-submit-button" type="submit" [disabled]="supportFormRef.invalid || !supportSubject.trim() || supportMessage.trim().length < 15"><ion-icon name="chatbubble-ellipses-outline" aria-hidden="true"></ion-icon>Enviar solicitud</button>
+        </div>
+      </form>
+    </section>
+  </ng-template>
+</ion-modal>
+
+<ion-toast [isOpen]="toastOpen" [message]="toastMessage" duration="2600" position="bottom" (didDismiss)="toastOpen = false"></ion-toast>

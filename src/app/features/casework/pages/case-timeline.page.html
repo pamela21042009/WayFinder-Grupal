@@ -1,0 +1,51 @@
+<ion-content class="casework-content" [fullscreen]="true">
+  <main class="casework-page">
+    <app-casework-page-header [view]="'timeline'" [state]="this"></app-casework-page-header>
+    <section class="content-section">
+      <button class="back-link" type="button" (click)="goBack(['/my-cases', caseId])">
+        <ion-icon name="arrow-back-outline"></ion-icon> Volver al expediente
+      </button>
+      <div class="detail-hero compact-hero">
+        <div class="case-avatar hero-avatar"><ion-icon name="calendar-clear-outline"></ion-icon></div>
+        <div class="hero-copy">
+          <span class="eyebrow">EXPEDIENTE PRIVADO · {{ caseId }}</span>
+          <h1>Línea de tiempo</h1>
+          <p>Eventos privados guardados en el expediente</p>
+        </div>
+        <a class="primary-button compact" [routerLink]="['/my-cases', caseId, 'events', 'new']">+ Agregar evento</a>
+      </div>
+      <nav class="case-nav" aria-label="Secciones del expediente">
+        <a [routerLink]="['/my-cases', caseId]">Resumen</a
+        ><a [routerLink]="['/my-cases', caseId, 'analysis']">Análisis</a
+        ><a class="active" [routerLink]="['/my-cases', caseId, 'timeline']">Cronología</a
+        ><a [routerLink]="['/my-cases', caseId, 'collaborators']">Equipo</a
+        ><a [routerLink]="['/my-cases', caseId, 'history']">Historial</a
+        ><a [routerLink]="['/my-cases', caseId, 'settings']">Ajustes</a>
+      </nav>
+      <div class="timeline-toolbar">
+        <div>
+          <strong>Actividad del expediente</strong><span>Los eventos son visibles para el equipo autorizado.</span>
+        </div>
+        <span class="private-badge"><ion-icon name="lock-closed-outline"></ion-icon> Privado</span>
+      </div>
+      @if (actionError) { <p class="field-error" role="alert">{{ actionError }}</p> }
+      @if (caseworkLoading) { <p>Cargando actividad privada…</p> }
+      <div class="event-list">
+        @for (event of timelineEvents; track event.id) {
+        <article class="event-item event-timeline-card">
+          <span class="event-icon-badge"><ion-icon [name]="timelineEventIcon(event.event_type)" aria-hidden="true"></ion-icon></span>
+          <div class="event-item-content">
+            <div class="event-item-heading">
+              <span class="event-kind">{{ timelineEventTypeLabel(event.event_type) }}</span>
+              <span class="event-mark"><ion-icon name="lock-closed-outline" aria-hidden="true"></ion-icon>Privado</span>
+            </div>
+            <h2>{{ event.title }}</h2>
+            @if (event.description) { <p>{{ event.description }}</p> }
+            <small class="event-item-date"><ion-icon name="time-outline" aria-hidden="true"></ion-icon>{{ formatSupportDate(event.event_at) }} · Equipo autorizado</small>
+          </div>
+        </article>
+        } @empty { @if (!caseworkLoading) { <p class="empty-state">Aún no hay eventos en este expediente.</p> } }
+      </div>
+    </section>
+  </main>
+</ion-content>

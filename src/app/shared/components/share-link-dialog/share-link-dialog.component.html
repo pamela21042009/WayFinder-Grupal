@@ -1,0 +1,28 @@
+<ion-modal [isOpen]="isOpen" (didDismiss)="onDismiss()" [attr.aria-label]="shareType === 'profile' ? 'Compartir enlace del perfil' : 'Compartir enlace del caso'">
+  <ng-template>
+    <ion-content class="share-modal-content">
+      <section class="share-dialog">
+        <button class="share-dialog-close" type="button" aria-label="Cerrar" (click)="isOpen = false">
+          <ion-icon name="close-outline" aria-hidden="true"></ion-icon>
+        </button>
+
+        <div class="share-dialog-icon"><ion-icon name="share-social-outline" aria-hidden="true"></ion-icon></div>
+        <h2>Comparte {{ shareType === 'profile' ? 'este perfil' : 'este caso' }}</h2>
+        <p>Tu navegador no pudo abrir el menú de compartir. Puedes copiar el enlace público y enviarlo desde la aplicación que prefieras.</p>
+
+        <label for="case-share-url">Enlace público</label>
+        <div class="share-url-field">
+          <ion-icon name="link-outline" aria-hidden="true"></ion-icon>
+          <input id="case-share-url" type="text" [value]="url" readonly [attr.aria-label]="shareType === 'profile' ? 'Enlace público del perfil' : 'Enlace público del caso'" />
+        </div>
+
+        <button class="share-copy-button" type="button" (click)="copyLink()">
+          <ion-icon name="copy-outline" aria-hidden="true"></ion-icon><span>Copiar enlace</span>
+        </button>
+        <p class="share-copy-hint">Después podrás pegar el enlace en un mensaje o publicación.</p>
+      </section>
+    </ion-content>
+  </ng-template>
+</ion-modal>
+
+<ion-toast [isOpen]="toastOpen" [message]="toastMessage" duration="2200" position="bottom" (didDismiss)="toastOpen = false"></ion-toast>
